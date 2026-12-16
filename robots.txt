@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /customer/login
+Disallow: /customer/register
+Disallow: /customer/checkout
+Disallow: /cart
+Disallow: /wishlist
+
+Sitemap: https://bilaighor.bd/sitemap.xml
