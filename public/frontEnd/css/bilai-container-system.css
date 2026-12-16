@@ -1,0 +1,316 @@
+/* BilaiGhor shared frontend container system */
+:root {
+    --bilai-container-max: 1440px;
+    --bilai-container-gutter: 24px;
+}
+
+@media (max-width: 1439px) {
+    :root {
+        --bilai-container-gutter: 20px;
+    }
+}
+
+@media (max-width: 575px) {
+    :root {
+        --bilai-container-gutter: 16px;
+    }
+}
+
+@media (max-width: 360px) {
+    :root {
+        --bilai-container-gutter: 12px;
+    }
+}
+
+.bilai-container,
+.container,
+.container_97,
+.bilai-topbar__inner,
+.bilai-main-header__inner,
+.bilai-nav__inner,
+.bilai-footer__grid,
+.bilai-footer__bottom-inner,
+.bilai-account-container,
+.checkout-container {
+    width: min(var(--bilai-container-max), calc(100% - (var(--bilai-container-gutter) * 2)));
+    max-width: var(--bilai-container-max);
+    margin-right: auto;
+    margin-left: auto;
+    box-sizing: border-box;
+}
+
+.container,
+.container_97,
+.bilai-topbar__inner,
+.bilai-main-header__inner,
+.bilai-nav__inner,
+.bilai-footer__grid,
+.bilai-footer__bottom-inner,
+.bilai-account-container,
+.checkout-container {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.bilai-topbar,
+.bilai-main-header,
+.bilai-nav,
+.bilai-footer,
+.bilai-footer__main,
+.bilai-footer__bottom {
+    width: 100%;
+}
+
+.bilai-main-header__inner {
+    gap: clamp(28px, 3.2vw, 60px);
+}
+
+.bilai-main-header__search form {
+    width: min(600px, 100%);
+}
+
+.bilai-mega-panel > .container {
+    width: min(var(--bilai-container-max), calc(100% - (var(--bilai-container-gutter) * 2)));
+    max-width: var(--bilai-container-max);
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.bilai-footer__main,
+.bilai-footer__bottom {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.checkout-section > .container,
+.checkout-container,
+.bpd-breadcrumb-wrap > .container,
+.bpd-product-section > .container,
+.bpd-delivery-section > .container,
+.bpd-tabs-section > .container,
+.bpd-related-section > .container,
+.bilai-listing-container.container {
+    width: min(var(--bilai-container-max), calc(100% - (var(--bilai-container-gutter) * 2)));
+    max-width: var(--bilai-container-max);
+    padding-right: 0;
+    padding-left: 0;
+}
+
+#content .container,
+#content .container_97,
+#content > section > .container,
+#content .bilai-cat-section .container,
+#content .bilai-weekly-deals .container,
+#content .bilai-best-sellers .container,
+#content .bilai-new-arrivals-section .container,
+#content .bilai-cat-situation-section .container,
+#content .bilai-category-products .container,
+#content .bilai-why-section .container,
+#content .brand-section .container,
+#content .bilai-blog-section .container,
+#content .bilai-testimonial-section .container {
+    width: min(var(--bilai-container-max), calc(100% - (var(--bilai-container-gutter) * 2)));
+    max-width: var(--bilai-container-max);
+    margin-right: auto;
+    margin-left: auto;
+    padding-right: 0;
+    padding-left: 0;
+    box-sizing: border-box;
+}
+
+@media (max-width: 991px) {
+    .bilai-main-header__inner,
+    .bilai-nav__inner {
+        width: min(var(--bilai-container-max), calc(100% - (var(--bilai-container-gutter) * 2)));
+    }
+}
+
+@media (max-width: 575px) {
+    .container,
+    .container_97,
+    .checkout-section > .container,
+    .checkout-container,
+    .bpd-breadcrumb-wrap > .container,
+    .bpd-product-section > .container,
+    .bpd-delivery-section > .container,
+    .bpd-tabs-section > .container,
+    .bpd-related-section > .container,
+    .bilai-listing-container.container,
+    .bilai-account-container {
+        width: calc(100% - (var(--bilai-container-gutter) * 2));
+    }
+}
+
+/* Homepage mobile grid: one outer gutter, with no nested section gutters. */
+.bilai-hero-promo {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.bilai-hero-promo > a {
+    display: block;
+    width: 100%;
+}
+
+.bilai-hero-promo img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+}
+
+.bilai-home-banner__inner {
+    width: min(var(--bilai-container-max), calc(100% - (var(--bilai-container-gutter) * 2)));
+    max-width: var(--bilai-container-max);
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.bilai-home-banner__items,
+.bilai-home-banner__item,
+.bilai-home-banner__item > a,
+.bilai-home-banner__item img {
+    display: block;
+    width: 100%;
+}
+
+@media (max-width: 575px) {
+    .bilai-home {
+        overflow-x: hidden;
+    }
+
+    .bilai-home #content > section > .container,
+    .bilai-home #content .bilai-testimonial-bg > .container,
+    .bilai-home #content .bilai-testimonial-section > .container,
+    .bilai-home .bilai-home-banner__inner,
+    .bilai-home .bilai-footer__grid,
+    .bilai-home .bilai-footer__bottom-inner {
+        width: calc(100% - (var(--bilai-container-gutter) * 2)) !important;
+        max-width: none !important;
+        margin-right: auto !important;
+        margin-left: auto !important;
+        padding-right: 0 !important;
+        padding-left: 0 !important;
+        box-sizing: border-box;
+    }
+
+    .bilai-home .bilai-hero-section {
+        width: calc(100% - (var(--bilai-container-gutter) * 2));
+        margin-right: auto;
+        margin-left: auto;
+    }
+
+    .bilai-home .bilai-hero-section,
+    .bilai-home .bilai-home-banner,
+    .bilai-home .bilai-promo-strip,
+    .bilai-home .bilai-cat-section,
+    .bilai-home .bilai-weekly-deals,
+    .bilai-home .bilai-best-sellers,
+    .bilai-home .bilai-new-arrivals-section,
+    .bilai-home .bilai-cat-situation-section,
+    .bilai-home .bilai-category-products,
+    .bilai-home .bilai-why-section,
+    .bilai-home .bilai-testimonial-section {
+        max-width: 100%;
+        overflow-x: clip;
+    }
+
+    .bilai-home .bilai-cat-section .container,
+    .bilai-home .bilai-weekly-deals .container,
+    .bilai-home .bilai-new-arrivals-section .container {
+        padding-right: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    .bilai-home .bilai-cat-grid-home {
+        width: 100%;
+        margin-right: 0;
+        padding-right: 0;
+    }
+
+    .bilai-home .product_slider,
+    .bilai-home .product_slider .owl-stage-outer {
+        width: 100%;
+        max-width: none;
+        margin-right: 0;
+        margin-left: 0;
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .bilai-home .product_slider .owl-item {
+        padding-right: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    .bilai-home .product_slider .owl-item > .bilai-product-card {
+        width: 100% !important;
+        max-width: none !important;
+        margin-right: 0 !important;
+        margin-left: 0 !important;
+    }
+
+    .bilai-home .bilai-na-grid,
+    .bilai-home .bilai-na-card,
+    .bilai-home .bilai-cat-situation-grid,
+    .bilai-home .bilai-why-card,
+    .bilai-home .bilai-why-photos,
+    .bilai-home .bilai-testimonial-grid,
+    .bilai-home .bilai-testimonial-cta {
+        width: 100%;
+        max-width: none;
+        margin-right: 0;
+        margin-left: 0;
+    }
+
+    .bilai-home .bilai-footer__main,
+    .bilai-home .bilai-footer__bottom {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .bilai-home .bilai-footer__bottom {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+}
+
+@media (max-width: 360px) {
+    .bilai-home .bilai-deal-header {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .bilai-home .bilai-deal-view-all {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: end;
+        padding-right: 10px;
+        padding-left: 10px;
+        font-size: 11px;
+    }
+
+    .bilai-home .bilai-deal-timer {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+
+@media (min-width: 576px) and (max-width: 768px) {
+    .bilai-home #content > section > .container,
+    .bilai-home #content .bilai-testimonial-bg > .container,
+    .bilai-home #content .bilai-testimonial-section > .container,
+    .bilai-home .bilai-home-banner__inner,
+    .bilai-home .bilai-footer__grid,
+    .bilai-home .bilai-footer__bottom-inner {
+        width: calc(100% - (var(--bilai-container-gutter) * 2));
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .bilai-home .bilai-footer__main,
+    .bilai-home .bilai-footer__bottom {
+        padding-right: 0;
+        padding-left: 0;
+    }
+}

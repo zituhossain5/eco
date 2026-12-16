@@ -3,16 +3,16 @@ deployment:
   tasks:
     - >-
       set -o pipefail &&
-      repo="$HOME/repositories/qalat" &&
-      live="$HOME/bilaighor" &&
-      test -f "$live/artisan" &&
+      repo="$HOME/repositories/eco" &&
+      live="$HOME/public_html/eco" &&
       test -f "$live/.env" &&
+      test -f "$live/vendor/autoload.php" &&
       git -C "$repo" archive HEAD -- .
       ':(exclude).cpanel.yml' ':(exclude,glob)**/.env*'
-      ':(exclude,glob)**/.htaccess' ':(exclude,glob)**/.user.ini'
+      ':(exclude).htaccess' ':(exclude,glob)**/.user.ini' ':(exclude)php.ini'
       ':(exclude).well-known' ':(exclude)storage' ':(exclude)vendor'
-      ':(exclude)bootstrap/cache' ':(exclude)node_modules' ':(exclude,glob)**/error_log'
+      ':(exclude)public/uploads' ':(exclude)bootstrap/cache'
+      ':(exclude)node_modules' ':(exclude)tests' ':(exclude)docker'
+      ':(exclude,glob)**/error_log'
       | tar -xm --no-overwrite-dir -f - -C "$live" &&
-      cd "$live" &&
-      php artisan route:clear &&
-      php artisan view:clear
+      rm -f "$live"/bootstrap/cache/routes-*.php "$live"/storage/framework/views/*.php

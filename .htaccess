@@ -19,8 +19,8 @@
     </IfModule>
 </FilesMatch>
 # Application code, logs, dependencies and tooling files are not web pages.
-RedirectMatch 404 (?i)^/(app|bootstrap|config|database|docker|lang|node_modules|project|resources|routes|sail|storage|tests|vendor)(/|$)
-RedirectMatch 404 (?i)^/(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|artisan|vite\.config\.js|[^/]*\.md|\.env.*|\.git.*|\.phpunit.*|\.editorconfig)$
+RedirectMatch 404 (?i)^/(?:eco/)?(app|bootstrap|config|database|docker|lang|node_modules|project|resources|routes|sail|storage|tests|vendor)(/|$)
+RedirectMatch 404 (?i)^/(?:eco/)?(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|artisan|vite\.config\.js|[^/]*\.md|\.env.*|\.git.*|\.phpunit.*|\.editorconfig)$
 RedirectMatch 404 (?i)(\.(log|sql|sqlite|bak|old|swp)|/error_log)$
 # --- end security ---
 
