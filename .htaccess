@@ -47,6 +47,9 @@ RedirectMatch 404 (?i)(\.(log|sql|sqlite|bak|old|swp)|/error_log)$
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Uploads saved as "uploads/..." live in public/uploads (the app uses both forms).
+    RewriteRule ^uploads/(.*)$ public/uploads/$1 [L]
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
