@@ -756,7 +756,7 @@
         <div class="bilai-why-card" style="background-image: url('{{ asset('public/frontEnd/images/sliderContent.png') }}');">
             <div class="bilai-why-header">
                 <h2 class="bilai-why-main-title">Why Choose <span class="bilai-why-highlight">Eco Earth BD ?</span></h2>
-                <p class="bilai-why-subtitle">Because it's not just products, but trust to all the cat parents<br>and cat lovers in Bangladesh</p>
+                <p class="bilai-why-subtitle">we believe that good food starts with pure, natural, and authentic spices. We are committed to bringing quality spices and trusted food products to every home in Bangladesh. Your health, satisfaction, and trust are our priorities.</p>
             </div>
             <div class="bilai-why-grid">
                 <div class="bilai-why-item">
@@ -764,8 +764,8 @@
                         <img src="{{ asset('public/frontEnd/images/whyBilaighorIcon1.svg') }}" alt="Only for Cats" width="36" height="36" loading="lazy">
                     </div>
                     <div class="bilai-why-body">
-                        <h3 class="bilai-why-item-title">Only for Cats</h3>
-                        <p class="bilai-why-item-desc">We only sell cat products. We don't sell any other pet products. So our focus is on your cat.</p>
+                        <h3 class="bilai-why-item-title">Pure & Natural Products</h3>
+                        <p class="bilai-why-item-desc">We focus on providing pure, natural, and carefully selected spices. No unnecessary additives — just authentic ingredients to bring out the true taste and aroma of your cooking.</p>
                     </div>
                 </div>
                 <div class="bilai-why-item">
