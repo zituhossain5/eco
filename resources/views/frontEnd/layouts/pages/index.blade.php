@@ -599,7 +599,7 @@
 @endif
 
 {{-- HOW IS YOUR CAT DOING SECTION --}}
-<section class="bilai-cat-situation-section">
+<!-- <section class="bilai-cat-situation-section">
     <div class="container">
         <div class="bilai-cat-situation-header">
             <h2 class="bilai-deal-title">How is Your Cat Doing?</h2>
@@ -625,7 +625,7 @@
                     <p class="bilai-situation-desc">Is your cat not eating? Check out wet food and appetite-boosting treats.</p>
                     <span class="bilai-situation-btn">Find the Solution &rarr;</span>
                 </div>
-            </a>
+            </a> -->
             <!-- <a href="#" class="bilai-situation-card">
                 <div class="bilai-situation-icon">
                     <img src="{{ asset('public/frontEnd/images/catDoingIcon3.svg') }}" alt="Bored Cat" width="56" height="56" loading="lazy">
