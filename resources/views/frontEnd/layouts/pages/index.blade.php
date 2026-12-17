@@ -755,7 +755,7 @@
     <div class="container">
         <div class="bilai-why-card" style="background-image: url('{{ asset('public/frontEnd/images/sliderContent.png') }}');">
             <div class="bilai-why-header">
-                <h2 class="bilai-why-main-title">Why Choose <span class="bilai-why-highlight">Bilai Ghor ?</span></h2>
+                <h2 class="bilai-why-main-title">Why Choose <span class="bilai-why-highlight">Eco Earth BD ?</span></h2>
                 <p class="bilai-why-subtitle">Because it's not just products, but trust to all the cat parents<br>and cat lovers in Bangladesh</p>
             </div>
             <div class="bilai-why-grid">
