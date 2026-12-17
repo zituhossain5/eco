@@ -881,7 +881,7 @@
 <section class="bilai-blog-section">
     <div class="container">
         <div class="bilai-blog-header">
-            <h2 class="bilai-testimonial-title">What You Should Know As<br>A Cat Parent</h2>
+            <h2 class="bilai-testimonial-title">What You Should Know As<br>A Masala Lover</h2>
             <a href="{{ route('blogs') }}" class="bilai-blog-more-btn">Read More Blogs</a>
         </div>
         <div class="bilai-blog-grid">
@@ -901,7 +901,7 @@
     <div class="bilai-testimonial-bg" style="background-image: url('{{ asset('public/frontEnd/images/testiBg.png') }}');">
         <div class="container">
             <div class="bilai-testimonial-header">
-                <h2 class="bilai-testimonial-title">What Bilai Parent Says <br> About Us</h2>
+                <h2 class="bilai-testimonial-title">What Happy Customer Says <br> About Us</h2>
             </div>
             @php
                 // Fewer images than a full row: don't loop, centre them instead.
