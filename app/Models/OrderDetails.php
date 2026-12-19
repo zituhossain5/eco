@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OrderTotals;
 use App\Support\ShortName;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -60,16 +61,17 @@ class OrderDetails extends Model
 
     public function websiteLineAmount(): float
     {
-        $gross = (float) $this->sale_price * (int) $this->qty;
+        $gross = OrderTotals::lineSubtotal((float) $this->sale_price, (int) $this->qty);
+        // Older website and POS lines may keep only a per-unit discount.
         $discount = (float) $this->line_discount ?: (float) $this->product_discount * (int) $this->qty;
 
         // Older website lines have a zero default in line_total, even when sold at full price.
-        return (float) $this->line_total ?: max(0, $gross - $discount);
+        return (float) $this->line_total ?: OrderTotals::lineTotal($gross, $discount);
     }
 
     public function websiteLineDiscount(): float
     {
-        return max(0, round((float) $this->sale_price * (int) $this->qty - $this->websiteLineAmount(), 2));
+        return max(0, round(OrderTotals::lineSubtotal((float) $this->sale_price, (int) $this->qty) - $this->websiteLineAmount(), 2));
     }
 
     // ✅ অর্ডারের সাথে রিলেশন

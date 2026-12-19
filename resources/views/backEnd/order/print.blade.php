@@ -111,6 +111,7 @@
 @foreach($orders as $order)
 @php
     $isReseller  = !empty($order->customer_payable_amount);
+    $websiteReceipt = $order->supportsWebsiteReceipt();
     $subtotal    = 0;
     foreach ($order->orderdetails as $od) { $subtotal += ($od->sale_price * $od->qty); }
     if ($isReseller && $order->customer_payable_amount) {
@@ -193,7 +194,7 @@
                 </td>
                 <td style="text-align:center;">{{ $item->qty }}</td>
                 <td style="text-align:right;">{{ number_format($dp, 2) }}</td>
-                <td style="text-align:right;">{{ number_format($dp * $item->qty, 2) }}</td>
+                <td style="text-align:right;">{{ number_format($websiteReceipt ? $item->websiteLineAmount() : $dp * $item->qty, 2) }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -201,9 +202,9 @@
 
     {{-- Summary --}}
     <div class="rs"><span>Subtotal</span><span>{{ number_format($subtotal, 2) }}</span></div>
-    @if($order->discount > 0)
-    <div class="rs"><span>Discount (–)</span><span>{{ number_format($order->discount, 2) }}</span></div>
-    @endif
+    @foreach(\App\Services\OrderReceipt::discounts($order) as $label => $amount)
+        <div class="rs"><span>{{ $label }} (–)</span><span>{{ number_format($amount, 2) }}</span></div>
+    @endforeach
     @if($order->shipping_charge > 0)
     <div class="rs"><span>Delivery (+)</span><span>{{ number_format($order->shipping_charge, 2) }}</span></div>
     @endif

@@ -96,11 +96,10 @@
             var qty = parseFloat(row.querySelector('.item-qty').value) || 0;
             var price = parseFloat(row.querySelector('.item-price').value) || 0;
             var discount = parseFloat(row.querySelector('.item-discount').value) || 0;
-            var gross = qty * price;
-            var acceptedDiscount = Math.min(discount, gross);
-            subtotal += gross;
-            itemDiscount += acceptedDiscount;
-            row.querySelector('.line-total').textContent = money(Math.max(0, gross - acceptedDiscount));
+            var line = BgOrderTotals.line(price, qty, discount);
+            subtotal += line.subtotal;
+            itemDiscount += line.discount;
+            row.querySelector('.line-total').textContent = money(line.total);
         });
 
         var orderDiscount = parseFloat(document.getElementById('order_discount').value) || 0;

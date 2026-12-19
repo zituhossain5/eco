@@ -427,7 +427,7 @@ class ManualOrderController extends Controller
 
             $qty = (int) $row['qty'];
             $unitPrice = (float) $row['unit_price'];
-            $gross = $qty * $unitPrice;
+            $gross = OrderTotals::lineSubtotal($unitPrice, $qty);
             $discount = (float) ($row['discount'] ?? 0);
             if ($discount > $gross) {
                 throw ValidationException::withMessages([
@@ -446,7 +446,7 @@ class ManualOrderController extends Controller
                 'purchase_price' => (int) round($product?->purchase_price ?? 0),
                 'discount' => $discount,
                 'gross' => $gross,
-                'line_total' => max(0, $gross - $discount),
+                'line_total' => OrderTotals::lineTotal($gross, $discount),
             ];
         }
 

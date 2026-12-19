@@ -417,7 +417,7 @@ class OrderController extends Controller
             'products'     => Product::where('status', 1)->orderBy('name')->get(['id', 'name']),
             'cartinfo'     => Cart::instance(self::POS_CART)->content(),
             'districts'    => $this->districts(),
-            'orderDiscount' => $this->savedOrderDiscount($order, $order->orderdetails),
+            'orderDiscount' => $order->websiteOrderDiscount($order->orderdetails->sum(fn ($line) => $line->websiteLineDiscount())),
             'paymentState' => OrderPaymentService::receivedState($order),
         ]);
     }
@@ -434,7 +434,8 @@ class OrderController extends Controller
             'thana_id'        => 'nullable|required_with:district_id|integer',
             'post_code'       => 'nullable|string|max:20',
             'line_discount'   => 'nullable|array',
-            'line_discount.*' => 'nullable|numeric|min:0',
+            'line_discount.*' => 'nullable|numeric|min:0|decimal:0,2',
+            'order_discount'  => 'nullable|numeric|min:0|decimal:0,2',
         ]);
 
         if ((int) $validated['order_id'] !== Session::get('pos_edit_order_id')) {
@@ -454,7 +455,13 @@ class OrderController extends Controller
             $key = $item->options->details_id ?? ('row_' . $item->rowId);
             $discount = array_key_exists($key, $postedDiscounts)
                 ? (float) $postedDiscounts[$key]
-                : (float) ($item->options->product_discount ?? 0);
+                : (float) ($item->options->line_discount ?? 0);
+            $gross = OrderTotals::lineSubtotal((float) $item->price, (int) $item->qty);
+            if ($discount > $gross) {
+                throw ValidationException::withMessages([
+                    'line_discount.' . $key => 'A line discount cannot exceed the unit price multiplied by the quantity.',
+                ]);
+            }
 
             return [
                 'details_id'       => $item->options->details_id,
@@ -462,7 +469,8 @@ class OrderController extends Controller
                 'name'             => $item->name,
                 'qty'              => (int) $item->qty,
                 'price'            => (float) $item->price,
-                'discount'         => max(0, min($discount, (float) $item->price)),
+                'gross'            => $gross,
+                'discount'         => $discount,
                 'purchase_price'   => $item->options->purchase_price,
                 'color_id'         => $item->options->color_id ?: null,
                 'size_id'          => $item->options->size_id ?: null,
@@ -487,10 +495,15 @@ class OrderController extends Controller
                     InventoryService::reconcileOrderStock($order, $lines, (int) $order->order_status, strict: true, adminId: Auth::guard('admin')->id());
                 }
 
-                $subtotal = $lines->sum(fn ($l) => $l['price'] * $l['qty']);
-                $orderDiscount = $this->savedOrderDiscount($order, $savedLines);
+                $subtotal = $lines->sum('gross');
                 $oldLineDiscount = $savedLines->sum(fn ($line) => $line->websiteLineDiscount());
+                $oldOrderDiscount = $order->websiteOrderDiscount($oldLineDiscount);
+                $orderDiscount = array_key_exists('order_discount', $validated) ? (float) $validated['order_discount'] : $oldOrderDiscount;
                 $lineDiscount = $this->saveEditedLines($order, $lines, $savedLines);
+                $orderDiscountChanged = abs($orderDiscount - $oldOrderDiscount) > 0.001;
+                if ($orderDiscountChanged && $orderDiscount > round($subtotal - $lineDiscount, 2)) {
+                    throw ValidationException::withMessages(['order_discount' => 'Order discount cannot be greater than the order subtotal after item discounts.']);
+                }
                 $shipping = (int) $validated['delivery_charge'];
                 $oldCharge = (int) $order->shipping_charge;
                 $amount = OrderTotals::grandTotal($subtotal, $lineDiscount, $orderDiscount, $shipping, (float) $order->reward_discount_amount);
@@ -510,8 +523,9 @@ class OrderController extends Controller
                     'shipping_charge' => $shipping,
                     'updated_by'      => Auth::guard('admin')->id(),
                 ]);
-                if (abs($lineDiscount - $oldLineDiscount) > 0.001) {
+                if ($orderDiscountChanged || abs($lineDiscount - $oldLineDiscount) > 0.001) {
                     $order->discount = (int) round($orderDiscount + $lineDiscount);
+                    $order->order_discount = $orderDiscount;
                 }
                 OrderPaymentService::saveEditedTotal($order, $payment);
                 if ($oldCharge !== $shipping) {
@@ -558,12 +572,6 @@ class OrderController extends Controller
         }
     }
 
-    private function savedOrderDiscount(Order $order, Collection $lines): float
-    {
-        return (float) $order->order_discount
-            ?: max(0, (float) $order->discount - $lines->sum(fn ($line) => $line->websiteLineDiscount()));
-    }
-
     private function saveEditedLines(Order $order, Collection $lines, Collection $savedLines): float
     {
         $remaining = $savedLines->all();
@@ -582,14 +590,11 @@ class OrderController extends Controller
                 || (int) $saved->product_size !== (int) $line['size_id']
                 || (int) $saved->variant_price_id !== (int) $line['variant_price_id']
             );
-            $discount = round($line['discount'] * $line['qty'], 2);
-            if ($saved && $line['qty'] === (int) $saved->qty && $line['price'] === (float) $saved->sale_price
-                && abs($line['discount'] - $this->savedUnitDiscount($saved)) < 0.001) {
-                $discount = $saved->websiteLineDiscount();
-                if (!$variantChanged) {
-                    $totalDiscount += $discount;
-                    continue;
-                }
+            $discount = $line['discount'];
+            if ($saved && !$variantChanged && $line['qty'] === (int) $saved->qty && $line['price'] === (float) $saved->sale_price
+                && abs($discount - $saved->websiteLineDiscount()) < 0.001) {
+                $totalDiscount += $discount;
+                continue;
             }
 
             $detail = $saved ?? new OrderDetails([
@@ -609,9 +614,9 @@ class OrderController extends Controller
             $detail->fill([
                 'qty' => $line['qty'],
                 'sale_price' => $line['price'],
-                'product_discount' => $line['discount'],
+                'product_discount' => 0,
                 'line_discount' => $discount,
-                'line_total' => max(0, $line['price'] * $line['qty'] - $discount),
+                'line_total' => OrderTotals::lineTotal($line['gross'], $discount),
             ])->save();
             $totalDiscount += $discount;
         }
@@ -621,11 +626,6 @@ class OrderController extends Controller
         }
 
         return $totalDiscount;
-    }
-
-    private function savedUnitDiscount(OrderDetails $line): float
-    {
-        return round($line->websiteLineDiscount() / max(1, (int) $line->qty), 2);
     }
 
     // ---- session cart used by the edit page (and the POS page in phase 3) ----
@@ -731,14 +731,14 @@ class OrderController extends Controller
         }
         $options = array_merge($options, $this->variantOptions($product, $options['color_id'] ?? null, $options['size_id'] ?? null));
 
-        Cart::instance(self::POS_CART)->update($item->rowId, [
+        $updated = Cart::instance(self::POS_CART)->update($item->rowId, [
             'options' => $options,
             'price'   => $product->resolveSalePrice((int) $item->qty, $options['color_id'] ?? null, $options['size_id'] ?? null),
         ]);
 
         $this->refreshPosCoupon();
 
-        return response()->json(['status' => 'success']);
+        return response()->json(['status' => 'success'] + ($request->layout === 'edit' ? ['row_id' => $updated->rowId] : []));
     }
 
     /** Edit page "clear cart": discard unsaved changes (the page reloads the saved items). */
@@ -1275,18 +1275,12 @@ class OrderController extends Controller
             $product = $detail->product;
             $colorId = $detail->product_color ? (int) $detail->product_color : null;
             $sizeId = $detail->product_size ? (int) $detail->product_size : null;
-            $discount = $this->savedUnitDiscount($detail);
-
             $options = array_merge(
                 $product ? $this->cartOptions($product) : ['image' => null, 'purchase_price' => $detail->purchase_price],
                 $product ? $this->variantOptions($product, $colorId, $sizeId) : [],
                 [
                     'details_id'       => $detail->id,
-                    'product_discount' => $discount,
-                    'saved_discount'   => $detail->websiteLineDiscount(),
-                    'saved_qty'        => (int) $detail->qty,
-                    'saved_price'      => (float) $detail->sale_price,
-                    'saved_unit_discount' => $discount,
+                    'line_discount'    => $detail->websiteLineDiscount(),
                     'purchase_price'   => $detail->purchase_price,
                     'color_id'         => $colorId,
                     'size_id'          => $sizeId,

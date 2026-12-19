@@ -4,6 +4,12 @@ window.BgOrderTotals = (function () {
         return (amount < 0 ? '−' : '') + '৳' + Math.abs(amount).toFixed(2);
     }
 
+    function line(price, quantity, discount) {
+        var subtotal = price * quantity;
+        var applied = Math.max(0, Math.min(discount, subtotal));
+        return { subtotal: subtotal, discount: applied, total: subtotal - applied };
+    }
+
     function deliveryCharge(followAreaRate, onChange, followAfterReset = false) {
         var input = document.getElementById('delivery_charge');
         var hint = document.getElementById('delivery_charge_hint');
@@ -54,6 +60,6 @@ window.BgOrderTotals = (function () {
         return total;
     }
 
-    return { money: money, deliveryCharge: deliveryCharge, render: render };
+    return { money: money, line: line, deliveryCharge: deliveryCharge, render: render };
 }());
 </script>

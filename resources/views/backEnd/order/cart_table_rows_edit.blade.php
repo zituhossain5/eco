@@ -1,7 +1,10 @@
 @foreach($cartinfo as $value)
 @php
     $lineDiscountKey = $value->options->details_id ?? ('row_' . $value->rowId);
-    $lineDiscountVal = (float) old('line_discount.' . $lineDiscountKey, $value->options->product_discount ?? 0);
+    $lineDiscountField = 'line_discount.' . $lineDiscountKey;
+    $lineDiscountVal = old($lineDiscountField, $value->options->line_discount ?? 0);
+    $lineDiscountVal = is_numeric($lineDiscountVal) ? $lineDiscountVal : '';
+    $lineSubtotal = \App\Support\OrderTotals::lineSubtotal((float) $value->price, (int) $value->qty);
 
     $product = \App\Models\Product::find($value->id);
     $sizesList = collect();
@@ -25,9 +28,7 @@
     $currentSizeId = $value->options->size_id ?? $value->options->product_size ?? '';
     $currentColorId = $value->options->color_id ?? $value->options->product_color ?? '';
 @endphp
-<tr data-price="{{ $value->price }}" data-quantity="{{ $value->qty }}"
-    data-saved-qty="{{ $value->options->saved_qty }}" data-saved-price="{{ $value->options->saved_price }}"
-    data-saved-unit-discount="{{ $value->options->saved_unit_discount }}" data-saved-discount="{{ $value->options->saved_discount }}">
+<tr data-price="{{ $value->price }}" data-quantity="{{ $value->qty }}">
     <td>
         <img class="oe-product-img" src="{{ asset($value->options->image) }}" alt="">
     </td>
@@ -70,18 +71,16 @@
     <td class="text-end">৳{{ number_format($value->price, 2) }}</td>
     <td class="text-center">
         <input type="number"
-               class="product_discount"
-               value="{{ $lineDiscountVal }}"
-               data-id="{{ $value->rowId }}"
-               data-line-key="{{ $lineDiscountKey }}"
-               min="0"
-               step="0.01">
-        <input type="hidden"
+               class="line-discount-input @error($lineDiscountField) is-invalid @enderror"
                name="line_discount[{{ $lineDiscountKey }}]"
                value="{{ $lineDiscountVal }}"
-               class="line-discount-hidden">
+               aria-label="Line discount for {{ $value->name }}"
+               min="0"
+               max="{{ $lineSubtotal }}"
+               step="0.01">
+        @error($lineDiscountField)<div class="text-danger small">{{ $message }}</div>@enderror
     </td>
-    <td class="text-end fw-semibold" data-line-amount>৳{{ number_format(($value->price - $lineDiscountVal) * $value->qty, 2) }}</td>
+    <td class="text-end fw-semibold" data-line-amount>৳{{ number_format(\App\Support\OrderTotals::lineTotal($lineSubtotal, (float) $lineDiscountVal), 2) }}</td>
     <td class="text-center">
         <button type="button" class="btn btn-outline-danger btn-sm btn-remove cart_remove" data-id="{{ $value->rowId }}" title="সরান">
             <i class="fa fa-times"></i>

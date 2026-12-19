@@ -314,9 +314,11 @@
     }
     $shipping = $order->shipping_charge ?? 0;
     $discount = $order->discount ?? 0;
+    $websiteReceipt = $order->supportsWebsiteReceipt();
+    $receiptDiscounts = \App\Services\OrderReceipt::discounts($order);
     $finalTotal = $isResellerOrder ? $order->customer_payable_amount : $order->amount;
     // Advance Payment removed from this flow — Amount Paid always shows the real received payment.
-    $paidAmount = \App\Models\Payment::where('order_id', $order->id)->sum('amount');
+    $paidAmount = $websiteReceipt ? \App\Services\OrderPaymentService::receivedState($order)['paid'] : \App\Models\Payment::where('order_id', $order->id)->sum('amount');
     $dueAmount = max(0, $finalTotal - $paidAmount);
     $orderNoteText = $order->order_note ?? $order->note ?? '';
 @endphp
@@ -504,7 +506,7 @@
                                 </td>
                                 <td class="text-end">৳{{ number_format($displayPrice, 2) }}</td>
                                 <td class="text-center">{{ $value->qty }}</td>
-                                <td class="text-end fw-semibold">৳{{ number_format($displayPrice * $value->qty, 2) }}</td>
+                                <td class="text-end fw-semibold">৳{{ number_format($websiteReceipt ? $value->websiteLineAmount() : $displayPrice * $value->qty, 2) }}</td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -527,10 +529,16 @@
                             <span>ডেলিভারি (+)</span>
                             <strong>৳{{ number_format($shipping, 2) }}</strong>
                         </div>
-                        <div class="inv-summary-row">
-                            <span>ছাড় (−)</span>
-                            <strong>৳{{ number_format($discount, 2) }}</strong>
-                        </div>
+                        @if($websiteReceipt)
+                            @foreach($receiptDiscounts as $label => $amount)
+                                <div class="inv-summary-row"><span>{{ $label }} (−)</span><strong>৳{{ number_format($amount, 2) }}</strong></div>
+                            @endforeach
+                        @else
+                            <div class="inv-summary-row">
+                                <span>ছাড় (−)</span>
+                                <strong>৳{{ number_format($discount, 2) }}</strong>
+                            </div>
+                        @endif
                         <div class="inv-summary-row inv-total">
                             <span>{{ $isResellerOrder ? 'গ্রাহক প্রদেয়' : 'মোট পরিশোধ' }}</span>
                             <strong>৳{{ number_format($finalTotal, 2) }}</strong>
@@ -567,7 +575,7 @@
     $pmethod = strtoupper(optional($order->payment)->payment_method ?? ($order->payment_gateway ?? 'N/A'));
     $pstatus = optional($order->payment)->payment_status ?? ($order->payment_status ?? 'pending');
     // Advance Payment removed from this flow — Amount Paid always shows the real received payment.
-    $paidReceipt = \App\Models\Payment::where('order_id', $order->id)->sum('amount');
+    $paidReceipt = $paidAmount;
     $due     = max(0, $ftotal - $paidReceipt);
     $trkId   = $order->courier_tracking_id ?? $order->consignment_id ?? null;
     $courier = $order->courier_type ?? ($trkId ? 'steadfast' : null);
@@ -629,13 +637,15 @@
                 </td>
                 <td style="text-align:center;">{{ $value->qty }}</td>
                 <td style="text-align:right;">{{ number_format($dp,2) }}</td>
-                <td style="text-align:right;">{{ number_format($dp*$value->qty,2) }}</td>
+                <td style="text-align:right;">{{ number_format($websiteReceipt ? $value->websiteLineAmount() : $dp * $value->qty, 2) }}</td>
             </tr>
             @endforeach
         </tbody>
     </table>
     <div class="rs"><span>Subtotal</span><span>{{ number_format($sub,2) }}</span></div>
-    @if($order->discount > 0)<div class="rs"><span>Discount (–)</span><span>{{ number_format($order->discount,2) }}</span></div>@endif
+    @foreach($receiptDiscounts as $label => $amount)
+        <div class="rs"><span>{{ $label }} (–)</span><span>{{ number_format($amount, 2) }}</span></div>
+    @endforeach
     @if($order->shipping_charge > 0)<div class="rs"><span>Delivery (+)</span><span>{{ number_format($order->shipping_charge,2) }}</span></div>@endif
     <div class="rtotal">
         <span>Total &nbsp; {{ $tqty }} {{ $tqty>1?'Nos':'No' }}</span>

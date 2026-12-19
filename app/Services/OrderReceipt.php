@@ -30,10 +30,6 @@ class OrderReceipt
         $delivery = (float) $order->shipping_charge;
         $discount = (float) $order->discount;
         $subtotal = (float) $order->orderdetails->sum(fn ($line) => $line->sale_price * $line->qty);
-        $itemDiscount = $manual ? 0.0 : max(0, round($subtotal - $layout['lines']->sum('amount'), 2));
-        $rewardDiscount = $manual ? 0.0 : (float) $order->reward_discount_amount;
-        // Website checkout saves its coupon in discount. POS and admin edits include item discounts there too.
-        $orderDiscount = $manual ? $discount : ((float) $order->order_discount ?: max(0, $discount - $itemDiscount));
         $total = (float) ($order->amount ?? max(0, $subtotal - $discount + $delivery));
         $summary = [];
 
@@ -43,14 +39,8 @@ class OrderReceipt
         if ($delivery > 0) {
             $summary['Delivery'] = $delivery;
         }
-        if ($itemDiscount > 0) {
-            $summary['Item Discount'] = -$itemDiscount;
-        }
-        if ($orderDiscount > 0) {
-            $summary[$manual ? 'Discount' : 'Order Discount'] = -$orderDiscount;
-        }
-        if ($rewardDiscount > 0) {
-            $summary['Reward Discount'] = -$rewardDiscount;
+        foreach (self::discounts($order) as $label => $amount) {
+            $summary[$label] = -$amount;
         }
 
         $qrDestination = $manual && $order->public_token
@@ -90,6 +80,21 @@ class OrderReceipt
             'receiptFontUrl' => asset('frontEnd/fonts/Potro-Sans-Bangla-Regular.ttf'),
             'receiptBoldFontUrl' => asset('frontEnd/fonts/Potro-Sans-Bangla-Bold.ttf'),
         ];
+    }
+
+    public static function discounts(Order $order): array
+    {
+        if (!$order->supportsWebsiteReceipt()) {
+            return (float) $order->discount > 0 ? ['Discount' => (float) $order->discount] : [];
+        }
+
+        $itemDiscount = $order->orderdetails->sum(fn ($line) => $line->websiteLineDiscount());
+
+        return array_filter([
+            'Item Discount' => $itemDiscount,
+            'Order Discount' => $order->websiteOrderDiscount($itemDiscount),
+            'Reward Discount' => (float) $order->reward_discount_amount,
+        ], fn ($amount) => $amount > 0);
     }
 
     public function download(Order $order): Response

@@ -43,14 +43,15 @@ class AdminSidebarTest extends TestCase
     {
         $menu = $this->sidebar($this->actingAs($this->admin(), 'admin')->get(route('admin.dashboard'))->getContent());
 
-        $this->assertSectionHas($menu, 'Sales &amp; Operations', ['Orders', 'Refunds', 'Delivery']);
+        $this->assertSectionHas($menu, 'Sales &amp; Operations', ['Orders', 'Refunds']);
         $this->assertSectionHas($menu, 'Products &amp; Stock', ['Products', 'Kitten Packs', 'Inventory', 'Purchases', 'Suppliers']);
         $this->assertSectionHas($menu, 'Customers', ['Customers', 'Reviews', 'Complaints', 'Contact Messages', 'Newsletter Subscribers']);
         $this->assertSectionHas($menu, 'Fraud &amp; Risk', ['Manual Fraud Check']);
         $this->assertSectionHas($menu, 'Finance', ['Fund / Account', 'Expenses', 'Reports']);
         $this->assertSectionHas($menu, 'Settings', ['Site Settings', 'SEO Settings', 'Email Settings', 'Tracking &amp; Pixels',
             'API Integration', 'Fraud API Settings', 'Order Restriction', 'Order Status', 'IP Block', 'Delivery Locations', 'Cron Job', 'Error Log']);
-        $this->assertSectionHas($menu, 'Tools', ['POS System']);
+        $this->assertSectionHas($menu, 'Tools', ['POS System', 'Delivery']);
+        $this->assertSame(1, substr_count($menu, 'href="#sidebar-delivery-module"'));
 
         foreach (['admin.reseller-orders.index', 'admin.manual_orders.create', 'admin.products.wholesale', 'colors.index', 'sizes.index'] as $route) {
             $this->assertStringNotContainsString('href="' . route($route) . '"', $menu);

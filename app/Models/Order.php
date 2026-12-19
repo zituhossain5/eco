@@ -96,6 +96,17 @@ class Order extends Model
         return !$this->is_manual_order && $this->customer_payable_amount === null;
     }
 
+    public function websiteOrderDiscount(float $itemDiscount): float
+    {
+        if ((float) $this->order_discount > 0) {
+            return (float) $this->order_discount;
+        }
+
+        // The legacy aggregate is stored in whole taka and can include all item discounts.
+        $aggregate = (float) $this->discount;
+        return $aggregate === round($itemDiscount) ? 0.0 : max(0, $aggregate - $itemDiscount);
+    }
+
     public function purposeChanges()
     {
         return $this->hasMany(OrderPurposeChange::class, 'order_id');

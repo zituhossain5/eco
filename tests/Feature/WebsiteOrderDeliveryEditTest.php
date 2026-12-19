@@ -12,6 +12,7 @@ use App\Models\Shipping;
 use App\Models\User;
 use App\Support\OrderPurpose;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -96,6 +97,75 @@ class WebsiteOrderDeliveryEditTest extends TestCase
         $this->assertEquals(260, $line->fresh()->sale_price);
         $this->assertEquals(100, $line->fresh()->purchase_price);
         $this->assertEquals(240, $line->fresh()->line_total);
+    }
+
+    public function test_website_discount_is_applied_once_to_the_line_and_used_in_all_receipt_formats(): void
+    {
+        [$order, $line] = $this->websiteOrder(paymentAmount: 300);
+        $line->update(['sale_price' => 130, 'qty' => 2]);
+        $movementCount = InventoryMovement::where('order_id', $order->id)->count();
+
+        $this->get(route('admin.order.edit', $order->invoice_id))->assertOk()->assertSee('Line Discount');
+        $this->post(route('admin.order.update'), $this->editData($order, 150) + [
+            'line_discount' => [$line->id => 15],
+            'order_discount' => 10,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $order->refresh();
+        $line->refresh();
+        $this->assertEquals(245, $line->line_total);
+        $this->assertEquals(15, $line->line_discount);
+        $this->assertEquals(100, $line->purchase_price);
+        $this->assertEquals(385, $order->amount);
+        $this->assertEquals(25, $order->discount);
+        $this->assertEquals(10, $order->order_discount);
+        $this->assertEquals(300, $order->paid_amount);
+        $this->assertEquals(85, $order->due_amount);
+        $this->assertSame('partial', $order->payment_status);
+        $this->assertSame($movementCount, InventoryMovement::where('order_id', $order->id)->count());
+
+        foreach (['invoice', 'print'] as $format) {
+            $this->get(route('admin.orders.' . $format, $order))->assertOk()
+                ->assertSeeInOrder(['245', '&#2547;260', '&#2547;150', 'Item Discount', '&#2547;15', 'Order Discount', '&#2547;10', '&#2547;385', 'Due', '&#2547;85'], false);
+        }
+        $this->get(route('admin.order.invoice', $order->invoice_id))->assertOk()
+            ->assertSeeInOrder(['245.00', 'Item Discount', '15.00', 'Order Discount', '10.00', '385.00']);
+        $bulk = $this->getJson(route('admin.order.order_print', ['order_ids' => [$order->id]]))->assertOk()->assertJsonPath('status', 'success');
+        $this->assertMatchesRegularExpression('/245\.00.*Item Discount.*15\.00.*Order Discount.*10\.00.*385\.00/s', $bulk->json('view'));
+
+        Http::fake(['api.qrserver.com/*' => Http::response('', 503)]);
+        $this->get(route('admin.orders.download', $order))->assertOk()->assertDownload('Receipt-' . $order->invoice_id . '.pdf');
+    }
+
+    public function test_website_line_discount_can_exceed_unit_price_but_cannot_exceed_line_subtotal(): void
+    {
+        [$order, $line] = $this->websiteOrder();
+        $line->update(['sale_price' => 130, 'qty' => 2]);
+        $edit = route('admin.order.edit', $order->invoice_id);
+        $this->get($edit)->assertOk();
+
+        $this->from($edit)->post(route('admin.order.update'), $this->editData($order, 70) + ['line_discount' => [$line->id => 300]])
+            ->assertSessionHasErrors('line_discount.' . $line->id);
+        $this->assertEquals(300, $order->fresh()->amount);
+
+        $this->post(route('admin.order.update'), $this->editData($order, 70) + ['line_discount' => [$line->id => 150]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertEquals(110, $line->fresh()->line_total);
+    }
+
+    public function test_legacy_unit_discount_opens_as_its_effective_line_discount_and_keeps_original_snapshot(): void
+    {
+        [$order, $line] = $this->websiteOrder();
+        $line->update(['sale_price' => 130, 'qty' => 2, 'product_discount' => 15, 'line_total' => 230]);
+        $order->forceFill(['amount' => 270, 'discount' => 60])->saveQuietly();
+        $originalLine = $line->fresh()->getAttributes();
+
+        $html = $this->get(route('admin.order.edit', $order->invoice_id))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/name="line_discount\[' . $line->id . '\]"\s+value="30"/', $html);
+        $this->post(route('admin.order.update'), $this->editData($order, 70) + ['line_discount' => [$line->id => 30]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertEquals(270, $order->fresh()->amount);
+        $this->assertSame($originalLine, $line->fresh()->getAttributes());
     }
 
     public function test_a_giveaway_can_keep_zero_delivery_in_a_paid_delivery_area(): void

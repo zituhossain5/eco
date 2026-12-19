@@ -8,6 +8,7 @@
         ? ($shippinginfo->thana?->name ?? 'Saved Thana') : null;
     $canEditLocation = auth('admin')->user()->can('shipping-edit');
     $rewardDiscount = (float) $order->reward_discount_amount;
+    $orderDiscountInput = old('order_discount', $orderDiscount);
     $posPay = $order->payment;
     $posPayStatus = optional($posPay)->payment_status ?? ($order->payment_status ?? 'pending');
     $statusName = optional($order->status)->name ?? 'N/A';
@@ -120,7 +121,7 @@
         border-radius: 8px;
         border: 1px solid var(--spice-border);
     }
-    .oe-cart-table .product_discount {
+    .oe-cart-table .line-discount-input {
         width: 72px;
         border-radius: 6px;
         border: 1px solid var(--spice-border);
@@ -328,8 +329,8 @@
                                         <th>সাইজ</th>
                                         <th class="text-center">পরিমাণ</th>
                                         <th class="text-end">দাম</th>
-                                        <th class="text-center">ছাড়</th>
-                                        <th class="text-end">সাবটোটাল</th>
+                                        <th class="text-center" title="Total discount for this line">Line Discount</th>
+                                        <th class="text-end">Line Total</th>
                                         <th style="width:48px;"></th>
                                     </tr>
                                 </thead>
@@ -440,6 +441,12 @@
                             <div class="oe-input-group mb-3">
                                 @include('backEnd.order.partials.delivery-charge', ['deliveryCharge' => $order->shipping_charge, 'deliveryRequired' => true])
                             </div>
+                            <div class="oe-input-group mb-3">
+                                <label for="order_discount">Order Discount</label>
+                                <input type="number" id="order_discount" name="order_discount" min="0" step="0.01"
+                                       value="{{ is_numeric($orderDiscountInput) ? $orderDiscountInput : '' }}" class="form-control @error('order_discount') is-invalid @enderror">
+                                @error('order_discount')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
                             @include('backEnd.order.partials.edit-totals', ['summaryRowClass' => 'oe-summary-row', 'grandTotalClass' => 'oe-summary-total'])
 
                             <div class="d-grid gap-2 mt-3">
@@ -502,30 +509,45 @@ function updateEditTotals() {
     document.querySelectorAll('#cartTable tr[data-price]').forEach(function (row) {
         var price = Number(row.dataset.price);
         var quantity = Number(row.dataset.quantity);
-        var unitDiscount = Math.max(0, Math.min(price, Number(row.querySelector('.product_discount').value) || 0));
-        var discount = quantity === Number(row.dataset.savedQty) && price === Number(row.dataset.savedPrice)
-            && Math.abs(unitDiscount - Number(row.dataset.savedUnitDiscount)) < 0.001
-            ? Number(row.dataset.savedDiscount)
-            : Math.round(unitDiscount * quantity * 100) / 100;
-        subtotal += price * quantity;
-        itemDiscount += discount;
-        row.querySelector('[data-line-amount]').textContent = BgOrderTotals.money(price * quantity - discount);
+        var input = row.querySelector('.line-discount-input');
+        var line = BgOrderTotals.line(price, quantity, Number(input.value) || 0);
+        input.max = line.subtotal.toFixed(2);
+        subtotal += line.subtotal;
+        itemDiscount += line.discount;
+        row.querySelector('[data-line-amount]').textContent = BgOrderTotals.money(line.total);
     });
-    BgOrderTotals.render(subtotal, itemDiscount, @json($orderDiscount), oeDeliveryCharge.value(), @json($paymentState['paid']), @json($rewardDiscount), true);
+    var orderDiscount = Math.max(0, Number(document.getElementById('order_discount').value) || 0);
+    BgOrderTotals.render(subtotal, itemDiscount, orderDiscount, oeDeliveryCharge.value(), @json($paymentState['paid']), @json($rewardDiscount), true);
 }
-function cart_content() {
+function refreshCart(previousRowId, updatedRowId) {
     $.ajax({
         type: 'GET',
         url: '{{ route("admin.order.cart_content") }}?layout=edit',
         dataType: 'html',
         success: function (cartinfo) {
+            // Quantity and variant requests refresh the rows while discounts stay in the form until save.
+            var discounts = new Map();
+            document.querySelectorAll('#cartTable .line-discount-input').forEach(function (input) {
+                discounts.set(input.name, input.value);
+            });
+            if (previousRowId && updatedRowId && previousRowId !== updatedRowId) {
+                var previous = 'line_discount[row_' + previousRowId + ']';
+                var updated = 'line_discount[row_' + updatedRowId + ']';
+                if (discounts.has(previous)) {
+                    var discount = discounts.get(previous);
+                    if (discounts.has(updated)) {
+                        discount = ((Number(discount) || 0) + (Number(discounts.get(updated)) || 0)).toFixed(2);
+                    }
+                    discounts.set(updated, discount);
+                }
+            }
             $('#cartTable').html(cartinfo);
+            document.querySelectorAll('#cartTable .line-discount-input').forEach(function (input) {
+                if (discounts.has(input.name)) input.value = discounts.get(input.name);
+            });
             updateEditTotals();
         }
     });
-}
-function refreshCart() {
-    cart_content();
 }
 
 $('#cart_add').on('change', function () {
@@ -590,49 +612,7 @@ $(document).on('click', '.cart_decrement', function (e) {
     });
 });
 
-function syncLineDiscountHidden($input) {
-    var key = $input.data('line-key');
-    if (!key) return;
-    $input.closest('td').find('.line-discount-hidden').val($input.val() || 0);
-}
-
-function applyProductDiscount($input) {
-    syncLineDiscountHidden($input);
-    var id = $input.data('id');
-    var discount = $input.val();
-    if (!id) return;
-    $.ajax({
-        cache: false,
-        type: 'GET',
-        data: { id: id, discount: discount },
-        url: '{{ route("admin.order.product_discount") }}',
-        dataType: 'json',
-        success: function () { refreshCart(); }
-    });
-}
-
-$(document).on('input change', '.product_discount', function () {
-    syncLineDiscountHidden($(this));
-    updateEditTotals();
-});
-
-$(document).on('change', '.product_discount', function () {
-    applyProductDiscount($(this));
-});
-$(document).on('keyup', '.product_discount', function () {
-    syncLineDiscountHidden($(this));
-    clearTimeout($(this).data('discountTimer'));
-    var $input = $(this);
-    $input.data('discountTimer', setTimeout(function () {
-        applyProductDiscount($input);
-    }, 400));
-});
-
-$('#order_edit_form').on('submit', function () {
-    $('#cartTable .product_discount').each(function () {
-        syncLineDiscountHidden($(this));
-    });
-});
+$(document).on('input', '.line-discount-input, #order_discount', updateEditTotals);
 
 (function () {
     var district = document.getElementById('adm_edit_district');
@@ -663,7 +643,7 @@ $('#order_edit_form').on('submit', function () {
 }());
 
 function admEditUpdateVariant(rowId, productId, sizeId, colorId) {
-    var data = { id: rowId, product_id: productId };
+    var data = { id: rowId, product_id: productId, layout: 'edit' };
     if (sizeId !== undefined) data.size_id = sizeId;
     if (colorId !== undefined) data.color_id = colorId;
     $.ajax({
@@ -672,7 +652,7 @@ function admEditUpdateVariant(rowId, productId, sizeId, colorId) {
         data: data,
         url: '{{ route("admin.order.cart.update") }}',
         dataType: 'json',
-        success: function () { refreshCart(); }
+        success: function (result) { refreshCart(rowId, result.row_id); }
     });
 }
 
