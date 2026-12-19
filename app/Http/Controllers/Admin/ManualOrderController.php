@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
-use App\Models\Contact;
 use App\Models\Customer;
 use App\Models\DeliveryDistrict;
 use App\Models\GeneralSetting;
@@ -17,16 +16,13 @@ use App\Models\Shipping;
 use App\Services\CourierDispatchService;
 use App\Services\InventoryService;
 use App\Services\OrderPaymentService;
-use App\Services\ReceiptLayout;
+use App\Services\OrderReceipt;
 use App\Support\DeliveryLocation;
 use App\Support\ShortName;
 use Brian2694\Toastr\Facades\Toastr;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -332,45 +328,25 @@ class ManualOrderController extends Controller
         return redirect()->route('admin.manual_orders.show', $order);
     }
 
-    public function show(Order $order)
+    public function show(Order $order, OrderReceipt $receipt)
     {
         $this->ensureManual($order);
 
-        return view('backEnd.manual_orders.invoice', $this->invoiceData($order, false));
+        return view('backEnd.receipts.invoice', $receipt->data($order));
     }
 
-    public function print(Order $order)
+    public function print(Order $order, OrderReceipt $receipt)
     {
         $this->ensureManual($order);
 
-        return view('backEnd.manual_orders.print', $this->invoiceData($order, true));
+        return view('backEnd.receipts.standalone', $receipt->data($order));
     }
 
-    public function download(Order $order)
+    public function download(Order $order, OrderReceipt $receipt)
     {
         $this->ensureManual($order);
 
-        $data = $this->invoiceData($order, false);
-        $data['logoUrl'] = $this->localImageDataUri($data['generalsetting']?->dark_logo) ?? $data['logoUrl'];
-        $data['qrUrl'] = $this->remoteImageDataUri($data['qrUrl']) ?? $data['qrUrl'];
-        $data['facebookIconUrl'] = $this->localImageDataUri('public/frontEnd/images/facebook-f-brands.png') ?? $data['facebookIconUrl'];
-        $data['whatsappIconUrl'] = $this->localImageDataUri('public/frontEnd/images/whatsapp-brands.png') ?? $data['whatsappIconUrl'];
-        $data['receiptFontUrl'] = $this->localImageDataUri('public/frontEnd/fonts/Potro-Sans-Bangla-Regular.ttf') ?? $data['receiptFontUrl'];
-        $data['receiptBoldFontUrl'] = $this->localImageDataUri('public/frontEnd/fonts/Potro-Sans-Bangla-Bold.ttf') ?? $data['receiptBoldFontUrl'];
-        File::ensureDirectoryExists(storage_path('app/dompdf'));
-        File::ensureDirectoryExists(storage_path('fonts'));
-
-        $pdf = Pdf::loadView('backEnd.manual_orders.pdf', $data)
-            ->setPaper('a4', 'portrait')
-            ->setOption('isRemoteEnabled', true)
-            ->setOption('tempDir', storage_path('app/dompdf'))
-            ->setOption('fontDir', storage_path('fonts'))
-            ->setOption('fontCache', storage_path('fonts'))
-            ->setOption('defaultFont', 'DejaVu Sans');
-
-        $invoice = $order->invoice_number ?: $order->invoice_id;
-
-        return $pdf->download('Receipt-' . $invoice . '.pdf');
+        return $receipt->download($order);
     }
 
     public function cancel(Order $order)
@@ -749,72 +725,5 @@ class ManualOrderController extends Controller
     private function ensureManual(Order $order): void
     {
         abort_unless((bool) $order->is_manual_order, 404);
-    }
-
-    private function invoiceData(Order $order, bool $printMode): array
-    {
-        $order->load(['orderdetails.product', 'shipping', 'payment', 'status', 'creator']);
-        OrderPaymentService::syncSnapshot($order);
-        $order->load('payment');
-        $verifyUrl = route('manual.invoice.verify', $order->public_token);
-        $generalsetting = GeneralSetting::where('status', 1)->first();
-
-        return [
-            'order' => $order,
-            'generalsetting' => $generalsetting,
-            'receipt' => ReceiptLayout::build($order, $generalsetting),
-            'contact' => Contact::where('status', 1)->first(),
-            'printMode' => $printMode,
-            'verifyUrl' => $verifyUrl,
-            'logoUrl' => $generalsetting?->dark_logo ? asset($generalsetting->dark_logo) : null,
-            'qrUrl' => 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=2&data=' . urlencode($verifyUrl),
-            'facebookIconUrl' => $this->localImageDataUri('public/frontEnd/images/facebook-f-brands.png')
-                ?? asset('public/frontEnd/images/facebook-f-brands.png'),
-            'whatsappIconUrl' => $this->localImageDataUri('public/frontEnd/images/whatsapp-brands.png')
-                ?? asset('public/frontEnd/images/whatsapp-brands.png'),
-            'receiptFontUrl' => asset('frontEnd/fonts/Potro-Sans-Bangla-Regular.ttf'),
-            'receiptBoldFontUrl' => asset('frontEnd/fonts/Potro-Sans-Bangla-Bold.ttf'),
-        ];
-    }
-
-    private function localImageDataUri(?string $path): ?string
-    {
-        if (!$path || filter_var($path, FILTER_VALIDATE_URL)) {
-            return null;
-        }
-
-        $normalized = ltrim(str_replace('\\', '/', $path), '/');
-        $publicRelative = preg_replace('#^public/#', '', $normalized);
-        $candidates = array_unique([
-            base_path($normalized),
-            public_path($publicRelative),
-        ]);
-
-        foreach ($candidates as $candidate) {
-            if (is_file($candidate) && is_readable($candidate)) {
-                $mime = mime_content_type($candidate) ?: 'image/png';
-
-                return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($candidate));
-            }
-        }
-
-        return null;
-    }
-
-    private function remoteImageDataUri(string $url): ?string
-    {
-        try {
-            $response = Http::timeout(10)->get($url);
-
-            if (!$response->successful() || $response->body() === '') {
-                return null;
-            }
-
-            $mime = $response->header('Content-Type') ?: 'image/png';
-
-            return 'data:' . strtok($mime, ';') . ';base64,' . base64_encode($response->body());
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

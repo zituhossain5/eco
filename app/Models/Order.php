@@ -90,6 +90,12 @@ class Order extends Model
         return $this->hasMany(OrderDetails::class, 'order_id');
     }
 
+    public function supportsWebsiteReceipt(): bool
+    {
+        // Reseller lines carry reseller prices. Their customer invoice uses separate pricing.
+        return !$this->is_manual_order && $this->customer_payable_amount === null;
+    }
+
     public function purposeChanges()
     {
         return $this->hasMany(OrderPurposeChange::class, 'order_id');

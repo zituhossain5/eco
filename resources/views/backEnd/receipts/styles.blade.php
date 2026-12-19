@@ -14,8 +14,7 @@
 @page { size: A4 portrait; margin: 10mm; }
 
 /*
- * Compact receipt. Item rows are one line of a fixed height, so App\Services\ReceiptLayout
- * can tell how many fit on an A4 page. Keep its height constants in step with the sizes here.
+ * The manual receipt PDF uses fixed-height rows. Keep those dimensions in step with ReceiptLayout.
  */
 .mi-standalone { width: auto; max-width: 100%; margin: 0; padding: 0; background: #fff; }
 .mi-doc,
@@ -67,6 +66,10 @@
 .mi-item { padding-right: 1.5mm !important; text-overflow: ellipsis; }
 .mi-item-name { font-weight: 700; color: #222; white-space: nowrap; }
 .mi-item-variant { color: #888; font-size: 7px; line-height: 1; white-space: nowrap; }
+.mi-website .mi-customer-line, .mi-website .mi-address { max-height: none; overflow: visible; white-space: normal; }
+.mi-website .mi-table .mi-item, .mi-website .mi-item-name, .mi-website .mi-item-variant { overflow: visible; white-space: normal; word-wrap: break-word; }
+.mi-website .mi-table .mi-item-col { width: 54%; }
+.mi-website .mi-table .mi-price-col, .mi-website .mi-table .mi-amount-col { width: 19%; }
 
 /* Long orders: smaller rows */
 .mi-dense .mi-table td { height: 3.1mm; line-height: 2.9mm; font-size: 7.2px; }
@@ -105,6 +108,7 @@
     .mi-doc { width: 80mm; max-width: 80mm; margin: 0 auto; padding: 6mm 5mm; border: 0; border-radius: 0; box-shadow: none; }
     .mi-summary .mi-total-row td { background: #eeeeee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .mi-print-page .mi-doc { margin: 0; }
+    .mi-table thead { display: table-header-group; }
 }
 
 @media screen and (max-width: 90mm) {

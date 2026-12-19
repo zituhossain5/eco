@@ -21,6 +21,7 @@ use App\Services\CouponService;
 use App\Services\CourierDispatchService;
 use App\Services\FraudCheck\FraudCheckLookup;
 use App\Services\InventoryService;
+use App\Services\OrderReceipt;
 use App\Services\PathaoService;
 use App\Services\RedXService;
 use App\Services\RewardPointService;
@@ -243,6 +244,27 @@ class OrderController extends Controller
             'orderstatus' => $this->statuses(),
             'contact'     => Contact::first(),
         ]);
+    }
+
+    public function receipt(Order $order, OrderReceipt $receipt)
+    {
+        abort_unless($order->supportsWebsiteReceipt(), 404);
+
+        return view('backEnd.receipts.invoice', $receipt->data($order));
+    }
+
+    public function printReceipt(Order $order, OrderReceipt $receipt)
+    {
+        abort_unless($order->supportsWebsiteReceipt(), 404);
+
+        return view('backEnd.receipts.standalone', $receipt->data($order));
+    }
+
+    public function downloadReceipt(Order $order, OrderReceipt $receipt)
+    {
+        abort_unless($order->supportsWebsiteReceipt(), 404);
+
+        return $receipt->download($order);
     }
 
     /** Bulk print (or shipping labels with type=label) — the page opens the returned HTML. */

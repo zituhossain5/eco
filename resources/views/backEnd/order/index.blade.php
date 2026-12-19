@@ -41,6 +41,18 @@
                                                     <i class="fas fa-eye" aria-hidden="true"></i>
                                                     <span class="oi-act-label">ভিউ</span>
                                                 </button>
+                                                @can('order-list')
+                                                    @if($value->is_manual_order || $value->supportsWebsiteReceipt())
+                                                        <a href="{{ route($value->is_manual_order ? 'admin.manual_orders.show' : 'admin.orders.invoice', $value) }}"
+                                                            class="oi-act-btn" title="Invoice" aria-label="Invoice">
+                                                            <i class="fas fa-file-invoice" aria-hidden="true"></i>
+                                                        </a>
+                                                        <a href="{{ route($value->is_manual_order ? 'admin.manual_orders.print' : 'admin.orders.print', $value) }}"
+                                                            class="oi-act-btn" title="Print" aria-label="Print" target="_blank" rel="noopener">
+                                                            <i class="fas fa-print" aria-hidden="true"></i>
+                                                        </a>
+                                                    @endif
+                                                @endcan
                                                 @if($value->is_manual_order)
                                                     <a href="{{ route('admin.manual_orders.edit', $value) }}" class="oi-act-btn" title="Edit manual order">
                                                         <i class="fas fa-edit" aria-hidden="true"></i>

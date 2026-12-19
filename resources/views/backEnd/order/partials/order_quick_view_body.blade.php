@@ -329,9 +329,20 @@
 
     {{-- অ্যাকশন --}}
     <div class="oqv-actions">
-        <a href="{{ route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm oqv-act-invoice" target="_blank">
-            <i class="fas fa-file-invoice"></i> ইনভয়েস
-        </a>
+        @can('order-list')
+            @if($order->is_manual_order || $order->supportsWebsiteReceipt())
+                <a href="{{ route($order->is_manual_order ? 'admin.manual_orders.show' : 'admin.orders.invoice', $order) }}" class="btn btn-sm oqv-act-invoice" target="_blank" rel="noopener">
+                    <i class="fas fa-file-invoice"></i> ইনভয়েস
+                </a>
+                <a href="{{ route($order->is_manual_order ? 'admin.manual_orders.print' : 'admin.orders.print', $order) }}" class="btn btn-sm oqv-act-invoice" target="_blank" rel="noopener">
+                    <i class="fas fa-print"></i> Print
+                </a>
+            @else
+                <a href="{{ route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm oqv-act-invoice" target="_blank" rel="noopener">
+                    <i class="fas fa-file-invoice"></i> ইনভয়েস
+                </a>
+            @endif
+        @endcan
         <a href="{{ route('admin.order.process', $order->invoice_id) }}" class="btn btn-sm oqv-act-process">
             <i class="fas fa-cog"></i> প্রসেসিং
         </a>

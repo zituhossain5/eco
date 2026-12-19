@@ -4,11 +4,11 @@ namespace App\Services;
 
 use App\Models\GeneralSetting;
 use App\Models\Order;
+use App\Models\OrderDetails;
 use Illuminate\Support\Collection;
 
 /**
- * What the printed manual-order receipt shows: one row per item (repeats merged), the dense
- * style for long orders, and how rows split across A4 pages.
+ * Receipt item rows and density for both order types, with fixed pagination for manual PDFs.
  *
  * Every row prints on exactly one line, so a page's capacity can be worked out here. The
  * heights below (mm) match receipt-styles.blade.php; change them together.
@@ -37,18 +37,54 @@ class ReceiptLayout
 
     public static function build(Order $order, ?GeneralSetting $settings): array
     {
-        $lines = self::mergeLines($order->orderdetails);
+        $manual = (bool) $order->is_manual_order;
+        $lines = $manual
+            ? self::mergeLines($order->orderdetails)
+            : $order->orderdetails->map(self::websiteLine(...));
         $denseAfter = max(1, (int) ($settings?->receipt_dense_after ?: 12));
         $dense = $lines->count() > $denseAfter;
-        $commaList = (bool) ($settings?->receipt_comma_list ?? false);
+        $commaList = $manual && (bool) $settings?->receipt_comma_list;
 
         return [
             'lines' => $lines,
             'dense' => $dense,
             'commaList' => $commaList,
             'commaText' => self::commaText($lines),
-            'pages' => $commaList ? [$lines->all()] : self::paginate($lines->all(), $dense ? 'dense' : 'normal'),
-            'payment' => self::paymentLine($order),
+            'pages' => $manual && !$commaList ? self::paginate($lines->all(), $dense ? 'dense' : 'normal') : [$lines->all()],
+            'payment' => $manual ? self::paymentLine($order) : null,
+        ];
+    }
+
+    private static function websiteLine(OrderDetails $line): array
+    {
+        $snapshot = trim((string) $line->product_name);
+        $name = ($line->kitten_pack_id ? $snapshot : trim((string) $line->invoice_name))
+            ?: ($snapshot ?: $line->display_name);
+        $color = is_numeric($line->product_color)
+            ? $line->color?->name
+            : $line->product_color;
+        $size = is_numeric($line->product_size)
+            ? ($line->size?->sizeName ?? $line->size?->size_name ?? $line->size?->name)
+            : $line->product_size;
+        $variants = array_unique(array_filter([
+            trim((string) $line->manual_variant),
+            trim((string) $color),
+            trim((string) $size),
+        ]));
+
+        $quantity = (int) $line->qty;
+        $price = (float) $line->sale_price;
+        $gross = $price * $quantity;
+        $discount = (float) $line->line_discount ?: (float) $line->product_discount * $quantity;
+        // Older website lines have a zero default in line_total, even when sold at full price.
+        $amount = (float) $line->line_total ?: max(0, $gross - $discount);
+
+        return [
+            'name' => $name,
+            'variant' => implode(' · ', $variants),
+            'qty' => $quantity,
+            'price' => $price,
+            'amount' => $amount,
         ];
     }
 
@@ -162,7 +198,7 @@ class ReceiptLayout
         return $method ? 'Payment: ' . $method : null;
     }
 
-    private static function methodLabel(?string $method): ?string
+    public static function methodLabel(?string $method): ?string
     {
         return match ($method) {
             null, '' => null,

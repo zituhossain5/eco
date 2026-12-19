@@ -1284,6 +1284,12 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 	Route::get('order/{slug}/ajax', [OrderController::class, 'ajaxIndex'])->name('admin.orders.ajax');
 
     Route::get('order/{slug}', [OrderController::class,'index'])->name('admin.orders');
+    Route::middleware('can:order-list')->group(function () {
+        Route::get('orders', [OrderController::class, 'index'])->defaults('slug', 'all')->name('admin.orders.index');
+        Route::get('orders/{order}/invoice', [OrderController::class, 'receipt'])->name('admin.orders.invoice');
+        Route::get('orders/{order}/print', [OrderController::class, 'printReceipt'])->name('admin.orders.print');
+        Route::get('orders/{order}/download', [OrderController::class, 'downloadReceipt'])->name('admin.orders.download');
+    });
     Route::get('order/edit/{invoice_id}', [OrderController::class,'order_edit'])->name('admin.order.edit')
         ->middleware(\App\Http\Middleware\PreventKittenPackOrderEdit::class);
     Route::post('order/update', [OrderController::class,'order_update'])->name('admin.order.update');

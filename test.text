@@ -1,0 +1,800 @@
+Implement Invoice, Print, and PDF functionality for **All Orders** in the eco earthLaravel admin.
+
+Current situation:
+
+### Manual Orders
+
+On:
+
+```text
+/admin/manual-orders
+```
+
+each manual order already has:
+
+```text
+Edit
+Invoice
+Print
+Cancel
+```
+
+The Invoice action opens a receipt/invoice page such as:
+
+```text
+/admin/manual-orders/{id}/invoice
+```
+
+The invoice page contains:
+
+- eco earthlogo
+- Receipt heading
+- invoice number
+- date
+- customer name
+- phone
+- delivery address
+- item list
+- quantity
+- price
+- amount
+- subtotal
+- delivery charge
+- discount
+- total
+- paid/due
+- payment method
+- social/contact information
+- QR code
+
+It also provides:
+
+```text
+Download PDF
+```
+
+The Print action opens a print-friendly version such as:
+
+```text
+/admin/manual-orders/{id}/print
+```
+
+and launches the browser print dialog.
+
+### All Orders
+
+On:
+
+```text
+/admin/orders
+```
+
+website/direct customer orders currently do NOT have equivalent:
+
+```text
+Invoice
+Print
+Download PDF
+```
+
+actions.
+
+Therefore when an order comes directly from the website, I cannot print/download the same receipt format.
+
+Goal:
+
+Implement the same invoice/receipt functionality for **normal website orders / All Orders**, preferably by reusing the existing Manual Order invoice architecture instead of duplicating invoice layouts and business logic.
+
+==================================================
+1. AUDIT EXISTING MANUAL ORDER INVOICE SYSTEM
+==================================================
+
+Before coding, inspect:
+
+- manual order routes
+- `ManualOrderController`
+- invoice method
+- print method
+- PDF method
+- invoice Blade
+- print Blade
+- PDF generation service/library
+- QR generation
+- invoice CSS
+- customer/address formatting
+- product/item formatting
+- payment/due calculations
+
+Identify exactly what can be reused.
+
+Do NOT copy/paste the entire manual invoice implementation into a second unrelated implementation if a shared receipt layer can be created safely.
+
+==================================================
+2. AUDIT NORMAL ORDER DATA MODEL
+==================================================
+
+Inspect normal website orders:
+
+- Order model
+- Order items
+- customer relation
+- shipping address
+- district/thana/area
+- product names
+- variants
+- item prices
+- quantity
+- subtotal
+- item discount
+- order discount
+- delivery charge
+- total
+- paid amount
+- due amount
+- payment method
+- order status
+- payment status
+- invoice number
+- order date
+
+Map these fields to the receipt format.
+
+Do not assume ManualOrder and normal Order store identical fields.
+
+==================================================
+3. ADD ACTIONS TO ALL ORDER PAGE
+==================================================
+
+On:
+
+```text
+/admin/orders
+```
+
+add actions for normal website orders.
+
+Preferred:
+
+```text
+View
+Invoice
+Print
+```
+
+Do not overcrowd the existing table.
+
+If there is an existing Actions column/menu, integrate them there cleanly.
+
+The All Orders page should provide the same practical invoice access as Manual Orders.
+
+==================================================
+4. NORMAL ORDER INVOICE ROUTE
+==================================================
+
+Add a protected route such as:
+
+```text
+GET /admin/orders/{order}/invoice
+```
+
+Use existing project route conventions.
+
+Only authorized admin/staff should access it.
+
+Do NOT expose an admin invoice publicly.
+
+==================================================
+5. NORMAL ORDER PRINT ROUTE
+==================================================
+
+Add:
+
+```text
+GET /admin/orders/{order}/print
+```
+
+Expected:
+
+- print-friendly receipt
+- no admin sidebar/header in printed content
+- correct receipt size/layout
+- browser print dialog triggered using the same behavior as Manual Order print
+
+Do not print the whole admin dashboard.
+
+==================================================
+6. PDF DOWNLOAD
+==================================================
+
+Provide:
+
+```text
+Download PDF
+```
+
+on the normal order invoice page.
+
+Reuse the existing PDF engine used by Manual Orders.
+
+Suggested filename:
+
+```text
+BG-2026-000123-invoice.pdf
+```
+
+or preserve the current invoice naming convention.
+
+Do not introduce a second PDF dependency if the project already has one.
+
+==================================================
+7. SHARE ONE RECEIPT DESIGN
+==================================================
+
+The normal website-order invoice should visually match the current Manual Order receipt.
+
+Prefer extracting/reusing a common receipt partial such as conceptually:
+
+```text
+resources/views/backEnd/order/partials/receipt.blade.php
+```
+
+or equivalent.
+
+Both:
+
+```text
+Manual Order
+Website Order
+```
+
+should render through the same visual receipt structure where practical.
+
+Avoid two invoice designs that will drift apart later.
+
+==================================================
+8. RECEIPT CONTENT
+==================================================
+
+For website orders show:
+
+### Header
+
+```text
+eco earthlogo
+
+Receipt
+
+Invoice:
+#...
+
+Date:
+...
+```
+
+### Customer
+
+```text
+Customer Name
+Phone
+Delivery Address
+```
+
+Include:
+
+- area
+- thana
+- district
+
+according to existing eco earthaddress formatting.
+
+Do not append unnecessary courier/Steadfast English mapping.
+
+==================================================
+9. PRODUCT TABLE
+==================================================
+
+Show:
+
+```text
+Item
+Qty
+Price
+Amount
+```
+
+For each order line.
+
+If product has variant information such as:
+
+```text
+Color
+Size
+Weight
+```
+
+show relevant selected variant details compactly.
+
+Do not expose:
+
+```text
+purchase cost
+COGS
+profit
+supplier information
+```
+
+to the customer invoice.
+
+==================================================
+10. TOTAL CALCULATION
+==================================================
+
+Use the values actually saved on the order.
+
+Show as applicable:
+
+```text
+Subtotal
+Item Discount
+Order Discount
+Delivery
+Total
+Paid
+Due
+Payment Method
+```
+
+Do not recalculate historical orders from current product prices.
+
+For example, if an order originally had:
+
+```text
+Subtotal:        ৳1,350
+Delivery:          ৳150
+Discount:          -৳30
+Total:            ৳1,470
+```
+
+the receipt must use those historical order values.
+
+==================================================
+11. PAYMENT STATUS
+==================================================
+
+If useful, display:
+
+```text
+Paid
+Unpaid
+Partial
+```
+
+but do not make the receipt visually cluttered.
+
+Due calculation must match the current order payment system.
+
+==================================================
+12. ORDER SOURCE
+==================================================
+
+Customer-facing invoice does NOT need:
+
+```text
+Facebook
+Google
+Direct
+WhatsApp
+Traffic source
+Fraud score
+Courier API data
+```
+
+unless one of these is intentionally part of the existing receipt.
+
+Keep internal/admin metadata out of customer receipts.
+
+==================================================
+13. QR CODE
+==================================================
+
+Reuse the existing Manual Order QR implementation.
+
+Determine what the QR currently points to.
+
+For normal orders use the appropriate safe invoice/order verification URL.
+
+Do NOT encode:
+
+- admin URL
+- internal numeric IDs without protection
+- sensitive customer data
+- private tokens unnecessarily
+
+If eco earthalready has a safe public order verification/tracking mechanism, reuse it.
+
+==================================================
+14. WEBSITE ORDER vs MANUAL ORDER ADAPTER
+==================================================
+
+If ManualOrder and Order structures differ, create a small normalized invoice-data layer rather than putting dozens of conditions inside the Blade.
+
+Conceptually:
+
+```text
+ReceiptData
+```
+
+could expose:
+
+```text
+invoice_number
+date
+customer_name
+phone
+address
+items
+subtotal
+discount
+delivery
+total
+paid
+due
+payment_method
+qr_url
+```
+
+Then both order types can use the same receipt partial.
+
+Do not over-engineer this if a simpler existing architecture already supports it.
+
+==================================================
+15. ALL ORDERS QUICK VIEW
+==================================================
+
+If All Orders already has a Quick View modal, optionally add:
+
+```text
+Invoice
+Print
+```
+
+buttons inside that modal too.
+
+But the primary requirement is the All Orders table.
+
+Do not redesign Quick View unnecessarily.
+
+==================================================
+16. PRINT LAYOUT
+==================================================
+
+The current Manual Order print screenshot shows the receipt occupying only the top part of an A4 print preview.
+
+Preserve the existing receipt format if that is intentional for receipt printers.
+
+But improve print CSS so it does NOT unnecessarily produce:
+
+```text
+2 sheets of paper
+```
+
+when the receipt content should fit on one page.
+
+Inspect:
+
+```css
+@media print
+@page
+height
+min-height
+page-break
+margin
+```
+
+If the current Manual Order receipt itself produces an unnecessary second blank page, fix that shared print issue as part of the reusable receipt implementation.
+
+Expected:
+
+```text
+One normal order receipt
+→ one printed page where content fits
+```
+
+Do not truncate long multi-item orders.
+
+Long orders may naturally require additional pages.
+
+==================================================
+17. RECEIPT SIZE
+==================================================
+
+Do not enlarge the receipt unnecessarily.
+
+Maintain the compact design shown in the existing Manual Order invoice.
+
+If the current implementation targets:
+
+```text
+thermal receipt / narrow receipt
+```
+
+preserve that styling.
+
+Browser Print should still allow:
+
+```text
+physical printer
+Microsoft Print to PDF
+Save as PDF
+```
+
+normally.
+
+==================================================
+18. CUSTOMER ORDER ITEM NAMES
+==================================================
+
+Use the order-line snapshot product name where available.
+
+Do not rely solely on current Product name because:
+
+- product might be renamed later
+- product might be removed
+- variant might change
+
+Historical invoice must remain accurate.
+
+==================================================
+19. CANCELLED ORDERS
+==================================================
+
+Invoice may still be viewable for cancelled orders if current business logic allows it.
+
+If rendered, optionally show:
+
+```text
+Cancelled
+```
+
+status.
+
+Do not prevent historical accounting/document access unnecessarily.
+
+==================================================
+20. COMBO / KITTEN PACK ORDERS
+==================================================
+
+The site now supports bundle/Kitten Pack/campaign orders.
+
+Make sure receipts can display those orders correctly.
+
+Preferred customer-facing representation:
+
+```text
+Kitten Welcome Box
+Qty 1
+৳569
+```
+
+If component details are stored, they may appear below compactly.
+
+Do not expose component purchase costs.
+
+==================================================
+21. PROMOTIONAL GIVEAWAY ORDERS
+==================================================
+
+If an order is classified as:
+
+```text
+Promotional Giveaway
+```
+
+and its customer total is:
+
+```text
+৳0
+```
+
+invoice must still render safely.
+
+Do not force:
+
+```text
+Paid
+```
+
+just to print the invoice.
+
+Show its actual financial values.
+
+==================================================
+22. NORMAL WEBSITE ORDER EXAMPLE
+==================================================
+
+Expected workflow:
+
+```text
+Admin
+→ Orders
+→ All Order
+
+Website Order #80392
+
+[View] [Invoice] [Print]
+```
+
+Click:
+
+```text
+Invoice
+```
+
+opens:
+
+```text
+/admin/orders/{id}/invoice
+```
+
+showing the same eco earthreceipt design.
+
+Invoice page actions:
+
+```text
+Back
+Edit
+Download PDF
+Print
+Cancel Order
+```
+
+as appropriate.
+
+Click:
+
+```text
+Print
+```
+
+opens print-ready receipt and browser print dialog.
+
+==================================================
+23. SECURITY
+==================================================
+
+Protect all admin invoice/PDF/print routes with:
+
+- existing authentication middleware
+- existing order permissions
+
+Do not create insecure IDOR access.
+
+Admin should only have access according to existing permissions.
+
+==================================================
+24. DO NOT MODIFY ORDER BUSINESS LOGIC
+==================================================
+
+This feature is presentation/document generation only.
+
+Do NOT change:
+
+- stock
+- order status
+- payment status
+- paid amount
+- due amount
+- inventory reservation
+- accounting
+- COGS
+- courier
+- fraud detection
+- order source
+- traffic attribution
+
+Opening/printing/downloading an invoice must not mutate the order.
+
+==================================================
+25. AVOID DUPLICATE IMPLEMENTATIONS
+==================================================
+
+Do NOT create:
+
+```text
+manual_invoice.blade.php
+website_invoice.blade.php
+manual_print.blade.php
+website_print.blade.php
+```
+
+with almost identical duplicated HTML if avoidable.
+
+Prefer:
+
+```text
+shared receipt component
++
+small data adapters
+```
+
+so future receipt design changes apply to both order types.
+
+==================================================
+26. EXPECTED FINAL RESULT
+==================================================
+
+Manual Orders:
+
+```text
+Edit
+Invoice
+Print
+Cancel
+```
+
+continue working exactly as now.
+
+All Orders:
+
+```text
+View
+Edit where applicable
+Invoice
+Print
+```
+
+become available too.
+
+Website order invoice:
+
+```text
+eco
+
+Receipt
+
+Invoice #...
+Date
+
+Customer
+Phone
+Address
+
+Item                    Qty   Price   Amount
+------------------------------------------------
+Product A                2    ৳100    ৳200
+Product B                1    ৳300    ৳300
+
+Subtotal                        ৳500
+Delivery                         ৳70
+Discount                        -৳20
+TOTAL                            ৳550
+
+Paid / Due / Payment Method
+
+QR
+```
+
+PDF and Print must use the same underlying receipt data.
+
+==================================================
+27. FINAL REPORT
+==================================================
+
+After implementation report:
+
+1. existing Manual Order invoice architecture found
+2. files/routes currently responsible for Manual Invoice
+3. normal Order fields mapped
+4. shared receipt component created/reused
+5. All Orders actions added
+6. invoice route
+7. print route
+8. PDF route/implementation
+9. QR handling
+10. bundle/combo order handling
+11. promotional giveaway handling
+12. whether the existing two-page print issue was fixed
+13. files changed
+14. exact admin workflow for printing a website order
+
+Do not modify unrelated eco earthfunctionality.
