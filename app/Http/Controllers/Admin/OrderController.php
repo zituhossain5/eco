@@ -74,12 +74,20 @@ class OrderController extends Controller
 
     private function listData(Request $request, string $slug): array
     {
-        if ($slug === 'all') {
-            $order_status = new OrderStatus(['name' => 'All', 'slug' => 'all']);
-            $order_status->orders_count = Order::count();
-        } else {
-            $order_status = OrderStatus::where('slug', $slug)->withCount('orders')->firstOrFail();
-        }
+        $statuses = $this->statuses();
+        $order_status = $slug === 'all'
+            ? new OrderStatus(['name' => 'All', 'slug' => 'all'])
+            : $statuses->first(fn (OrderStatus $status) => strcasecmp((string) $status->slug, $slug) === 0);
+        abort_if($order_status === null, 404);
+
+        $statusCounts = Order::query()->selectRaw('order_status, COUNT(*) AS total')
+            ->groupBy('order_status')->pluck('total', 'order_status');
+        $statusShortcuts = $statuses->filter(fn (OrderStatus $status) => filled($status->slug) && $status->slug !== 'all')
+            ->map(fn (OrderStatus $status) => [
+                'slug' => $status->slug,
+                'name' => $status->name,
+                'count' => $statusCounts->get($status->id, 0),
+            ])->prepend(['slug' => 'all', 'name' => 'All', 'count' => $statusCounts->sum()]);
 
         $keyword = trim((string) $request->keyword);
         $source = trim((string) $request->traffic_source);
@@ -104,7 +112,8 @@ class OrderController extends Controller
         return [
             'order_status'           => $order_status,
             'show_data'              => $show_data,
-            'orderstatus'            => $this->statuses(),
+            'orderstatus'            => $statuses,
+            'statusShortcuts'        => $statusShortcuts,
             'users'                  => $this->staffUsers(),
             'traffic_source_options' => $this->trafficSourceOptions(),
             // A courier's button shows only when its API settings are switched on and filled in.

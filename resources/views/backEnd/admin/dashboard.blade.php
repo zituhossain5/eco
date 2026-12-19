@@ -59,19 +59,17 @@
 .sn-sub  { font-size: 12px; color: var(--spice-muted); margin-top: 2px; }
 
 /* ─── Quick actions ─── */
-.qa-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px; }
-@media(max-width:700px){ .qa-grid { grid-template-columns: repeat(2,1fr); } }
+.qa-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 
 .qa {
     background: var(--spice-surface); border: 1px solid var(--spice-border); border-radius: 10px;
-    padding: 13px 10px; text-align: center; text-decoration: none;
+    min-height: 44px; max-width: 100%; padding: 8px 12px; text-decoration: none;
     color: var(--spice-text-secondary); font-size: 13px; font-weight: 500;
-    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    display: inline-flex; align-items: center; gap: 8px;
     transition: border-color .15s, background .15s;
 }
-.qa:hover { border-color: var(--spice-primary); background: var(--spice-selected); color: var(--spice-primary); text-decoration: none; }
-.qa svg { width: 18px; height: 18px; stroke: var(--spice-muted); transition: stroke .15s; }
-.qa:hover svg { stroke: var(--spice-primary); }
+.qa:hover, .qa:focus-visible { border-color: var(--spice-primary); background: var(--spice-selected); color: var(--spice-hover); text-decoration: none; }
+.qa svg { width: 16px; height: 16px; flex-shrink: 0; }
 
 /* ─── Charts ─── */
 .chart-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; margin-bottom: 20px; }
@@ -172,7 +170,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
     <div class="db-heading">
         <h1>Dashboard</h1>
         <p>{{ now()->format('l, F j, Y') }}</p>
-  </div>
+    </div>
+
+    @include('backEnd.admin.partials.quick-actions')
 
     <div class="dash-top-row">
 
@@ -440,35 +440,6 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             <div class="sn-val">৳{{ number_format($today_delivered_revenue) }}</div>
             <div class="sn-sub">Completed and paid sales recognized today</div>
       </div>
-    </div>
-
-    {{-- ── Quick Actions ── --}}
-    <div class="section-label">Quick Actions</div>
-    <div class="qa-grid">
-        @can('product-create')
-        <a href="{{ route('products.create') }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Add Product
-        </a>
-        @endcan
-        @can('order-list')
-        <a href="{{ route('admin.orders',['slug'=>'all']) }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></svg>
-            View Orders
-        </a>
-        @endcan
-        @can('category-list')
-        <a href="{{ route('categories.index') }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            Categories
-        </a>
-        @endcan
-        @can('product-list')
-        <a href="{{ route('inhouse.products.index') }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-            Products
-        </a>
-        @endcan
     </div>
 
     {{-- ── Charts ── --}}

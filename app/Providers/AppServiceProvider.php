@@ -53,10 +53,6 @@ class AppServiceProvider extends ServiceProvider
                     0
                 ),
                 'pendingorder' => $pendingOrders,
-                'orderstatus' => $this->safeValue(
-                    fn () => OrderStatus::orderBy('id')->get(),
-                    collect()
-                ),
             ]);
         });
 

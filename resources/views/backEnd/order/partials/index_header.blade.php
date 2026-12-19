@@ -1,20 +1,29 @@
 <div class="container-fluid order-index-shell order-index-page">
 
     <div class="oi-page-header">
-        <div>
-            <h4>{{ $order_status->name }} অর্ডার <span class="oi-badge-count">{{ $order_status->orders_count }}</span></h4>
-            <div class="oi-sub">অর্ডার তালিকা · বাল্ক অ্যাকশন · ফ্রড চেক</div>
-        </div>
+        <h4>All Orders</h4>
+        @can('order-list')
         <div class="oi-header-actions">
-            <a href="{{ route('admin.order.create') }}" class="btn btn-sm oi-btn-primary">
-                <i class="fas fa-plus me-1"></i> POS অর্ডার
+            <a href="{{ route('admin.manual_orders.create') }}" class="btn btn-sm oi-btn-primary">
+                <i class="fas fa-plus me-1" aria-hidden="true"></i> Add Manual Order
             </a>
         </div>
+        @endcan
     </div>
 
     <div class="oi-card">
         <div class="oi-card-head">
             <h6><i class="fas fa-list-alt"></i> অর্ডার তালিকা</h6>
+            @php $statusFilters = request()->only(['keyword', 'traffic_source']); @endphp
+            <nav class="oi-status-nav" aria-label="Filter orders by status">
+                @foreach($statusShortcuts as $shortcut)
+                    <a @class(['oi-status-link', 'active' => $order_status->slug === $shortcut['slug']])
+                        @if($order_status->slug === $shortcut['slug']) aria-current="page" @endif
+                        href="{{ route('admin.orders', ['slug' => $shortcut['slug']] + $statusFilters) }}">
+                        {{ $shortcut['name'] }} <span class="oi-status-count">{{ number_format($shortcut['count']) }}</span>
+                    </a>
+                @endforeach
+            </nav>
         </div>
         <div class="oi-card-body">
             <div class="oi-toolbar order-index-toolbar">

@@ -15,11 +15,13 @@
 
 @section('content')
 <div class="container-fluid mo-page">
-    <div class="page-title-box d-flex align-items-center justify-content-between">
+    <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h4 class="page-title">Manual Orders</h4>
+        @can('order-list')
         <a href="{{ route('admin.manual_orders.create') }}" class="btn btn-primary">
-            <i class="fe-plus"></i> Create Manual Invoice
+            <i class="fe-plus" aria-hidden="true"></i> Add Manual Order
         </a>
+        @endcan
     </div>
 
     <div class="card mb-3">

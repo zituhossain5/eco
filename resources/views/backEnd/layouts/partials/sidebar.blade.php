@@ -11,7 +11,6 @@
 --}}
 @php
     $on = fn (string ...$routes) => request()->routeIs(...$routes);
-    $pending_reviews = \App\Models\Review::where('status', 'pending')->count();
 @endphp
 
 <div id="sidebar-menu" data-admin-id="{{ \Illuminate\Support\Facades\Auth::guard('admin')->id() }}">
@@ -33,53 +32,24 @@
 @endcan
 
 {{-- ============================== SALES ============================== --}}
-<x-admin.menu-group group="sales" label="Sales">
+<x-admin.menu-group group="sales" label="Sales & Operations">
 
 {{-- Orders --}}
-@canany(['order-list', 'order-edit', 'order-create'])
-@php $act = $on('admin.orders', 'admin.orders.*', 'admin.order.edit', 'admin.order.invoice', 'admin.order.process', 'admin.manual_orders.*', 'admin.incomplete-orders.*', 'admin.reseller-orders.*', 'orderstatus.*', 'customers.ip_block', 'customers.ipblock.*'); @endphp
+@can('order-list')
+@php $act = $on('admin.orders', 'admin.orders.*', 'admin.order.edit', 'admin.order.invoice', 'admin.order.process', 'admin.manual_orders.*', 'admin.incomplete-orders.*', 'admin.reseller-orders.*'); @endphp
 <li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-orders" data-bs-toggle="collapse">
+  <a href="#sidebar-orders" data-bs-toggle="collapse" aria-expanded="{{ $act ? 'true' : 'false' }}" aria-controls="sidebar-orders">
     <i data-feather="shopping-cart"></i>
     <span> Orders </span>
     <span class="menu-arrow"></span>
   </a>
   <div @class(['collapse', 'show' => $act]) id="sidebar-orders">
     <ul class="nav-second-level">
-      @can('order-list')
-      <li><a href="{{ route('admin.orders', ['slug'=>'all']) }}"><i data-feather="file-plus"></i> All Order</a></li>
+      <li><a @class(['active' => $on('admin.orders', 'admin.orders.index')]) href="{{ route('admin.orders', ['slug' => 'all']) }}"><i data-feather="file-plus"></i> All Orders</a></li>
       <li><a href="{{ route('admin.manual_orders.index') }}"><i data-feather="file-text"></i> Manual Orders</a></li>
-      <li><a href="{{ route('admin.manual_orders.create') }}"><i data-feather="edit-3"></i> Create Manual Invoice</a></li>
-      @can('order-list')
-      <li>
-        <a href="{{ route('admin.reseller-orders.index') }}"><i data-feather="users"></i> Reseller Orders</a>
-      </li>
-      @endcan
       <li><a href="{{ route('admin.incomplete-orders.index') }}"><i data-feather="file-plus"></i> Incomplete Orders</a></li>
-      @foreach($orderstatus as $value)
-        <li><a href="{{ route('admin.orders', ['slug'=>$value->slug]) }}"><i data-feather="file-plus"></i>{{ $value->name }}</a></li>
-      @endforeach
-      @endcan
-      @can('order-edit')
-      <li><a href="{{ route('orderstatus.index') }}"><i data-feather="file-plus"></i> Order Status</a></li>
-      @endcan
-      @can('order-manage')
-      <li>
-        <a href="{{route('customers.ip_block')}}"><i data-feather="file-plus"></i> IP Block</a>
-      </li>
-      @endcan
     </ul>
   </div>
-</li>
-@endcanany
-
-{{-- POS System --}}
-@can('order-create')
-<li @class(['menuitem-active' => $on('admin.order.create')])>
-  <a href="{{route('admin.order.create')}}">
-    <i data-feather="cpu"></i>
-    <span>POS System</span>
-  </a>
 </li>
 @endcan
 
@@ -104,8 +74,8 @@
 @endcanany
 
 {{-- Delivery --}}
-@canany(['shipping-list', 'shipping-create', 'shipping-edit', 'delivery-boy-list', 'delivery-withdrawal-list', 'delivery-location-list'])
-@php $act = $on('admin.delivery.*', 'admin.delivery-boys.*'); @endphp
+@canany(['delivery-boy-list', 'delivery-withdrawal-list'])
+@php $act = $on('admin.delivery-boys.*'); @endphp
 <li @class(['menuitem-active' => $act])>
   <a href="#sidebar-delivery-module" data-bs-toggle="collapse">
     <i data-feather="truck"></i>
@@ -119,9 +89,6 @@
       @endcan
       @can('delivery-withdrawal-list')
       <li><a href="{{ route('admin.delivery-boys.withdrawals') }}"><i data-feather="dollar-sign"></i> Rider withdrawals</a></li>
-      @endcan
-      @can('delivery-location-list')
-      <li><a href="{{ route('admin.delivery.divisions.index') }}"><i data-feather="map-pin"></i> Delivery locations <span class="text-muted" style="font-size:.75rem;">(Division → District → Thana)</span></a></li>
       @endcan
     </ul>
   </div>
@@ -227,10 +194,10 @@
 <x-admin.menu-group group="products" label="Products & Stock">
 
 {{-- Products --}}
-@canany(['product-list', 'category-list', 'subcategory-list', 'childcategory-list'])
+@canany(['product-list', 'product-create', 'category-list', 'subcategory-list', 'childcategory-list', 'brand-list', 'brand-create', 'brand-edit'])
 @php $act = $on('products.*', 'inhouse.products.*', 'admin.products.*', 'admin.wholesale_products.*', 'categories.*', 'subcategories.*', 'childcategories.*', 'brands.*', 'colors.*', 'sizes.*', 'weights.*', 'lifestages.*', 'flavors.*'); @endphp
 <li @class(['menuitem-active' => $act])>
-  <a href="#siebar-product" data-bs-toggle="collapse">
+  <a href="#siebar-product" data-bs-toggle="collapse" aria-expanded="{{ $act ? 'true' : 'false' }}" aria-controls="siebar-product">
     <i data-feather="database"></i>
     <span> Products </span>
     <span class="menu-arrow"></span>
@@ -239,13 +206,11 @@
     <ul class="nav-second-level">
       @can('product-list')
       <li><a href="{{ route('inhouse.products.index') }}"><i data-feather="package"></i> All Inhouse Products</a></li>
-      <li><a href="{{ route('admin.products.wholesale') }}"><i data-feather="layers"></i> Wholesale Products</a></li>
       @endcan
       @can('product-create')
       <li><a href="{{ route('products.create') }}"><i data-feather="plus-circle"></i> Add Product</a></li>
       <li><a href="{{ route('products.import') }}"><i data-feather="upload"></i> Import Products</a></li>
       @endcan
-      <li><hr class="dropdown-divider"></li>
       @can('category-list')
       <li><a href="{{ route('categories.index') }}"><i data-feather="file-plus"></i> Categories</a></li>
       @endcan
@@ -253,20 +218,16 @@
       <li><a href="{{ route('subcategories.index') }}"><i data-feather="file-plus"></i> Subcategories</a></li>
       @endcan
       @can('childcategory-list')
-      <li><a href="{{ route('childcategories.index') }}"><i data-feather="file-plus"></i> Childcategories</a></li>
+      <li><a href="{{ route('childcategories.index') }}"><i data-feather="file-plus"></i> Child Categories</a></li>
       @endcan
       @canany(['brand-list', 'brand-create', 'brand-edit'])
       <li><a href="{{ route('brands.index') }}"><i data-feather="file-plus"></i> Brands</a></li>
       @endcanany
-      @canany(['color-list', 'color-create', 'color-edit'])
-      <li><a href="{{ route('colors.index') }}"><i data-feather="file-plus"></i> Colors</a></li>
-      @endcanany
-      @canany(['size-list', 'size-create', 'size-edit'])
-      <li><a href="{{ route('sizes.index') }}"><i data-feather="file-plus"></i> Sizes</a></li>
-      @endcanany
+      @canany(['product-list', 'category-list', 'subcategory-list', 'childcategory-list'])
       <li><a href="{{ route('weights.index') }}"><i data-feather="file-plus"></i> Weights</a></li>
       <li><a href="{{ route('lifestages.index') }}"><i data-feather="file-plus"></i> Life Stages</a></li>
       <li><a href="{{ route('flavors.index') }}"><i data-feather="file-plus"></i> Flavors</a></li>
+      @endcanany
     </ul>
   </div>
 </li>
@@ -361,7 +322,10 @@
 
 {{-- Reviews --}}
 @can('review-list')
-@php $act = $on('reviews.*'); @endphp
+@php
+  $act = $on('reviews.*');
+  $pending_reviews = \App\Models\Review::where('status', 'pending')->count();
+@endphp
 <li @class(['menuitem-active' => $act])>
   <a href="#sidebar-product-review" data-bs-toggle="collapse">
     <i data-feather="star"></i>
@@ -373,9 +337,6 @@
       @can('review-list')
       <li><a href="{{ route('reviews.pending') }}"><i data-feather="file-plus"></i> Pending Reviews ({{ $pending_reviews }})</a></li>
       <li><a href="{{ route('reviews.index') }}"><i data-feather="file-plus"></i> All Reviews</a></li>
-      @endcan
-      @can('review-create')
-      <li><a href="{{ route('reviews.pending') }}"><i data-feather="file-plus"></i> Create</a></li>
       @endcan
     </ul>
   </div>
@@ -414,8 +375,9 @@
 
 </x-admin.menu-group>
 
-{{-- ============================== FRAUD PROTECTION ============================== --}}
-<x-admin.menu-group group="fraud" label="Fraud Protection">
+{{-- ============================== FRAUD & RISK ============================== --}}
+
+<x-admin.menu-group group="fraud" label="Fraud & Risk">
 
 {{-- Manual Fraud Check --}}
 @can('fraud-check')
@@ -427,31 +389,87 @@
 </li>
 @endcan
 
-{{-- Order Restriction --}}
-@canany(['setting-list', 'setting-edit'])
-<li @class(['menuitem-active' => $on('admin.order.restriction.*')])>
-  <a href="{{ route('admin.order.restriction.setting.index') }}">
-    <i data-feather="clock"></i>
-    <span> Order Restriction</span>
+</x-admin.menu-group>
+
+{{-- ============================== FINANCE ============================== --}}
+
+<x-admin.menu-group group="finance" label="Finance">
+
+{{-- Fund / Account --}}
+@canany(['fund-list', 'fund-create', 'fund-edit'])
+<li @class(['menuitem-active' => $on('admin.fund.*')])>
+  <a href="{{ route('admin.fund.index') }}">
+    <i data-feather="briefcase"></i>
+    <span> Fund / Account</span>
   </a>
 </li>
 @endcanany
 
-{{-- Fraud API Settings --}}
-@canany(['fraud-setting-list', 'fraud-setting-edit'])
-@php $act = $on('admin.fraud.index', 'admin.fraud.update'); @endphp
+{{-- Expenses --}}
+@canany(['expense-list', 'expense-create', 'expense-edit'])
+<li @class(['menuitem-active' => $on('admin.expenses.*')])>
+  <a href="{{ route('admin.expenses.index') }}">
+    <i data-feather="credit-card"></i>
+    <span>Expenses</span>
+  </a>
+</li>
+@endcanany
+
+{{-- Reports --}}
+@canany(['report-view','order-report','purchase-report','expense-report','stock-report','profit-loss-report'])
+@php $act = $on('admin.reports.*'); @endphp
 <li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-fraud" data-bs-toggle="collapse">
-    <i data-feather="shield"></i>
-    <span> Fraud API Settings </span>
+  <a href="#sidebar-report" data-bs-toggle="collapse">
+    <i data-feather="pie-chart"></i>
+    <span> Reports </span>
     <span class="menu-arrow"></span>
   </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-fraud">
+  <div @class(['collapse', 'show' => $act]) id="sidebar-report">
     <ul class="nav-second-level">
-      @can('fraud-setting-list')
+      @canany(['order-report','report-view'])
       <li>
-        <a href="{{ route('admin.fraud.index') }}">
-          <i data-feather="key"></i> Manage Fraud API
+        <a href="{{ route('admin.reports.orders') }}">
+          <i data-feather="file-text"></i> Order Report
+        </a>
+      </li>
+      @endcanany
+
+      @canany(['purchase-report','report-view'])
+      <li>
+        <a href="{{ route('admin.reports.purchases') }}">
+          <i data-feather="shopping-bag"></i> Purchase Report
+        </a>
+      </li>
+      @endcanany
+
+      @canany(['expense-report','report-view'])
+      <li>
+        <a href="{{ route('admin.reports.expenses') }}">
+          <i data-feather="trending-down"></i> Expense Report
+        </a>
+      </li>
+      @endcanany
+
+      @canany(['stock-report','report-view'])
+      <li>
+        <a href="{{ route('admin.reports.stock') }}">
+          <i data-feather="archive"></i> Stock Report
+        </a>
+      </li>
+      @endcanany
+
+      @canany(['profit-loss-report','report-view'])
+      <li>
+        <a href="{{ route('admin.reports.profit_loss') }}">
+          <i data-feather="activity"></i> Profit & Loss
+        </a>
+      </li>
+      @endcanany
+
+      @can('report-view')
+      <li>
+        <a href="{{ route('admin.reports.search_misses') }}">
+          <i data-feather="search"></i> Search Misses
         </a>
       </li>
       @endcan
@@ -462,125 +480,9 @@
 
 </x-admin.menu-group>
 
-{{-- ============================== MARKETING ============================== --}}
-<x-admin.menu-group group="marketing" label="Marketing">
+{{-- ============================== MARKETING & CONTENT ============================== --}}
 
-{{-- Coupons --}}
-@canany(['coupon-list', 'coupon-create', 'coupon-edit', 'coupon-delete'])
-@php $act = $on('admin.coupons.*'); @endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-coupon" data-bs-toggle="collapse">
-    <i data-feather="gift"></i>
-    <span> Coupons </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-coupon">
-    <ul class="nav-second-level">
-      @can('coupon-list')
-      <li>
-        <a href="{{ route('admin.coupons.index') }}">
-          <i data-feather="list"></i> All Coupons
-        </a>
-      </li>
-      @endcan
-
-      @can('coupon-create')
-      <li>
-        <a href="{{ route('admin.coupons.create') }}">
-          <i data-feather="plus-circle"></i> Add New
-        </a>
-      </li>
-      @endcan
-    </ul>
-  </div>
-</li>
-@endcanany
-
-{{-- Landing Page --}}
-@canany(['campaign-list', 'campaign-create'])
-@php $act = $on('campaign.*'); @endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-landing-page" data-bs-toggle="collapse">
-    <i data-feather="airplay"></i>
-    <span> Landing Page </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-landing-page">
-    <ul class="nav-second-level">
-      @can('campaign-list')
-      <li><a href="{{ route('campaign.index') }}"><i data-feather="file-plus"></i> Campaign</a></li>
-      @endcan
-      @can('campaign-create')
-      <li><a href="{{ route('campaign.create') }}"><i data-feather="file-plus"></i> Create</a></li>
-      @endcan
-    </ul>
-  </div>
-</li>
-@endcanany
-
-{{-- Send Custom SMS --}}
-@can('sms-send')
-<li @class(['menuitem-active' => $on('admin.sms.*')])>
-  <a href="{{ route('admin.sms.custom.page') }}">
-    <i data-feather="send"></i>
-    <span>Send Custom SMS</span>
-  </a>
-</li>
-@endcan
-
-{{-- Facebook Page Post --}}
-@canany(['pixel-manage'])
-<li @class(['menuitem-active' => $on('admin.facebook_page.*')])>
-  <a href="{{ route('admin.facebook_page.settings') }}">
-    <i data-feather="share-2"></i>
-    <span> Facebook Page Post </span>
-  </a>
-</li>
-@endcanany
-
-{{-- Live Ads Result --}}
-@canany(['pixel-manage'])
-@php $act = $on('admin.ads_analytics.*'); @endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-ads-analytics" data-bs-toggle="collapse">
-    <i data-feather="trending-up"></i>
-    <span> Live Ads Result </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-ads-analytics">
-    <ul class="nav-second-level">
-      <li><a href="{{ route('admin.ads_analytics.dashboard') }}"><i data-feather="layout"></i> Overview</a></li>
-      <li><a href="{{ route('admin.ads_analytics.facebook') }}"><i data-feather="facebook"></i> Facebook Ads</a></li>
-      <li><a href="{{ route('admin.ads_analytics.google') }}"><i data-feather="globe"></i> Google Ads</a></li>
-      <li><a href="{{ route('admin.ads_analytics.tiktok') }}"><i data-feather="video"></i> TikTok Ads</a></li>
-    </ul>
-  </div>
-</li>
-@endcanany
-
-{{-- G. Pixel and GTM --}}
-@canany(['pixel-manage'])
-@php $act = $on('tagmanagers.*', 'pixels.*', 'tiktok.pixels.*'); @endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-pixel-gtm" data-bs-toggle="collapse">
-    <i data-feather="save"></i>
-    <span> G. Pixel and GTM </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-pixel-gtm">
-    <ul class="nav-second-level">
-      <li><a href="{{ route('tagmanagers.index') }}"><i data-feather="file-plus"></i> Tag Manager</a></li>
-      <li><a href="{{ route('pixels.index') }}"><i data-feather="file-plus"></i> Pixel Manage</a></li>
-      <li><a href="{{ route('tiktok.pixels.index') }}"><i data-feather="film"></i> TikTok Pixel</a></li>
-    </ul>
-  </div>
-</li>
-@endcanany
-
-</x-admin.menu-group>
-
-{{-- ============================== WEBSITE CONTENT ============================== --}}
-<x-admin.menu-group group="content" label="Website Content">
+<x-admin.menu-group group="marketing" label="Marketing & Content">
 
 {{-- Blog --}}
 @canany(['blog-list','blog-create','blog-edit','blog-delete'])
@@ -681,91 +583,106 @@
 </li>
 @endcanany
 
-</x-admin.menu-group>
-
-{{-- ============================== FINANCE ============================== --}}
-<x-admin.menu-group group="finance" label="Finance">
-
-{{-- Fund / Account --}}
-@canany(['fund-list', 'fund-create', 'fund-edit'])
-<li @class(['menuitem-active' => $on('admin.fund.*')])>
-  <a href="{{ route('admin.fund.index') }}">
-    <i data-feather="briefcase"></i>
-    <span> Fund / Account</span>
-  </a>
-</li>
-@endcanany
-
-{{-- Expenses --}}
-@canany(['expense-list', 'expense-create', 'expense-edit'])
-<li @class(['menuitem-active' => $on('admin.expenses.*')])>
-  <a href="{{ route('admin.expenses.index') }}">
-    <i data-feather="credit-card"></i>
-    <span>Expenses</span>
-  </a>
-</li>
-@endcanany
-
-{{-- Reports --}}
-@canany(['report-view','order-report','purchase-report','expense-report','stock-report','profit-loss-report'])
-@php $act = $on('admin.reports.*'); @endphp
+{{-- Landing Page --}}
+@canany(['campaign-list', 'campaign-create'])
+@php $act = $on('campaign.*'); @endphp
 <li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-report" data-bs-toggle="collapse">
-    <i data-feather="pie-chart"></i>
-    <span> Reports </span>
+  <a href="#sidebar-landing-page" data-bs-toggle="collapse">
+    <i data-feather="airplay"></i>
+    <span> Landing Page </span>
     <span class="menu-arrow"></span>
   </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-report">
+  <div @class(['collapse', 'show' => $act]) id="sidebar-landing-page">
     <ul class="nav-second-level">
-      @canany(['order-report','report-view'])
+      @can('campaign-list')
+      <li><a href="{{ route('campaign.index') }}"><i data-feather="file-plus"></i> Campaign</a></li>
+      @endcan
+      @can('campaign-create')
+      <li><a href="{{ route('campaign.create') }}"><i data-feather="file-plus"></i> Create</a></li>
+      @endcan
+    </ul>
+  </div>
+</li>
+@endcanany
+
+{{-- Facebook Page Post --}}
+@canany(['pixel-manage'])
+<li @class(['menuitem-active' => $on('admin.facebook_page.*')])>
+  <a href="{{ route('admin.facebook_page.settings') }}">
+    <i data-feather="share-2"></i>
+    <span> Facebook Page Post </span>
+  </a>
+</li>
+@endcanany
+
+{{-- Live Ads Result --}}
+@canany(['pixel-manage'])
+@php $act = $on('admin.ads_analytics.*'); @endphp
+<li @class(['menuitem-active' => $act])>
+  <a href="#sidebar-ads-analytics" data-bs-toggle="collapse">
+    <i data-feather="trending-up"></i>
+    <span> Live Ads Result </span>
+    <span class="menu-arrow"></span>
+  </a>
+  <div @class(['collapse', 'show' => $act]) id="sidebar-ads-analytics">
+    <ul class="nav-second-level">
+      <li><a href="{{ route('admin.ads_analytics.dashboard') }}"><i data-feather="layout"></i> Overview</a></li>
+      <li><a href="{{ route('admin.ads_analytics.facebook') }}"><i data-feather="facebook"></i> Facebook Ads</a></li>
+      <li><a href="{{ route('admin.ads_analytics.google') }}"><i data-feather="globe"></i> Google Ads</a></li>
+      <li><a href="{{ route('admin.ads_analytics.tiktok') }}"><i data-feather="video"></i> TikTok Ads</a></li>
+    </ul>
+  </div>
+</li>
+@endcanany
+
+{{-- Send Custom SMS --}}
+@can('sms-send')
+<li @class(['menuitem-active' => $on('admin.sms.*')])>
+  <a href="{{ route('admin.sms.custom.page') }}">
+    <i data-feather="send"></i>
+    <span>Send Custom SMS</span>
+  </a>
+</li>
+@endcan
+
+{{-- Coupons --}}
+@canany(['coupon-list', 'coupon-create', 'coupon-edit', 'coupon-delete'])
+@php $act = $on('admin.coupons.*'); @endphp
+<li @class(['menuitem-active' => $act])>
+  <a href="#sidebar-coupon" data-bs-toggle="collapse">
+    <i data-feather="gift"></i>
+    <span> Coupons </span>
+    <span class="menu-arrow"></span>
+  </a>
+  <div @class(['collapse', 'show' => $act]) id="sidebar-coupon">
+    <ul class="nav-second-level">
+      @can('coupon-list')
       <li>
-        <a href="{{ route('admin.reports.orders') }}">
-          <i data-feather="file-text"></i> Order Report
+        <a href="{{ route('admin.coupons.index') }}">
+          <i data-feather="list"></i> All Coupons
         </a>
       </li>
-      @endcanany
+      @endcan
 
-      @canany(['purchase-report','report-view'])
+      @can('coupon-create')
       <li>
-        <a href="{{ route('admin.reports.purchases') }}">
-          <i data-feather="shopping-bag"></i> Purchase Report
-        </a>
-      </li>
-      @endcanany
-
-      @canany(['expense-report','report-view'])
-      <li>
-        <a href="{{ route('admin.reports.expenses') }}">
-          <i data-feather="trending-down"></i> Expense Report
-        </a>
-      </li>
-      @endcanany
-
-      @canany(['stock-report','report-view'])
-      <li>
-        <a href="{{ route('admin.reports.stock') }}">
-          <i data-feather="archive"></i> Stock Report
-        </a>
-      </li>
-      @endcanany
-
-      @canany(['profit-loss-report','report-view'])
-      <li>
-        <a href="{{ route('admin.reports.profit_loss') }}">
-          <i data-feather="activity"></i> Profit & Loss
-        </a>
-      </li>
-      @endcanany
-
-      @can('report-view')
-      <li>
-        <a href="{{ route('admin.reports.search_misses') }}">
-          <i data-feather="search"></i> Search Misses
+        <a href="{{ route('admin.coupons.create') }}">
+          <i data-feather="plus-circle"></i> Add New
         </a>
       </li>
       @endcan
     </ul>
   </div>
+</li>
+@endcanany
+
+{{-- Website Pages --}}
+@canany(['page-list', 'page-create', 'page-edit'])
+<li @class(['menuitem-active' => $on('pages.*')])>
+    <a href="{{ route('pages.index') }}">
+        <i data-feather="file"></i>
+        <span>Website Pages</span>
+    </a>
 </li>
 @endcanany
 
@@ -836,15 +753,16 @@
 </x-admin.menu-group>
 
 {{-- ============================== SETTINGS (collapsed by default) ============================== --}}
+
 <x-admin.menu-group group="settings" label="Settings" :collapsed="true">
 
-{{-- Site Setting --}}
+{{-- Site Settings --}}
 @canany(['setting-list', 'social-list', 'contact-list', 'database-backup-download'])
-@php $act = $on('settings.*', 'socialmedias.*', 'contact.*', 'pages.*', 'admin.backups.*'); @endphp
+@php $act = $on('settings.*', 'socialmedias.*', 'contact.*', 'admin.backups.*'); @endphp
 <li @class(['menuitem-active' => $act])>
   <a href="#siebar-sitesetting" data-bs-toggle="collapse">
     <i data-feather="settings"></i>
-    <span> Site Setting </span>
+    <span> Site Settings </span>
     <span class="menu-arrow"></span>
   </a>
   <div @class(['collapse', 'show' => $act]) id="siebar-sitesetting">
@@ -861,53 +779,8 @@
       @can('contact-list')
       <li><a href="{{ route('contact.index') }}"><i data-feather="file-plus"></i> Contact</a></li>
       @endcan
-      @canany(['page-list', 'page-create', 'page-edit'])
-      <li><a href="{{ route('pages.index') }}"><i data-feather="file-plus"></i> Create Page</a></li>
-      @endcanany
     </ul>
   </div>
-</li>
-@endcanany
-
-{{-- Email Settings --}}
-@can('email-setting-list')
-<li @class(['menuitem-active' => $on('email_setting', 'email_setting.*')])>
-  <a href="{{ route('email_setting') }}">
-    <i data-feather="mail"></i>
-    <span>Email Settings</span>
-  </a>
-</li>
-@endcan
-
-{{-- API Integration --}}
-@canany(['api-manage'])
-@php $act = $on('paymentgeteway.*', 'manual-payment-gateway.*', 'smsgeteway.*', 'courierapi.*', 'admin.steadfast.*', 'admin.facebook_capi.*'); @endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-api-integration" data-bs-toggle="collapse">
-    <i data-feather="save"></i>
-    <span> API Integration </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-api-integration">
-    <ul class="nav-second-level">
-      <li><a href="{{ route('paymentgeteway.manage') }}"><i data-feather="file-plus"></i> Payment Gateway</a></li>
-      <li><a href="{{ route('manual-payment-gateway.manage') }}"><i data-feather="credit-card"></i> Manual Payment</a></li>
-      <li><a href="{{ route('smsgeteway.manage') }}"><i data-feather="file-plus"></i> SMS Gateway</a></li>
-      <li><a href="{{ route('courierapi.manage') }}"><i data-feather="file-plus"></i> Courier API</a></li>
-      <li><a href="{{ route('admin.steadfast.settings') }}"><i data-feather="truck"></i> Steadfast Settings</a></li>
-      <li><a href="{{ route('admin.facebook_capi.edit') }}"><i data-feather="facebook"></i> Facebook CAPI</a></li>
-    </ul>
-  </div>
-</li>
-@endcanany
-
-{{-- Cron Job --}}
-@canany(['api-manage'])
-<li @class(['menuitem-active' => $on('admin.cron.*')])>
-  <a href="{{ route('admin.cron.index') }}">
-    <i data-feather="clock"></i>
-    <span> Cron Job </span>
-  </a>
 </li>
 @endcanany
 
@@ -931,6 +804,115 @@
 </li>
 @endcan
 
+{{-- Email Settings --}}
+@can('email-setting-list')
+<li @class(['menuitem-active' => $on('email_setting', 'email_setting.*')])>
+  <a href="{{ route('email_setting') }}">
+    <i data-feather="mail"></i>
+    <span>Email Settings</span>
+  </a>
+</li>
+@endcan
+
+{{-- Tracking & Pixels --}}
+@canany(['pixel-manage'])
+@php $act = $on('tagmanagers.*', 'pixels.*', 'tiktok.pixels.*'); @endphp
+<li @class(['menuitem-active' => $act])>
+  <a href="#sidebar-pixel-gtm" data-bs-toggle="collapse">
+    <i data-feather="save"></i>
+    <span> Tracking &amp; Pixels </span>
+    <span class="menu-arrow"></span>
+  </a>
+  <div @class(['collapse', 'show' => $act]) id="sidebar-pixel-gtm">
+    <ul class="nav-second-level">
+      <li><a href="{{ route('tagmanagers.index') }}"><i data-feather="file-plus"></i> Tag Manager</a></li>
+      <li><a href="{{ route('pixels.index') }}"><i data-feather="file-plus"></i> Pixel Manage</a></li>
+      <li><a href="{{ route('tiktok.pixels.index') }}"><i data-feather="film"></i> TikTok Pixel</a></li>
+    </ul>
+  </div>
+</li>
+@endcanany
+
+{{-- API Integration --}}
+@canany(['api-manage'])
+@php $act = $on('paymentgeteway.*', 'manual-payment-gateway.*', 'smsgeteway.*', 'courierapi.*', 'admin.steadfast.*', 'admin.facebook_capi.*'); @endphp
+<li @class(['menuitem-active' => $act])>
+  <a href="#sidebar-api-integration" data-bs-toggle="collapse">
+    <i data-feather="save"></i>
+    <span> API Integration </span>
+    <span class="menu-arrow"></span>
+  </a>
+  <div @class(['collapse', 'show' => $act]) id="sidebar-api-integration">
+    <ul class="nav-second-level">
+      <li><a href="{{ route('paymentgeteway.manage') }}"><i data-feather="file-plus"></i> Payment Gateway</a></li>
+      <li><a href="{{ route('manual-payment-gateway.manage') }}"><i data-feather="credit-card"></i> Manual Payment</a></li>
+      <li><a href="{{ route('smsgeteway.manage') }}"><i data-feather="file-plus"></i> SMS Gateway</a></li>
+      <li><a href="{{ route('courierapi.manage') }}"><i data-feather="file-plus"></i> Courier API</a></li>
+      <li><a href="{{ route('admin.steadfast.settings') }}"><i data-feather="truck"></i> Steadfast Settings</a></li>
+      <li><a href="{{ route('admin.facebook_capi.edit') }}"><i data-feather="facebook"></i> Facebook CAPI</a></li>
+    </ul>
+  </div>
+</li>
+@endcanany
+
+{{-- Fraud API Settings --}}
+@can('fraud-setting-list')
+<li @class(['menuitem-active' => $on('admin.fraud.index', 'admin.fraud.update')])>
+  <a href="{{ route('admin.fraud.index') }}">
+    <i data-feather="shield"></i>
+    <span>Fraud API Settings</span>
+  </a>
+</li>
+@endcan
+
+{{-- Order Restriction --}}
+@canany(['setting-list', 'setting-edit'])
+<li @class(['menuitem-active' => $on('admin.order.restriction.*')])>
+  <a href="{{ route('admin.order.restriction.setting.index') }}">
+    <i data-feather="clock"></i>
+    <span> Order Restriction</span>
+  </a>
+</li>
+@endcanany
+
+{{-- Order and delivery configuration --}}
+@can('order-edit')
+<li @class(['menuitem-active' => $on('orderstatus.*')])>
+  <a href="{{ route('orderstatus.index') }}">
+    <i data-feather="flag"></i>
+    <span>Order Status</span>
+  </a>
+</li>
+@endcan
+
+@can('order-manage')
+<li @class(['menuitem-active' => $on('customers.ip_block', 'customers.ipblock.*')])>
+  <a href="{{ route('customers.ip_block') }}">
+    <i data-feather="slash"></i>
+    <span>IP Block</span>
+  </a>
+</li>
+@endcan
+
+@can('delivery-location-list')
+<li @class(['menuitem-active' => $on('admin.delivery.*')])>
+  <a href="{{ route('admin.delivery.divisions.index') }}">
+    <i data-feather="map-pin"></i>
+    <span>Delivery Locations</span>
+  </a>
+</li>
+@endcan
+
+{{-- Cron Job --}}
+@canany(['api-manage'])
+<li @class(['menuitem-active' => $on('admin.cron.*')])>
+  <a href="{{ route('admin.cron.index') }}">
+    <i data-feather="clock"></i>
+    <span> Cron Job </span>
+  </a>
+</li>
+@endcanany
+
 {{-- Clear Cache --}}
 @can('cache-clear')
 <li>
@@ -952,6 +934,18 @@
 </li>
 @endcan
 
+</x-admin.menu-group>
+
+{{-- ============================== TOOLS ============================== --}}
+<x-admin.menu-group group="tools" label="Tools">
+@can('order-create')
+<li @class(['menuitem-active' => $on('admin.order.create')])>
+  <a href="{{ route('admin.order.create') }}">
+    <i data-feather="cpu"></i>
+    <span>POS System</span>
+  </a>
+</li>
+@endcan
 </x-admin.menu-group>
   </ul>
 

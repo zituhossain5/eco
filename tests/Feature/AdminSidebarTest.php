@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
+use App\Models\OrderStatus;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -18,8 +20,8 @@ class AdminSidebarTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private const SECTIONS = ['Sales', 'Products &amp; Stock', 'Customers', 'Fraud Protection', 'Marketing',
-        'Website Content', 'Finance', 'Team &amp; Access', 'Settings'];
+    private const SECTIONS = ['Sales &amp; Operations', 'Products &amp; Stock', 'Customers', 'Fraud &amp; Risk',
+        'Finance', 'Marketing &amp; Content', 'Team &amp; Access', 'Settings', 'Tools'];
 
     public function test_a_full_admin_sees_every_section_in_order(): void
     {
@@ -41,12 +43,18 @@ class AdminSidebarTest extends TestCase
     {
         $menu = $this->sidebar($this->actingAs($this->admin(), 'admin')->get(route('admin.dashboard'))->getContent());
 
-        $this->assertSectionHas($menu, 'Sales', ['Orders', 'POS System', 'Refunds', 'Delivery']);
+        $this->assertSectionHas($menu, 'Sales &amp; Operations', ['Orders', 'Refunds', 'Delivery']);
         $this->assertSectionHas($menu, 'Products &amp; Stock', ['Products', 'Kitten Packs', 'Inventory', 'Purchases', 'Suppliers']);
         $this->assertSectionHas($menu, 'Customers', ['Customers', 'Reviews', 'Complaints', 'Contact Messages', 'Newsletter Subscribers']);
-        $this->assertSectionHas($menu, 'Fraud Protection', ['Manual Fraud Check', 'Order Restriction', 'Fraud API Settings']);
+        $this->assertSectionHas($menu, 'Fraud &amp; Risk', ['Manual Fraud Check']);
         $this->assertSectionHas($menu, 'Finance', ['Fund / Account', 'Expenses', 'Reports']);
-        $this->assertSectionHas($menu, 'Settings', ['Site Setting', 'Email Settings', 'API Integration', 'Cron Job', 'Error Log']);
+        $this->assertSectionHas($menu, 'Settings', ['Site Settings', 'SEO Settings', 'Email Settings', 'Tracking &amp; Pixels',
+            'API Integration', 'Fraud API Settings', 'Order Restriction', 'Order Status', 'IP Block', 'Delivery Locations', 'Cron Job', 'Error Log']);
+        $this->assertSectionHas($menu, 'Tools', ['POS System']);
+
+        foreach (['admin.reseller-orders.index', 'admin.manual_orders.create', 'admin.products.wholesale', 'colors.index', 'sizes.index'] as $route) {
+            $this->assertStringNotContainsString('href="' . route($route) . '"', $menu);
+        }
 
         // The Users submenu now ends after Permissions.
         preg_match('/id="sidebar-users">(.*?)<\/div>/s', $menu, $users);
@@ -60,14 +68,15 @@ class AdminSidebarTest extends TestCase
         $menu = $this->sidebar($this->actingAs($this->limitedAdmin(['fraud-check', 'order-list']), 'admin')
             ->get(route('manualFraud.page'))->assertOk()->getContent());
 
-        foreach (['Sales', 'Fraud Protection'] as $label) {
+        foreach (['Sales &amp; Operations', 'Fraud &amp; Risk', 'Marketing &amp; Content'] as $label) {
             $this->assertStringContainsString('<span class="bg-menu-group-label">' . $label . '</span>', $menu);
         }
-        foreach (['Marketing', 'Finance', 'Team &amp; Access', 'Settings', 'Customers'] as $label) {
+        foreach (['Finance', 'Team &amp; Access', 'Settings', 'Customers', 'Tools'] as $label) {
             $this->assertStringNotContainsString('<span class="bg-menu-group-label">' . $label . '</span>', $menu);
         }
         $this->assertStringNotContainsString(route('admin.fraud.index'), $menu);        // needs fraud-setting-list
         $this->assertStringNotContainsString(route('admin.order.restriction.setting.index'), $menu); // needs setting-list
+        $this->assertStringNotContainsString(route('admin.sms.custom.page'), $menu); // needs sms-send
     }
 
     public function test_a_deep_page_opens_its_section_and_submenu(): void
@@ -83,6 +92,66 @@ class AdminSidebarTest extends TestCase
         $this->assertMatchesRegularExpression('/<li class="menuitem-active">\s*<a href="#siebar-product"/', $menu);
         $this->assertStringContainsString('<div class="collapse show" id="siebar-product">', $menu);
         $this->assertStringContainsString('<div class="collapse" id="sidebar-orders">', $menu);
+    }
+
+    public function test_order_status_shortcuts_filter_the_list_and_keep_search_filters(): void
+    {
+        $slug = 'sidebar-status-' . Str::lower(Str::random(8));
+        $status = OrderStatus::create(['name' => 'Navigation Test', 'slug' => $slug, 'status' => 1]);
+        $matching = Order::create([
+            'invoice_id' => $slug . '-direct', 'amount' => 100, 'discount' => 0, 'shipping_charge' => 0,
+            'customer_id' => null, 'order_status' => $status->id, 'traffic_source' => 'direct', 'payment_status' => 'pending',
+        ]);
+        $otherSource = Order::create([
+            'invoice_id' => $slug . '-google', 'amount' => 100, 'discount' => 0, 'shipping_charge' => 0,
+            'customer_id' => null, 'order_status' => $status->id, 'traffic_source' => 'google', 'payment_status' => 'pending',
+        ]);
+
+        $filters = ['keyword' => $slug, 'traffic_source' => 'direct'];
+        $url = route('admin.orders', ['slug' => $slug] + $filters);
+        $html = $this->actingAs($this->admin(), 'admin')->get($url)->assertOk()
+            ->assertSee($matching->invoice_id)
+            ->assertDontSee($otherSource->invoice_id)
+            ->assertSee(route('admin.manual_orders.create'))
+            ->assertDontSee('POS অর্ডার')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/class="oi-status-link active"\s+aria-current="page"\s+href="' . preg_quote(e($url), '/') . '">\s*Navigation Test\s+<span class="oi-status-count">2<\/span>/', $html);
+        $this->assertStringContainsString('href="' . e(route('admin.orders', ['slug' => 'all'] + $filters)) . '"', $html);
+        $menu = $this->sidebar($html);
+        $this->assertStringContainsString('<div class="collapse show" id="sidebar-orders">', $menu);
+        $this->assertStringNotContainsString(route('admin.orders', ['slug' => $slug]), $menu);
+
+        $this->get(route('admin.manual_orders.index'))->assertOk()
+            ->assertSee('Add Manual Order')->assertSee(route('admin.manual_orders.create'));
+    }
+
+    public function test_fraud_api_settings_marks_the_settings_group_active(): void
+    {
+        $url = route('admin.fraud.index');
+        $html = $this->actingAs($this->limitedAdmin(['fraud-setting-list']), 'admin')->get($url)->assertOk()->getContent();
+        $menu = $this->sidebar($html);
+
+        $this->assertSectionHas($menu, 'Settings', ['Fraud API Settings']);
+        $this->assertMatchesRegularExpression('/<li class="menuitem-active">\s*<a href="' . preg_quote($url, '/') . '"/', $menu);
+        $this->assertStringNotContainsString('data-menu-group="fraud"', $menu);
+    }
+
+    public function test_dashboard_quick_actions_follow_module_permissions(): void
+    {
+        $this->actingAs($this->limitedAdmin(['order-list', 'product-list']), 'admin');
+        $html = view('backEnd.admin.partials.quick-actions')->render();
+
+        foreach (['admin.manual_orders.create', 'inhouse.products.index', 'admin.inventory.dashboard'] as $route) {
+            $this->assertStringContainsString(route($route), $html);
+        }
+        $this->assertStringNotContainsString(route('products.create'), $html);
+        $this->assertStringNotContainsString(route('purchases.index') . '#purchase-entry', $html);
+
+        $this->actingAs($this->admin(), 'admin');
+        $html = view('backEnd.admin.partials.quick-actions')->render();
+        $this->assertStringContainsString(route('products.create'), $html);
+        $this->assertStringContainsString(route('purchases.index') . '#purchase-entry', $html);
     }
 
     // ---------------------------------------------------------------- helpers

@@ -157,7 +157,7 @@
     <div class="row">
         <div class="col-lg-8 mb-4">
             <div class="card mb-4">
-                <div class="card-header py-3">
+                <div class="card-header py-3" id="purchase-entry" tabindex="-1" style="scroll-margin-top: 80px;">
                     <h6 class="m-0 font-weight-bold text-primary"><i class="fe-plus-circle me-1"></i> New Purchase Entry</h6>
                 </div>
                 <div class="card-body">

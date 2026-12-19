@@ -14,18 +14,7 @@
         margin-bottom: 16px;
     }
     .oi-page-header h4 { margin: 0; font-weight: 700; color: var(--spice-text); font-size: 1.35rem; }
-    .oi-page-header .oi-sub { font-size: 13px; color: var(--spice-muted); margin-top: 4px; }
     .oi-header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .oi-badge-count {
-        background: linear-gradient(135deg, var(--spice-hover), var(--spice-primary));
-        color: #fff;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 12px;
-        border-radius: 999px;
-        margin-left: 6px;
-        vertical-align: middle;
-    }
     .oi-card {
         background: var(--spice-surface);
         border-radius: 14px;
@@ -41,6 +30,32 @@
     }
     .oi-card-head h6 { margin: 0; font-size: 14px; font-weight: 700; color: var(--spice-text); }
     .oi-card-head h6 i { color: var(--spice-primary); margin-right: 6px; }
+    .oi-status-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .oi-status-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 34px;
+        padding: 4px 10px;
+        border: 1px solid var(--spice-border);
+        border-radius: 8px;
+        background: var(--spice-surface);
+        color: var(--spice-text-secondary);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+    .oi-status-link:hover, .oi-status-link:focus-visible { border-color: var(--spice-primary); color: var(--spice-hover); }
+    .oi-status-link.active { background: var(--spice-hover); border-color: var(--spice-hover); color: #fff; }
+    .oi-status-count {
+        border-radius: 5px;
+        background: var(--spice-page);
+        padding: 1px 5px;
+        color: var(--spice-text-secondary);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+    }
     .oi-card-body { padding: 16px 18px; }
     .oi-toolbar {
         display: flex;
