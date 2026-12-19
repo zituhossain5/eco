@@ -368,7 +368,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product created successfully!');
-        return redirect()->route('products.index');
+        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
     }
 
     // ================================
@@ -676,7 +676,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product updated successfully!');
-        return redirect()->route('products.index');
+        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
     }
 
     private function stageProductImages(Request $request): array
