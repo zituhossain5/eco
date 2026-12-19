@@ -200,14 +200,7 @@
             <div class="mo-summary">
                 <h5 class="mb-3">Totals</h5>
                 <div class="mb-3">
-                    <label>Delivery Charge</label>
-                    {{-- Pre-filled from the thana's rate as a suggestion; once typed, the typed value is kept. --}}
-                    <input type="number" step="0.01" min="0" name="delivery_charge" id="delivery_charge" value="{{ old('delivery_charge', $isEdit ? $order->shipping_charge : 0) }}" class="form-control calc-input @error('delivery_charge') is-invalid @enderror">
-                    @error('delivery_charge')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <small id="delivery_charge_hint" class="text-muted d-block mt-1" hidden>
-                        Area rate: <span id="delivery_charge_suggested"></span> ·
-                        <a href="#" id="delivery_charge_reset">Use area rate</a>
-                    </small>
+                    @include('backEnd.order.partials.delivery-charge', ['deliveryCharge' => $isEdit ? $order->shipping_charge : 0, 'deliveryRequired' => $isEdit])
                 </div>
                 <div class="mb-3">
                     <label>Order Discount</label>
@@ -219,13 +212,7 @@
                     <div class="invalid-feedback">Paid amount cannot exceed the grand total.</div>
                     <small id="mo-free-payment-help" class="text-muted d-block mt-1" @unless($freeOrder) hidden @endunless>No customer payment is expected for this giveaway or replacement. Product cost is handled separately in accounting.</small>
                 </div>
-                <div class="mo-summary-row"><span>Subtotal</span><strong id="sum-subtotal">&#2547;0.00</strong></div>
-                <div class="mo-summary-row"><span>Item Discount</span><strong id="sum-item-discount">&#2547;0.00</strong></div>
-                <div class="mo-summary-row"><span>Order Discount</span><strong id="sum-order-discount">&#2547;0.00</strong></div>
-                <div class="mo-summary-row"><span>Delivery</span><strong id="sum-delivery">&#2547;0.00</strong></div>
-                <div class="mo-summary-row total"><span>Grand Total</span><strong id="sum-total">&#2547;0.00</strong></div>
-                <div class="mo-summary-row"><span>Paid</span><strong id="sum-paid">&#2547;0.00</strong></div>
-                <div class="mo-summary-row"><span>Due</span><strong id="sum-due">&#2547;0.00</strong></div>
+                @include('backEnd.order.partials.edit-totals', ['summaryRowClass' => 'mo-summary-row', 'grandTotalClass' => 'total'])
                 <div class="mo-summary-row"><span>Payment</span><strong id="sum-payment-status" class="mo-payment-status">{{ $freeOrder && (float) ($order->amount ?? 0) === 0.0 ? 'No Payment Required' : 'Unpaid' }}</strong></div>
                 <button type="submit" class="btn btn-success w-100 mt-3">{{ $isEdit ? 'Update Manual Order' : 'Save Manual Order' }}</button>
             </div>

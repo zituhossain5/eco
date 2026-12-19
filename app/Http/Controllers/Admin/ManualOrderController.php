@@ -18,6 +18,7 @@ use App\Services\InventoryService;
 use App\Services\OrderPaymentService;
 use App\Services\OrderReceipt;
 use App\Support\DeliveryLocation;
+use App\Support\OrderTotals;
 use App\Support\ShortName;
 use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Http\Request;
@@ -90,7 +91,7 @@ class ManualOrderController extends Controller
             'order_purpose' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(\App\Support\OrderPurpose::LABELS))],
             'payment_method' => ['required', 'in:' . implode(',', $this->methods)],
             'transaction_id' => ['nullable', 'string', 'max:100'],
-            'delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'delivery_charge' => ['nullable', ...OrderTotals::DELIVERY_CHARGE_RULES],
             'order_discount' => ['nullable', 'numeric', 'min:0'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
@@ -116,7 +117,7 @@ class ManualOrderController extends Controller
                 $itemDiscount = collect($items)->sum('discount');
                 $orderDiscount = min((float) ($validated['order_discount'] ?? 0), max(0, $subtotal - $itemDiscount));
                 $delivery = $this->deliveryCharge($validated);
-                $grandTotal = max(0, $subtotal - $itemDiscount - $orderDiscount + $delivery);
+                $grandTotal = OrderTotals::grandTotal($subtotal, $itemDiscount, $orderDiscount, $delivery);
                 if (($validated['order_purpose'] ?? 'sale') !== 'sale' && $grandTotal > 0) {
                     throw ValidationException::withMessages(['order_purpose' => 'A non-sale purpose requires a zero-total order.']);
                 }
@@ -130,7 +131,7 @@ class ManualOrderController extends Controller
                     ]);
                 }
                 $due = max(0, $grandTotal - $paid);
-                $paymentStatus = $this->paymentStatus($paid, $grandTotal);
+                $paymentStatus = OrderPaymentService::statusFromAmounts($paid, $grandTotal);
 
                 $stockLines = collect($items)
                     ->filter(fn ($item) => !empty($item['product_id']))
@@ -244,6 +245,7 @@ class ManualOrderController extends Controller
                 }
 
                 $validated['customer_id'] = $this->resolveCustomer($validated);
+                $validated['delivery_charge'] ??= $lockedOrder->shipping_charge;
                 $items = $this->normalizeItems($validated['items']);
                 $totals = $this->calculateTotals($items, $validated, $lockedOrder->order_purpose ?: 'sale');
                 if (($lockedOrder->order_purpose ?: 'sale') !== 'sale' && $totals['grand_total'] > 0) {
@@ -486,7 +488,7 @@ class ManualOrderController extends Controller
             'order_source' => ['required', 'in:' . implode(',', $this->sources)],
             'payment_method' => ['required', 'in:' . implode(',', $this->methods)],
             'transaction_id' => ['nullable', 'string', 'max:100'],
-            'delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'delivery_charge' => ['nullable', ...OrderTotals::DELIVERY_CHARGE_RULES],
             'order_discount' => ['nullable', 'numeric', 'min:0'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
@@ -518,7 +520,7 @@ class ManualOrderController extends Controller
         $entered = $validated['delivery_charge'] ?? null;
 
         return ($entered === null || $entered === '')
-            ? (float) DeliveryLocation::chargeForThanaId((int) $validated['thana_id'])
+            ? round(DeliveryLocation::chargeForThanaId((int) $validated['thana_id']))
             : (float) $entered;
     }
 
@@ -536,7 +538,7 @@ class ManualOrderController extends Controller
         }
 
         $delivery = $this->deliveryCharge($validated);
-        $grandTotal = max(0, $subtotal - $itemDiscount - $orderDiscount + $delivery);
+        $grandTotal = OrderTotals::grandTotal($subtotal, $itemDiscount, $orderDiscount, $delivery);
         $paid = (float) ($validated['paid_amount'] ?? 0);
 
         if (\App\Support\OrderPurpose::isNonSale($purpose) && $paid > 0) {
@@ -557,7 +559,7 @@ class ManualOrderController extends Controller
             'grand_total' => $grandTotal,
             'paid' => $paid,
             'due' => max(0, $grandTotal - $paid),
-            'payment_status' => $this->paymentStatus($paid, $grandTotal),
+            'payment_status' => OrderPaymentService::statusFromAmounts($paid, $grandTotal),
         ];
     }
 
@@ -684,18 +686,6 @@ class ManualOrderController extends Controller
         }
     }
 
-    private function paymentStatus(float $paid, float $grandTotal): string
-    {
-        if ($paid <= 0) {
-            return 'unpaid';
-        }
-
-        if ($paid < $grandTotal) {
-            return 'partial';
-        }
-
-        return 'paid';
-    }
 
     private function nextInvoiceNumber(): string
     {

@@ -64,6 +64,17 @@ class DeliveryLocation
         return $divisionId ? (int) $divisionId : null;
     }
 
+    public static function shippingAttributes(int $districtId, int $thanaId): array
+    {
+        return [
+            'district_id' => $districtId,
+            'division_id' => self::divisionIdForDistrict($districtId),
+            'thana_id' => $thanaId,
+            'upazila_id' => $thanaId,
+            'area' => self::shippingLabel($districtId, $thanaId),
+        ];
+    }
+
     public static function chargeForThanaId(?int $thanaId): float
     {
         if (! $thanaId) {

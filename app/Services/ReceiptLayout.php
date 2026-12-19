@@ -74,17 +74,12 @@ class ReceiptLayout
 
         $quantity = (int) $line->qty;
         $price = (float) $line->sale_price;
-        $gross = $price * $quantity;
-        $discount = (float) $line->line_discount ?: (float) $line->product_discount * $quantity;
-        // Older website lines have a zero default in line_total, even when sold at full price.
-        $amount = (float) $line->line_total ?: max(0, $gross - $discount);
-
         return [
             'name' => $name,
             'variant' => implode(' · ', $variants),
             'qty' => $quantity,
             'price' => $price,
-            'amount' => $amount,
+            'amount' => $line->websiteLineAmount(),
         ];
     }
 

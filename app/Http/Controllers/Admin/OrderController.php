@@ -21,21 +21,27 @@ use App\Services\CouponService;
 use App\Services\CourierDispatchService;
 use App\Services\FraudCheck\FraudCheckLookup;
 use App\Services\InventoryService;
+use App\Services\OrderPaymentService;
 use App\Services\OrderReceipt;
 use App\Services\PathaoService;
 use App\Services\RedXService;
 use App\Services\RewardPointService;
+use App\Support\DeliveryLocation;
 use App\Support\FraudPhone;
+use App\Support\OrderTotals;
 use App\Support\TrafficSourceDetector;
 use Brian2694\Toastr\Facades\Toastr;
 use Gloudemans\Shoppingcart\Facades\Cart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Admin order management: lists, quick view, process, status, notes, invoice, print/label,
@@ -153,7 +159,7 @@ class OrderController extends Controller
 
     /**
      * Process form: customer name/phone/address, rider and status. District/thana/post code
-     * (and the delivery charge that follows them) are saved just before this by
+     * are saved just before this by
      * DeliveryThanaController::updateOrderShipping, so they are not touched here.
      */
     public function order_process(Request $request)
@@ -387,9 +393,14 @@ class OrderController extends Controller
     public function order_edit($invoice_id)
     {
         $order = $this->findByInvoice($invoice_id, ['orderdetails.product.image', 'shipping', 'payment', 'status']);
+        if ($order->is_manual_order) {
+            return redirect()->route('admin.manual_orders.edit', $order);
+        }
 
         // Always start from what is saved, so a cart left over from another order never leaks in.
-        $this->loadOrderIntoCart($order);
+        if ((int) old('order_id') !== $order->id || Session::get('pos_edit_order_id') !== $order->id) {
+            $this->loadOrderIntoCart($order);
+        }
 
         return view('backEnd.order.edit', [
             'order'        => $order,
@@ -397,6 +408,8 @@ class OrderController extends Controller
             'products'     => Product::where('status', 1)->orderBy('name')->get(['id', 'name']),
             'cartinfo'     => Cart::instance(self::POS_CART)->content(),
             'districts'    => $this->districts(),
+            'orderDiscount' => $this->savedOrderDiscount($order, $order->orderdetails),
+            'paymentState' => OrderPaymentService::receivedState($order),
         ]);
     }
 
@@ -407,15 +420,23 @@ class OrderController extends Controller
             'name'            => 'required|string|max:155',
             'phone'           => 'required|string|max:55',
             'address'         => 'required|string|max:256',
+            'delivery_charge' => ['required', ...OrderTotals::DELIVERY_CHARGE_RULES],
+            'district_id'     => 'nullable|required_with:thana_id|integer',
+            'thana_id'        => 'nullable|required_with:district_id|integer',
+            'post_code'       => 'nullable|string|max:20',
             'line_discount'   => 'nullable|array',
             'line_discount.*' => 'nullable|numeric|min:0',
         ]);
+
+        if ((int) $validated['order_id'] !== Session::get('pos_edit_order_id')) {
+            throw ValidationException::withMessages(['order_id' => 'Reopen this order to reload its items before saving.']);
+        }
 
         $cart = Cart::instance(self::POS_CART)->content();
         if ($cart->isEmpty()) {
             Toastr::error('অর্ডারে অন্তত একটি পণ্য থাকতে হবে।', 'ত্রুটি');
 
-            return redirect()->back();
+            return redirect()->back()->withInput();
         }
 
         // The discount boxes post their latest values; they win over the cart's copy.
@@ -427,6 +448,7 @@ class OrderController extends Controller
                 : (float) ($item->options->product_discount ?? 0);
 
             return [
+                'details_id'       => $item->options->details_id,
                 'product_id'       => (int) $item->id,
                 'name'             => $item->name,
                 'qty'              => (int) $item->qty,
@@ -439,78 +461,162 @@ class OrderController extends Controller
             ];
         });
 
+        $chargeChange = null;
         try {
-            $order = DB::transaction(function () use ($validated, $lines) {
+            $order = DB::transaction(function () use ($validated, $lines, &$chargeChange) {
                 $order = Order::whereKey($validated['order_id'])->lockForUpdate()->firstOrFail();
+                abort_if($order->is_manual_order, 404);
+                $savedLines = $order->orderdetails()->lockForUpdate()->get()->keyBy('id');
+                if ($savedLines->contains(fn ($line) => $line->kitten_pack_id !== null)) {
+                    throw ValidationException::withMessages(['order_id' => 'Orders containing a Kitten Pack cannot be edited here.']);
+                }
+                $this->saveEditShipping($order, $validated);
 
-                InventoryService::reconcileOrderStock(
-                    $order,
-                    $lines->map(fn ($l) => ['product_id' => $l['product_id'], 'qty' => $l['qty'], 'name' => $l['name']]),
-                    (int) $order->order_status,
-                    strict: true,
-                    adminId: Auth::guard('admin')->id()
-                );
-
-                $vendors = Product::whereIn('id', $lines->pluck('product_id'))->pluck('vendor_id', 'id');
-
-                OrderDetails::where('order_id', $order->id)->delete();
-                foreach ($lines as $line) {
-                    OrderDetails::create([
-                        'order_id'         => $order->id,
-                        'product_id'       => $line['product_id'],
-                        'vendor_id'        => $vendors[$line['product_id']] ?? null,
-                        'product_name'     => $line['name'],
-                        'purchase_price'   => $line['purchase_price'],
-                        'sale_price'       => $line['price'],
-                        'product_discount' => $line['discount'],
-                        'line_total'       => ($line['price'] - $line['discount']) * $line['qty'],
-                        'qty'              => $line['qty'],
-                        'product_color'    => $line['color_id'],
-                        'product_size'     => $line['size_id'],
-                        'variant_price_id' => $line['variant_price_id'],
-                    ]);
+                $oldQuantities = $savedLines->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('qty'))->sortKeys();
+                $newQuantities = $lines->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('qty'))->sortKeys();
+                if ($oldQuantities->all() !== $newQuantities->all()) {
+                    InventoryService::reconcileOrderStock($order, $lines, (int) $order->order_status, strict: true, adminId: Auth::guard('admin')->id());
                 }
 
                 $subtotal = $lines->sum(fn ($l) => $l['price'] * $l['qty']);
-                $lineDiscount = $lines->sum(fn ($l) => $l['discount'] * $l['qty']);
-                $couponDiscount = (float) Session::get('pos_discount', 0);
-                $shipping = (float) $order->shipping_charge; // kept current by updateOrderShipping
-                $amount = max(0, $subtotal + $shipping - $couponDiscount - $lineDiscount - (float) $order->reward_discount_amount);
+                $orderDiscount = $this->savedOrderDiscount($order, $savedLines);
+                $oldLineDiscount = $savedLines->sum(fn ($line) => $line->websiteLineDiscount());
+                $lineDiscount = $this->saveEditedLines($order, $lines, $savedLines);
+                $shipping = (int) $validated['delivery_charge'];
+                $oldCharge = (int) $order->shipping_charge;
+                $amount = OrderTotals::grandTotal($subtotal, $lineDiscount, $orderDiscount, $shipping, (float) $order->reward_discount_amount);
                 if (($order->order_purpose ?: 'sale') !== 'sale' && $amount > 0) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'order_purpose' => 'A non-sale order must keep a zero total. Reclassify it as a sale before changing its price.',
                     ]);
                 }
+                if (round($amount) > 2147483647) {
+                    throw ValidationException::withMessages(['delivery_charge' => 'The resulting order total is too large.']);
+                }
 
+                $order->setRelation('payment', $order->payment()->lockForUpdate()->first());
+                $payment = OrderPaymentService::receivedState($order);
                 $order->forceFill([
-                    'amount'     => (int) round($amount),
-                    'discount'   => (int) round($couponDiscount + $lineDiscount),
-                    'updated_by' => Auth::guard('admin')->id(),
-                ])->save();
-
-                Shipping::where('order_id', $order->id)->update([
-                    'name'    => $validated['name'],
-                    'phone'   => $validated['phone'],
-                    'address' => $validated['address'],
+                    'amount'          => (int) round($amount),
+                    'shipping_charge' => $shipping,
+                    'updated_by'      => Auth::guard('admin')->id(),
                 ]);
-
-                // An unpaid payment row carries the amount due — keep it equal to the new total.
-                Payment::where('order_id', $order->id)
-                    ->where('payment_status', '!=', 'paid')
-                    ->update(['amount' => $order->amount]);
+                if (abs($lineDiscount - $oldLineDiscount) > 0.001) {
+                    $order->discount = (int) round($orderDiscount + $lineDiscount);
+                }
+                OrderPaymentService::saveEditedTotal($order, $payment);
+                if ($oldCharge !== $shipping) {
+                    $chargeChange = ['order_id' => $order->id, 'admin_id' => $order->updated_by, 'from' => $oldCharge, 'to' => $shipping];
+                }
 
                 return $order;
             });
         } catch (InsufficientStockException $e) {
             Toastr::error($e->validationMessage(), 'স্টক নেই');
 
-            return redirect()->back();
+            return redirect()->back()->withInput()->withErrors(['stock' => $e->validationMessage()]);
         }
 
+        if ($chargeChange) {
+            Log::info('Order delivery charge changed', $chargeChange);
+        }
         $this->clearPosCart();
         Toastr::success('অর্ডার আপডেট হয়েছে।', 'সফল');
 
         return redirect()->route('admin.order.process', $order->invoice_id);
+    }
+
+    private function saveEditShipping(Order $order, array $data): void
+    {
+        $shipping = Shipping::where('order_id', $order->id)->lockForUpdate()->first()
+            ?? new Shipping(['order_id' => $order->id, 'customer_id' => $order->customer_id]);
+        $district = (int) ($data['district_id'] ?? 0);
+        $thana = (int) ($data['thana_id'] ?? 0);
+        if ($district && $thana && ($district !== (int) $shipping->district_id || $thana !== (int) ($shipping->thana_id ?? $shipping->upazila_id))) {
+            Gate::authorize('shipping-edit');
+            if (!DeliveryLocation::validateDistrictThana($district, $thana)) {
+                throw ValidationException::withMessages(['thana_id' => 'The selected Thana does not belong to this district.']);
+            }
+            $shipping->fill(DeliveryLocation::shippingAttributes($district, $thana));
+        }
+        if (array_key_exists('post_code', $data) && (string) $data['post_code'] !== (string) $shipping->post_code) {
+            Gate::authorize('shipping-edit');
+            $shipping->post_code = $data['post_code'];
+        }
+        $shipping->fill(['name' => $data['name'], 'phone' => $data['phone'], 'address' => $data['address']]);
+        if ($shipping->isDirty()) {
+            $shipping->save();
+        }
+    }
+
+    private function savedOrderDiscount(Order $order, Collection $lines): float
+    {
+        return (float) $order->order_discount
+            ?: max(0, (float) $order->discount - $lines->sum(fn ($line) => $line->websiteLineDiscount()));
+    }
+
+    private function saveEditedLines(Order $order, Collection $lines, Collection $savedLines): float
+    {
+        $remaining = $savedLines->all();
+        $totalDiscount = 0.0;
+
+        foreach ($lines as $line) {
+            $id = $line['details_id'];
+            $saved = $id ? ($remaining[$id] ?? null) : null;
+            if ($id && (!$saved || (int) $saved->product_id !== $line['product_id'])) {
+                throw ValidationException::withMessages(['order_id' => 'Order items changed. Reopen the order before saving.']);
+            }
+            if ($saved) unset($remaining[$id]);
+
+            $variantChanged = $saved && (
+                (int) $saved->product_color !== (int) $line['color_id']
+                || (int) $saved->product_size !== (int) $line['size_id']
+                || (int) $saved->variant_price_id !== (int) $line['variant_price_id']
+            );
+            $discount = round($line['discount'] * $line['qty'], 2);
+            if ($saved && $line['qty'] === (int) $saved->qty && $line['price'] === (float) $saved->sale_price
+                && abs($line['discount'] - $this->savedUnitDiscount($saved)) < 0.001) {
+                $discount = $saved->websiteLineDiscount();
+                if (!$variantChanged) {
+                    $totalDiscount += $discount;
+                    continue;
+                }
+            }
+
+            $detail = $saved ?? new OrderDetails([
+                'order_id' => $order->id,
+                'product_id' => $line['product_id'],
+                'product_name' => $line['name'],
+                'purchase_price' => $line['purchase_price'],
+                'vendor_id' => Product::find($line['product_id'], ['id', 'vendor_id'])?->vendor_id,
+            ]);
+            if (!$saved || $variantChanged) {
+                $detail->fill([
+                    'product_color' => $line['color_id'],
+                    'product_size' => $line['size_id'],
+                    'variant_price_id' => $line['variant_price_id'],
+                ]);
+            }
+            $detail->fill([
+                'qty' => $line['qty'],
+                'sale_price' => $line['price'],
+                'product_discount' => $line['discount'],
+                'line_discount' => $discount,
+                'line_total' => max(0, $line['price'] * $line['qty'] - $discount),
+            ])->save();
+            $totalDiscount += $discount;
+        }
+
+        if ($remaining) {
+            $order->orderdetails()->whereKey(array_keys($remaining))->delete();
+        }
+
+        return $totalDiscount;
+    }
+
+    private function savedUnitDiscount(OrderDetails $line): float
+    {
+        return round($line->websiteLineDiscount() / max(1, (int) $line->qty), 2);
     }
 
     // ---- session cart used by the edit page (and the POS page in phase 3) ----
@@ -545,7 +651,7 @@ class OrderController extends Controller
 
     public function cart_details(Request $request)
     {
-        return view($request->layout === 'edit' ? 'backEnd.order.cart_details_edit' : 'backEnd.order.cart_details');
+        return view('backEnd.order.cart_details');
     }
 
     public function cart_increment(Request $request): JsonResponse
@@ -642,8 +748,7 @@ class OrderController extends Controller
     public function order_create()
     {
         // Items left over from the order editor must not turn up in a new sale.
-        // options->get(): the cart's options object has no __isset, so empty()/isset() always say "missing".
-        if (Cart::instance(self::POS_CART)->content()->contains(fn ($item) => (bool) $item->options->get('details_id'))) {
+        if (Session::has('pos_edit_order_id')) {
             $this->clearPosCart();
         }
 
@@ -1152,7 +1257,6 @@ class OrderController extends Controller
     {
         $this->clearPosCart();
         $cart = Cart::instance(self::POS_CART);
-        $lineDiscountTotal = 0;
 
         foreach ($order->orderdetails as $detail) {
             if (!$detail->product_id) {
@@ -1162,8 +1266,7 @@ class OrderController extends Controller
             $product = $detail->product;
             $colorId = $detail->product_color ? (int) $detail->product_color : null;
             $sizeId = $detail->product_size ? (int) $detail->product_size : null;
-            $discount = (float) ($detail->product_discount ?? 0);
-            $lineDiscountTotal += $discount * (int) $detail->qty;
+            $discount = $this->savedUnitDiscount($detail);
 
             $options = array_merge(
                 $product ? $this->cartOptions($product) : ['image' => null, 'purchase_price' => $detail->purchase_price],
@@ -1171,6 +1274,10 @@ class OrderController extends Controller
                 [
                     'details_id'       => $detail->id,
                     'product_discount' => $discount,
+                    'saved_discount'   => $detail->websiteLineDiscount(),
+                    'saved_qty'        => (int) $detail->qty,
+                    'saved_price'      => (float) $detail->sale_price,
+                    'saved_unit_discount' => $discount,
                     'purchase_price'   => $detail->purchase_price,
                     'color_id'         => $colorId,
                     'size_id'          => $sizeId,
@@ -1187,9 +1294,7 @@ class OrderController extends Controller
             ]);
         }
 
-        Session::put('pos_shipping', (float) $order->shipping_charge);
-        // order.discount holds the coupon discount plus any per-line discounts; keep only the coupon part here.
-        Session::put('pos_discount', max(0, (float) $order->discount - $lineDiscountTotal));
+        Session::put('pos_edit_order_id', $order->id);
     }
 
     private function cartOptions(Product $product): array
@@ -1256,7 +1361,7 @@ class OrderController extends Controller
     private function clearPosCart(): void
     {
         Cart::instance(self::POS_CART)->destroy();
-        Session::forget(['pos_shipping', 'pos_discount', 'product_discount', 'pos_coupon_code']);
+        Session::forget(['pos_edit_order_id', 'pos_shipping', 'pos_discount', 'product_discount', 'pos_coupon_code']);
     }
 
     /** A POS coupon follows the cart: re-priced on every change, dropped if no longer valid. */

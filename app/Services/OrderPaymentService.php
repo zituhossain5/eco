@@ -64,6 +64,46 @@ class OrderPaymentService
         ];
     }
 
+    public static function receivedState(Order $order): array
+    {
+        $state = self::state($order);
+        $method = strtolower(trim((string) $state['method']));
+        $pendingCod = !$order->is_manual_order && $state['status'] === 'pending'
+            && (int) $order->order_status !== InventoryService::COMPLETE_STATUS
+            && in_array($method, ['cod', 'cash', 'cash_on_delivery', 'hand cash', 'hand_cash'], true);
+
+        // Checkout can store the amount to collect in a pending COD payment row.
+        if ($pendingCod) {
+            $state['paid'] = (float) $order->paid_amount;
+            $state['due'] = self::dueAmount($state['paid'], $state['grand_total']);
+        }
+
+        return $state + ['pending_cod' => $pendingCod];
+    }
+
+    public static function saveEditedTotal(Order $order, array $previous): void
+    {
+        $paid = $previous['paid'];
+        $total = (float) $order->amount;
+        $due = self::dueAmount($paid, $total);
+        $status = $previous['status'] === 'cancelled' || ($paid <= 0 && in_array($previous['status'], ['pending', 'failed'], true))
+            ? $previous['status']
+            : self::statusFromAmounts($paid, $total);
+
+        if ($payment = $previous['payment']) {
+            $payment->payment_status = $status;
+            if ($previous['pending_cod']) {
+                $payment->amount = $paid;
+            }
+            if ($payment->isDirty()) {
+                $payment->save();
+            }
+        }
+
+        // Reclassifying the balance after a price edit records no new payment or fulfilment event.
+        $order->forceFill(['paid_amount' => $paid, 'due_amount' => $due, 'payment_status' => $status])->saveQuietly();
+    }
+
     public static function syncSnapshot(Order $order, ?Payment $payment = null): Order
     {
         $payment ??= self::currentPayment($order);

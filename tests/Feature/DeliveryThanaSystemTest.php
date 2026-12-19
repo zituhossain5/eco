@@ -42,14 +42,14 @@ class DeliveryThanaSystemTest extends TestCase
         $this->assertSame($thana->id, (int) $shipping->fresh()->thana_id);
     }
 
-    public function test_order_shipping_update_uses_the_selected_thana_charge(): void
+    public function test_order_shipping_location_update_keeps_the_saved_customer_charge(): void
     {
         $thana = DeliveryThana::active()->where('delivery_charge', '>', 0)->firstOrFail();
         $order = Order::create([
             'invoice_id' => 'THANA-' . Str::upper(Str::random(12)),
-            'amount' => 100,
+            'amount' => 170,
             'discount' => 0,
-            'shipping_charge' => 0,
+            'shipping_charge' => 70,
             'customer_id' => null,
             'order_status' => 1,
             'payment_status' => 'pending',
@@ -73,7 +73,8 @@ class DeliveryThanaSystemTest extends TestCase
         $response = app(DeliveryThanaController::class)->updateOrderShipping($request);
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertEquals(100 + (float) $thana->delivery_charge, (float) $order->fresh()->amount);
+        $this->assertEquals(170, $order->fresh()->amount);
+        $this->assertEquals(70, $order->fresh()->shipping_charge);
         $this->assertDatabaseHas('shippings', [
             'order_id' => $order->id,
             'district_id' => $thana->district_id,

@@ -1,27 +1,13 @@
 @extends('backEnd.layouts.master')
 @php
     $editDistricts = collect($districts ?? []);
-    $shipLoc = $shippinginfo;
-    $admEdDiv = (int) ($shipLoc->division_id ?? 0);
-    $admEdDist = (int) ($shipLoc->district_id ?? 0);
-    $admEdUp = (int) ($shipLoc->upazila_id ?? 0);
-    $admEdThana = (int) ($shipLoc->thana_id ?? $shipLoc->upazila_id ?? 0);
-    $admEdPostCode = $shipLoc->post_code ?? '';
-
-    $subtotal = Cart::instance('pos_shopping')->subtotal();
-    $subtotal = str_replace([',', '.00'], '', $subtotal);
-    $shipping = Session::get('pos_shipping');
-    $lineProductDiscount = 0;
-    foreach (Cart::instance('pos_shopping')->content() as $cartLine) {
-        $lineProductDiscount += (float) ($cartLine->options->product_discount ?? 0) * $cartLine->qty;
-    }
-    Session::put('product_discount', $lineProductDiscount);
-    $total_discount = (float) Session::get('pos_discount', 0) + $lineProductDiscount;
-    $total = ($subtotal + $shipping) - $total_discount;
-    // Advance Payment removed from this flow — Amount Paid always shows the real
-    // received payment; Due is whatever remains against the actual total.
-    $paidAmount = \App\Models\Payment::where('order_id', $order->id)->sum('amount');
-    $dueAmount = max(0, $total - $paidAmount);
+    $admEdDist = (int) old('district_id', $shippinginfo->district_id);
+    $admEdThana = (int) old('thana_id', $shippinginfo->thana_id ?? $shippinginfo->upazila_id);
+    $savedThanaName = $admEdDist === (int) $shippinginfo->district_id
+        && $admEdThana === (int) ($shippinginfo->thana_id ?? $shippinginfo->upazila_id)
+        ? ($shippinginfo->thana?->name ?? 'Saved Thana') : null;
+    $canEditLocation = auth('admin')->user()->can('shipping-edit');
+    $rewardDiscount = (float) $order->reward_discount_amount;
     $posPay = $order->payment;
     $posPayStatus = optional($posPay)->payment_status ?? ($order->payment_status ?? 'pending');
     $statusName = optional($order->status)->name ?? 'N/A';
@@ -211,22 +197,24 @@
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
     }
 
-    .oe-summary-table { margin: 0; }
-    .oe-summary-table td {
+    .oe-summary-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
         padding: 8px 0;
         font-size: 14px;
         color: var(--spice-muted);
         border: none;
     }
-    .oe-summary-table tr.oe-summary-total td {
+    .oe-summary-row.oe-summary-total {
         border-top: 2px dashed var(--spice-border);
         padding-top: 12px;
         font-size: 16px;
         font-weight: 700;
         color: var(--spice-text);
     }
-    .oe-summary-table tr.oe-summary-total td:last-child { color: #16a34a; }
-    .oe-summary-table tr.oe-summary-due td:last-child { color: #dc2626; }
+    .oe-summary-total strong { color: #16a34a; }
+    #sum-due { color: #dc2626; }
 
     .oe-payment-box {
         background: var(--spice-page);
@@ -290,7 +278,7 @@
             <a href="{{ route('admin.order.process', $order->invoice_id) }}" class="btn btn-sm btn-light btn-oe-outline">
                 <i class="fas fa-arrow-left me-1"></i> প্রসেস পেজ
             </a>
-            <a href="{{ route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm btn-outline-primary btn-oe-outline" target="_blank">
+            <a href="{{ $order->supportsWebsiteReceipt() && auth('admin')->user()->can('order-list') ? route('admin.orders.invoice', $order) : route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm btn-outline-primary btn-oe-outline" target="_blank" rel="noopener">
                 <i class="fas fa-file-invoice me-1"></i> ইনভয়েস
             </a>
             <form method="get" action="{{ route('admin.order.cart_clear') }}" class="d-inline">
@@ -307,6 +295,9 @@
     <form action="{{ route('admin.order.update') }}" method="POST" class="pos_form" id="order_edit_form" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="order_id" value="{{ $order->id }}">
+        @foreach(['order_id', 'order_purpose', 'stock', 'district_id', 'thana_id', 'post_code'] as $key)
+            @error($key)<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+        @endforeach
 
         <div class="row g-3">
             {{-- বাম: পণ্য ও কার্ট --}}
@@ -367,6 +358,7 @@
                                     <select id="payment_status_{{ $order->id }}" class="form-select">
                                         <option value="pending" {{ $posPayStatus == 'pending' ? 'selected' : '' }}>Pending</option>
                                         <option value="paid" {{ $posPayStatus == 'paid' ? 'selected' : '' }}>Paid</option>
+                                        <option value="partial" {{ $posPayStatus == 'partial' ? 'selected' : '' }}>Partial</option>
                                         <option value="unpaid" {{ $posPayStatus == 'unpaid' ? 'selected' : '' }}>Unpaid</option>
                                         <option value="failed" {{ $posPayStatus == 'failed' ? 'selected' : '' }}>Failed</option>
                                     </select>
@@ -391,47 +383,40 @@
                         <div class="oe-card-body">
                             <div class="oe-input-group mb-3">
                                 <label class="oe-form-label" for="name"><i class="fas fa-user"></i> নাম</label>
-                                <input type="text" id="name" class="form-control" placeholder="গ্রাহকের নাম" name="name" value="{{ $shippinginfo->name }}" required>
+                                <input type="text" id="name" class="form-control" placeholder="গ্রাহকের নাম" name="name" value="{{ old('name', $shippinginfo->name) }}" required>
                             </div>
                             <div class="oe-input-group mb-3">
                                 <label class="oe-form-label" for="phone"><i class="fas fa-phone"></i> মোবাইল</label>
-                                <input type="number" id="phone" class="form-control" placeholder="01XXXXXXXXX" name="phone" value="{{ $shippinginfo->phone }}" required>
+                                <input type="number" id="phone" class="form-control" placeholder="01XXXXXXXXX" name="phone" value="{{ old('phone', $shippinginfo->phone) }}" required>
                             </div>
-                            {{-- Legacy Division/Upazila fields are retired from this UI (District → Zone
-                                 replaces them). Their tables/data are untouched — see hidden inputs below,
-                                 which keep OrderController::order_update()'s legacy validation satisfied
-                                 without exposing either field to the admin. --}}
-                            <input type="hidden" id="adm_edit_division_hidden" name="division_id" value="{{ $admEdDiv }}">
-                            <input type="hidden" id="adm_edit_upazila_hidden" name="upazila_id" value="{{ $admEdUp }}">
-
                             <div class="oe-section-label mt-2">ডেলিভারি লোকেশন</div>
                             <div class="row g-2">
                                 <div class="col-12 col-md-5 oe-input-group mb-3 mb-md-0">
                                     <label class="oe-form-label" for="adm_edit_postcode">পোস্ট কোড</label>
-                                    <input type="text" id="adm_edit_postcode" class="form-control" name="post_code" maxlength="20" placeholder="১xxxx" value="{{ $admEdPostCode }}">
+                                    <input type="text" id="adm_edit_postcode" class="form-control" name="post_code" maxlength="20" placeholder="১xxxx" value="{{ old('post_code', $shippinginfo->post_code) }}" @disabled(!$canEditLocation)>
                                 </div>
                                 <div class="col-12 col-md-7 oe-input-group">
-                                    <label class="oe-form-label" for="adm_edit_district">জেলা <span class="text-danger">*</span></label>
-                                    <select id="adm_edit_district" class="form-select" name="district_id" required>
+                                    <label class="oe-form-label" for="adm_edit_district">জেলা</label>
+                                    <select id="adm_edit_district" class="form-select" name="district_id" @disabled(!$canEditLocation)>
                                         <option value="">জেলা নির্বাচন করুন</option>
                                         @foreach($editDistricts as $district)
-                                            <option value="{{ $district->id }}" data-division="{{ $district->division_id }}" {{ $admEdDist === (int) $district->id ? 'selected' : '' }}>
-                                                {{ $district->name }} (৳{{ $district->delivery_charge }})
+                                            <option value="{{ $district->id }}" @selected($admEdDist === (int) $district->id)>
+                                                {{ $district->name }}
                                             </option>
                                         @endforeach
                                     </select>
                                 </div>
                             </div>
                             <div class="oe-input-group mb-3 mt-2">
-                                <label class="oe-form-label" for="adm_edit_thana">থানা <span class="text-danger">*</span></label>
-                                <select id="adm_edit_thana" class="form-select" name="thana_id" required {{ $admEdDist ? '' : 'disabled' }}>
+                                <label class="oe-form-label" for="adm_edit_thana">থানা</label>
+                                <select id="adm_edit_thana" class="form-select" name="thana_id" disabled>
                                     <option value="">{{ $admEdDist ? 'থানা লোড হচ্ছে...' : 'আগে জেলা সিলেক্ট করুন' }}</option>
                                 </select>
                             </div>
 
                             <div class="oe-input-group mb-3">
                                 <label class="oe-form-label" for="address"><i class="fas fa-map-marker-alt"></i> সম্পূর্ণ ঠিকানা <span class="text-danger">*</span></label>
-                                <textarea id="address" class="form-control" rows="2" placeholder="বিস্তারিত ঠিকানা" name="address" required>{{ $shippinginfo->address }}</textarea>
+                                <textarea id="address" class="form-control" rows="2" placeholder="বিস্তারিত ঠিকানা" name="address" required>{{ old('address', $shippinginfo->address) }}</textarea>
                             </div>
                         </div>
                     </div>
@@ -452,39 +437,13 @@
                             <h6><i class="fas fa-receipt"></i> অর্ডার সারাংশ</h6>
                         </div>
                         <div class="oe-card-body">
-                            <table class="table table-borderless oe-summary-table w-100">
-                                <tbody id="cart_details">
-                                    <tr>
-                                        <td>সাবটোটাল</td>
-                                        <td class="text-end">৳{{ number_format((float) $subtotal, 2) }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>ডেলিভারি চার্জ</td>
-                                        <td class="text-end">৳{{ number_format((float) $shipping, 2) }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>মোট ছাড়</td>
-                                        <td class="text-end text-danger">−৳{{ number_format((float) $total_discount, 2) }}</td>
-                                    </tr>
-                                    <tr class="oe-summary-total">
-                                        <td>মোট পরিশোধ</td>
-                                        <td class="text-end">৳{{ number_format((float) $total, 2) }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>পরিশোধিত পরিমাণ</td>
-                                        <td class="text-end text-success">৳{{ number_format($paidAmount, 2) }}</td>
-                                    </tr>
-                                    @if($dueAmount > 0)
-                                    <tr class="oe-summary-due">
-                                        <td>বাকি</td>
-                                        <td class="text-end">৳{{ number_format($dueAmount, 2) }}</td>
-                                    </tr>
-                                    @endif
-                                </tbody>
-                            </table>
+                            <div class="oe-input-group mb-3">
+                                @include('backEnd.order.partials.delivery-charge', ['deliveryCharge' => $order->shipping_charge, 'deliveryRequired' => true])
+                            </div>
+                            @include('backEnd.order.partials.edit-totals', ['summaryRowClass' => 'oe-summary-row', 'grandTotalClass' => 'oe-summary-total'])
 
                             <div class="d-grid gap-2 mt-3">
-                                <button type="submit" class="btn btn-oe-primary">
+                                <button type="submit" class="btn btn-oe-primary" id="order_edit_save">
                                     <i class="fas fa-save me-2"></i> অর্ডার আপডেট করুন
                                 </button>
                             </div>
@@ -498,6 +457,8 @@
 @endsection
 
 @section('script')
+@include('backEnd.partials.thana-loader')
+@include('backEnd.order.partials.edit-totals-script')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 <script src="{{ asset('public/backEnd/') }}/assets/libs/parsleyjs/parsley.min.js"></script>
 <script src="{{ asset('public/backEnd/') }}/assets/js/pages/form-validation.init.js"></script>
@@ -533,24 +494,33 @@ $(document).ready(function () {
     $('.select2').select2({ placeholder: 'পণ্য খুঁজুন...', allowClear: true });
 });
 
-var oeEditQuery = 'layout=edit&order_id={{ $order->id }}';
+var oeDeliveryCharge = BgOrderTotals.deliveryCharge(false, updateEditTotals);
 
-function cart_details() {
-    $.ajax({
-        type: 'GET',
-        url: '{{ route("admin.order.cart_details") }}?' + oeEditQuery,
-        dataType: 'html',
-        success: function (cartinfo) { $('#cart_details').html(cartinfo); }
+function updateEditTotals() {
+    var subtotal = 0;
+    var itemDiscount = 0;
+    document.querySelectorAll('#cartTable tr[data-price]').forEach(function (row) {
+        var price = Number(row.dataset.price);
+        var quantity = Number(row.dataset.quantity);
+        var unitDiscount = Math.max(0, Math.min(price, Number(row.querySelector('.product_discount').value) || 0));
+        var discount = quantity === Number(row.dataset.savedQty) && price === Number(row.dataset.savedPrice)
+            && Math.abs(unitDiscount - Number(row.dataset.savedUnitDiscount)) < 0.001
+            ? Number(row.dataset.savedDiscount)
+            : Math.round(unitDiscount * quantity * 100) / 100;
+        subtotal += price * quantity;
+        itemDiscount += discount;
+        row.querySelector('[data-line-amount]').textContent = BgOrderTotals.money(price * quantity - discount);
     });
+    BgOrderTotals.render(subtotal, itemDiscount, @json($orderDiscount), oeDeliveryCharge.value(), @json($paymentState['paid']), @json($rewardDiscount), true);
 }
 function cart_content() {
     $.ajax({
         type: 'GET',
-        url: '{{ route("admin.order.cart_content") }}?' + oeEditQuery,
+        url: '{{ route("admin.order.cart_content") }}?layout=edit',
         dataType: 'html',
         success: function (cartinfo) {
             $('#cartTable').html(cartinfo);
-            cart_details();
+            updateEditTotals();
         }
     });
 }
@@ -643,6 +613,7 @@ function applyProductDiscount($input) {
 
 $(document).on('input change', '.product_discount', function () {
     syncLineDiscountHidden($(this));
+    updateEditTotals();
 });
 
 $(document).on('change', '.product_discount', function () {
@@ -663,99 +634,42 @@ $('#order_edit_form').on('submit', function () {
     });
 });
 
-// ── District → Zone (Upazila/Division retired from this UI) ──
-// admEditAllUpazilas is kept ONLY to silently derive a legacy-compatible hidden
-// upazila_id whenever District changes — never rendered, never admin-editable.
-// OrderController::order_update() (IonCube-encoded) hard-requires division_id/
-// upazila_id and internally validates the district belongs to that division —
-// both are recomputed here so that legacy validation always passes.
-var admEditAllDistricts = @json($editDistricts->values());
-var admEditThanasUrl = '{{ route("customer.delivery_thanas") }}';
-var admEditSelectedThana = {{ $admEdThana }};
+(function () {
+    var district = document.getElementById('adm_edit_district');
+    var thana = document.getElementById('adm_edit_thana');
+    var submit = document.getElementById('order_edit_save');
+    var canEdit = @json($canEditLocation);
+    var loadCount = 0;
 
-function admEditSyncLegacyHiddenFields(districtId) {
-    var districtRow = admEditAllDistricts.find(function (r) { return parseInt(r.id, 10) === parseInt(districtId, 10); });
-    $('#adm_edit_division_hidden').val(districtRow ? districtRow.division_id : '');
-
-    // admEditAllUpazilas is pre-filtered to active rows by the controller (no status field shipped) —
-    // matching on district_id alone is correct here.
-    $('#adm_edit_upazila_hidden').val('');
-}
-
-function admEditLoadThanas(districtId, preselectThanaId) {
-    var $thana = $('#adm_edit_thana');
-    $thana.prop('disabled', true).html('<option value="">লোড হচ্ছে...</option>');
-    if (!districtId) {
-        $thana.html('<option value="">আগে জেলা সিলেক্ট করুন</option>');
-        return;
-    }
-    $.get(admEditThanasUrl, { district_id: districtId }, function (res) {
-        var opts = '<option value="">থানা নির্বাচন করুন</option>';
-        (res.data || []).forEach(function (z) {
-            var label = z.name + (z.name_bn ? ' — ' + z.name_bn : '');
-            opts += '<option value="' + z.id + '">' + label + '</option>';
+    function loadThanas(selected, savedName) {
+        var load = ++loadCount;
+        oeDeliveryCharge.selectArea(null);
+        thana.required = canEdit && Boolean(district.value);
+        submit.disabled = canEdit && Boolean(district.value);
+        BgThanaLoader.load(thana, district.value, selected).then(function () {
+            if (load !== loadCount) return;
+            if (selected && savedName && !thana.value && district.value) {
+                thana.add(new Option(savedName, selected, true, true));
+            }
+            thana.disabled = !canEdit || !district.value;
+            submit.disabled = false;
+            oeDeliveryCharge.selectArea(thana.options[thana.selectedIndex]);
         });
-        $thana.html(opts).prop('disabled', false);
-        if (preselectThanaId) { $thana.val(String(preselectThanaId)); }
-        $('#adm_edit_upazila_hidden').val($thana.val() || '');
-    }).fail(function () {
-        $thana.html('<option value="">থানা লোড ব্যর্থ হয়েছে</option>');
-    });
-}
-
-$('#adm_edit_district').on('change', function () {
-    var id = $(this).val();
-    admEditSyncLegacyHiddenFields(id);
-    admEditLoadThanas(id, null);
-});
-
-// Initial page load: district is already pre-selected server-side (if the order has one).
-// Load its zones, then select the saved zone once the AJAX response arrives — no timers.
-$(function () {
-    var initialDistrict = $('#adm_edit_district').val();
-    if (initialDistrict) {
-        admEditLoadThanas(initialDistrict, admEditSelectedThana || null);
     }
-});
 
-$('#adm_edit_thana').on('change', function () {
-    $('#adm_edit_upazila_hidden').val(this.value || '');
-});
-
-// Save Zone + Post Code (new columns the encoded order_update() cannot write) BEFORE the
-// legacy form submits, so both saves complete without racing each other on shared fields.
-$('#order_edit_form').on('submit', function (e) {
-    var $form = $(this);
-    if ($form.data('shippingLocationSaved')) { return; } // already saved, let it submit for real
-
-    e.preventDefault();
-    $.post('{{ route("admin.order.update_shipping_location") }}', {
-        _token: '{{ csrf_token() }}',
-        order_id: {{ $order->id }},
-        district_id: $('#adm_edit_district').val(),
-        thana_id: $('#adm_edit_thana').val(),
-        post_code: $('#adm_edit_postcode').val()
-    }).fail(function (xhr) {
-        var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'জোন/পোস্ট কোড সংরক্ষণ ব্যর্থ হয়েছে';
-        if (typeof toastr !== 'undefined') { toastr.error(msg, 'ত্রুটি'); }
-    }).always(function () {
-        // Whether this succeeded or not, still let the admin's name/phone/address/cart
-        // edits save — the location fields simply won't have updated; admin can retry.
-        $form.data('shippingLocationSaved', true);
-        $form.trigger('submit');
-    });
-});
+    district.addEventListener('change', function () { loadThanas(null, null); });
+    thana.addEventListener('change', function () { oeDeliveryCharge.selectArea(thana.options[thana.selectedIndex]); });
+    loadThanas(@json($admEdThana ?: null), @json($savedThanaName));
+}());
 
 function admEditUpdateVariant(rowId, productId, sizeId, colorId) {
+    var data = { id: rowId, product_id: productId };
+    if (sizeId !== undefined) data.size_id = sizeId;
+    if (colorId !== undefined) data.color_id = colorId;
     $.ajax({
         cache: false,
         type: 'GET',
-        data: {
-            id: rowId,
-            product_id: productId,
-            size_id: sizeId !== undefined ? sizeId : '',
-            color_id: colorId !== undefined ? colorId : ''
-        },
+        data: data,
         url: '{{ route("admin.order.cart.update") }}',
         dataType: 'json',
         success: function () { refreshCart(); }

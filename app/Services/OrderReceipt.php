@@ -129,15 +129,8 @@ class OrderReceipt
 
     private function websitePayment(Order $order): array
     {
-        $state = OrderPaymentService::state($order);
+        $state = OrderPaymentService::receivedState($order);
         $method = strtolower(trim((string) $state['method']));
-        $paid = $state['paid'];
-
-        // Pending COD checkout records the amount to collect in payments.amount.
-        if (in_array($method, ['cod', 'cash', 'cash_on_delivery', 'hand cash', 'hand_cash'], true)
-            && $state['status'] === 'pending' && (int) $order->order_status !== InventoryService::COMPLETE_STATUS) {
-            $paid = (float) $order->paid_amount;
-        }
 
         $gatewayId = ManualPaymentGateway::manualIdFromPaymentMethod($method);
         $methodLabel = $gatewayId === null
@@ -145,8 +138,8 @@ class OrderReceipt
             : (ManualPaymentGateway::find($gatewayId)?->title ?: 'Manual payment');
 
         return [
-            'paid' => $paid,
-            'due' => OrderPaymentService::dueAmount($paid, $state['grand_total']),
+            'paid' => $state['paid'],
+            'due' => $state['due'],
             'method' => $methodLabel,
         ];
     }

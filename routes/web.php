@@ -1370,9 +1370,7 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('delivery/thana/update', [DeliveryThanaController::class, 'update'])->name('admin.delivery.thanas.update');
     Route::post('delivery/thana/destroy', [DeliveryThanaController::class, 'destroy'])->name('admin.delivery.thanas.destroy');
 
-    // Delivery Thanas (Division -> District -> Thana)
-    // Order Edit page: persist Thana + Post Code (OrderController::order_update is IonCube-encoded and
-    // has no knowledge of these columns — see updateOrderShipping() docblock).
+    // The Process page saves the shipping location separately from the order status.
     Route::post('order/update-shipping-location', [DeliveryThanaController::class, 'updateOrderShipping'])->name('admin.order.update_shipping_location');
     // order/cart-thana-shipping is registered next to the order routes (it must precede order/{slug}).
     

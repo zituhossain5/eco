@@ -58,6 +58,20 @@ class OrderDetails extends Model
         return $saved !== '' ? $saved : ShortName::forLine($this->product, $this->product_name);
     }
 
+    public function websiteLineAmount(): float
+    {
+        $gross = (float) $this->sale_price * (int) $this->qty;
+        $discount = (float) $this->line_discount ?: (float) $this->product_discount * (int) $this->qty;
+
+        // Older website lines have a zero default in line_total, even when sold at full price.
+        return (float) $this->line_total ?: max(0, $gross - $discount);
+    }
+
+    public function websiteLineDiscount(): float
+    {
+        return max(0, round((float) $this->sale_price * (int) $this->qty - $this->websiteLineAmount(), 2));
+    }
+
     // ✅ অর্ডারের সাথে রিলেশন
     public function order()
     {

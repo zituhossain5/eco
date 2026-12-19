@@ -1,8 +1,7 @@
-@php $product_discount = 0; @endphp
 @foreach($cartinfo as $value)
 @php
     $lineDiscountKey = $value->options->details_id ?? ('row_' . $value->rowId);
-    $lineDiscountVal = (float) ($value->options->product_discount ?? 0);
+    $lineDiscountVal = (float) old('line_discount.' . $lineDiscountKey, $value->options->product_discount ?? 0);
 
     $product = \App\Models\Product::find($value->id);
     $sizesList = collect();
@@ -26,7 +25,9 @@
     $currentSizeId = $value->options->size_id ?? $value->options->product_size ?? '';
     $currentColorId = $value->options->color_id ?? $value->options->product_color ?? '';
 @endphp
-<tr>
+<tr data-price="{{ $value->price }}" data-quantity="{{ $value->qty }}"
+    data-saved-qty="{{ $value->options->saved_qty }}" data-saved-price="{{ $value->options->saved_price }}"
+    data-saved-unit-discount="{{ $value->options->saved_unit_discount }}" data-saved-discount="{{ $value->options->saved_discount }}">
     <td>
         <img class="oe-product-img" src="{{ asset($value->options->image) }}" alt="">
     </td>
@@ -80,15 +81,11 @@
                value="{{ $lineDiscountVal }}"
                class="line-discount-hidden">
     </td>
-    <td class="text-end fw-semibold">৳{{ number_format(($value->price - $value->options->product_discount) * $value->qty, 2) }}</td>
+    <td class="text-end fw-semibold" data-line-amount>৳{{ number_format(($value->price - $lineDiscountVal) * $value->qty, 2) }}</td>
     <td class="text-center">
         <button type="button" class="btn btn-outline-danger btn-sm btn-remove cart_remove" data-id="{{ $value->rowId }}" title="সরান">
             <i class="fa fa-times"></i>
         </button>
     </td>
 </tr>
-@php
-    $product_discount += $value->options->product_discount * $value->qty;
-@endphp
 @endforeach
-@php Session::put('product_discount', $product_discount); @endphp

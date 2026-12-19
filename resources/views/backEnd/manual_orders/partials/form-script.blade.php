@@ -1,11 +1,12 @@
 @include('backEnd.partials.thana-loader')
+@include('backEnd.order.partials.edit-totals-script')
 <script src="{{ asset('public/backEnd/assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 (function () {
     var rowIndex = 0;
     var tbody = document.querySelector('#items-table tbody');
     var tpl = document.getElementById('item-row-template').innerHTML;
-    var money = function (n) { return '৳' + Number(n || 0).toFixed(2); };
+    var money = BgOrderTotals.money;
     var initialItems = {{ Illuminate\Support\Js::from(old('items', $initialItems ?? [['qty' => 1, 'unit_price' => 0, 'discount' => 0]])) }};
     var initialDistrictId = @json((string) old('district_id', $selectedDistrictId ?? ''));
     var initialThanaId = @json((string) old('thana_id', $selectedThanaId ?? ''));
@@ -14,25 +15,14 @@
     var purposeInput = document.querySelector('select[name="order_purpose"]:not([form])');
     var noPaymentPurposes = ['promotional_giveaway', 'free_sample', 'customer_gift', 'customer_replacement'];
 
-    // The thana's rate is only a suggestion. Once the charge is set by hand it is never
-    // overwritten: an existing order keeps its saved charge, and a failed submit keeps
-    // what was typed.
-    var deliveryInput = document.getElementById('delivery_charge');
-    var deliveryManual = @json($isEdit || old('delivery_charge') !== null);
-    var suggestedCharge = null;
+    var deliveryCharge = BgOrderTotals.deliveryCharge(@json(!$isEdit && old('delivery_charge') === null), recalc, @json(!$isEdit));
 
     /** Fill the Thana list; resolves once it is in place (false if a newer load replaced it). */
     function loadManualThanas(districtId, selectedThanaId) {
+        deliveryCharge.selectArea(null);
         return BgThanaLoader.load(byId('manual_thana'), districtId, selectedThanaId)
             .then(function (current) {
-                if (current) {
-                    if (byId('manual_thana').value) {
-                        syncManualThana();
-                    } else {
-                        suggestedCharge = null;
-                        recalc();
-                    }
-                }
+                if (current) syncManualThana();
                 return current;
             });
     }
@@ -40,23 +30,10 @@
     function syncManualThana() {
         var thana = document.getElementById('manual_thana');
         var option = thana.options[thana.selectedIndex];
-        if (!option || !option.value) return;
-        suggestedCharge = parseFloat(option.dataset.charge) || 0;
-        if (!deliveryManual) {
-            deliveryInput.value = suggestedCharge;
-        }
-        if (!document.getElementById('manual_post_code').value) {
+        if (option && option.value && !document.getElementById('manual_post_code').value) {
             document.getElementById('manual_post_code').value = option.dataset.postCode || '';
         }
-        recalc();
-    }
-
-    // Show "Area rate: ৳X · Use area rate" only when the charge differs from the area's rate.
-    function syncDeliveryHint() {
-        var differs = suggestedCharge !== null
-            && Math.abs((parseFloat(deliveryInput.value) || 0) - suggestedCharge) > 0.001;
-        document.getElementById('delivery_charge_suggested').textContent = money(suggestedCharge);
-        document.getElementById('delivery_charge_hint').hidden = !differs;
+        deliveryCharge.selectArea(option);
     }
 
     function selectedProduct(row) {
@@ -127,29 +104,19 @@
         });
 
         var orderDiscount = parseFloat(document.getElementById('order_discount').value) || 0;
-        var delivery = parseFloat(document.getElementById('delivery_charge').value) || 0;
-        var grand = Math.max(0, subtotal - itemDiscount - orderDiscount + delivery);
         var paidInput = document.getElementById('paid_amount');
         var freeOrder = noPaymentPurposes.indexOf(savedPurpose || (purposeInput ? purposeInput.value : 'sale')) !== -1;
         paidInput.readOnly = freeOrder;
         byId('mo-free-payment-help').hidden = !freeOrder;
         if (freeOrder) paidInput.value = '0';
         var paid = parseFloat(paidInput.value) || 0;
-        var due = Math.max(0, grand - paid);
+        var grand = BgOrderTotals.render(subtotal, itemDiscount, orderDiscount, deliveryCharge.value(), paid);
         var paymentStatus = paid <= 0 ? 'Unpaid' : (paid < grand ? 'Partial' : 'Paid');
 
         paidInput.max = grand.toFixed(2);
         paidInput.classList.toggle('is-invalid', paid > grand);
         paidInput.setCustomValidity(paid > grand ? 'Paid amount cannot exceed the grand total.' : '');
 
-        document.getElementById('sum-subtotal').textContent = money(subtotal);
-        document.getElementById('sum-item-discount').textContent = money(itemDiscount);
-        document.getElementById('sum-order-discount').textContent = money(orderDiscount);
-        document.getElementById('sum-delivery').textContent = money(delivery);
-        syncDeliveryHint();
-        document.getElementById('sum-total').textContent = money(grand);
-        document.getElementById('sum-paid').textContent = money(paid);
-        document.getElementById('sum-due').textContent = money(due);
         document.getElementById('sum-payment-status').textContent = freeOrder && grand === 0 ? 'No Payment Required' : paymentStatus;
     }
 
@@ -436,16 +403,6 @@
         loadManualThanas(this.value, null);
     });
     document.getElementById('manual_thana').addEventListener('change', syncManualThana);
-
-    // Typing a charge makes it stick; the totals already follow it through the calc-input listener.
-    deliveryInput.addEventListener('input', function () { deliveryManual = true; });
-    document.getElementById('delivery_charge_reset').addEventListener('click', function (event) {
-        event.preventDefault();
-        if (suggestedCharge === null) return;
-        deliveryInput.value = suggestedCharge;
-        deliveryManual = false; // follow the area rate again until the next edit
-        recalc();
-    });
 
     document.getElementById('add-row').addEventListener('click', function () { addRow(); });
     if (purposeInput) purposeInput.addEventListener('change', recalc);

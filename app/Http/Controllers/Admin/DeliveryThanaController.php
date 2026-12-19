@@ -8,7 +8,6 @@ use App\Models\DeliveryThana;
 use App\Models\DeliveryDivision;
 use App\Models\Order;
 use App\Models\Shipping;
-use App\Services\OrderPaymentService;
 use App\Support\DeliveryLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,24 +114,9 @@ class DeliveryThanaController extends Controller
                 return false;
             }
 
-            $oldCharge = (float) $order->shipping_charge;
-            $newCharge = DeliveryLocation::chargeForThanaId((int) $data['thana_id']);
-
-            $shipping->district_id = (int) $data['district_id'];
-            $shipping->division_id = DeliveryLocation::divisionIdForDistrict((int) $data['district_id']);
-            $shipping->thana_id = (int) $data['thana_id'];
-            $shipping->upazila_id = (int) $data['thana_id']; // encoded OrderController compatibility
-            $shipping->post_code = $data['post_code'] ?? null;
-            $shipping->area = DeliveryLocation::shippingLabel((int) $data['district_id'], (int) $data['thana_id']);
-            $shipping->save();
-
-            $order->shipping_charge = $newCharge;
-            $order->amount = max(0, (float) $order->amount - $oldCharge + $newCharge);
-            $order->save();
-
-            if ((int) $order->is_manual_order === 1) {
-                OrderPaymentService::syncSnapshot($order);
-            }
+            $shipping->fill(DeliveryLocation::shippingAttributes((int) $data['district_id'], (int) $data['thana_id']) + [
+                'post_code' => $data['post_code'] ?? null,
+            ])->save();
 
             return true;
         });
