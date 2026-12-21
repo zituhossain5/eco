@@ -1,10 +1,12 @@
 @php
     $generalsetting = \App\Models\GeneralSetting::first();
 @endphp
-@media only screen and (min-width:767px) {
+@media only screen and (min-width:992px) {
     .mobile-menu {
         display: none;
     }
+}
+@media only screen and (min-width:767px) {
     .mobile-search {
         display: none;
     }
@@ -173,9 +175,13 @@
 .feature-products.active {
     left: 0;
 }
+}
 
-    .mobile-menu.active {
+@media only screen and (max-width:991px) {
+.mobile-menu.active {
     left: 0;
+    visibility: visible;
+    transition-delay: 0s;
 }
 .mobile-menu {
     width: 300px;
@@ -185,7 +191,8 @@
     z-index: 99999;
     background-color: var(--spice-surface);
     height: 100vh;
-    transition: all 0.3s ease;
+    visibility: hidden;
+    transition: left 0.3s ease, visibility 0s linear 0.3s;
     overflow-y: auto;
 }
 .mobile-menu::-webkit-scrollbar-track
@@ -204,7 +211,9 @@
 {
 	background-color: #00aef0;
 }
+}
 
+@media only screen and (min-width:320px) and (max-width:767px) {
 .mobile-search {
     background-color: var(--spice-surface);
     padding: 15px 16px;
@@ -242,6 +251,9 @@
     align-items: center;
     justify-content: center;
 }
+}
+
+@media only screen and (max-width:991px) {
 .mobile-menu-logo {
     display: flex;
     align-items: center;
@@ -385,6 +397,9 @@ li.parent-subcategory.active {
     padding: 10px 0;
     padding-left: 60px;
 }
+}
+
+@media only screen and (min-width:320px) and (max-width:767px) {
 header .toggle {
     margin-top: 0;
     padding-left: 30px;

@@ -30,7 +30,7 @@
 
         <link rel="stylesheet" href="{{ asset_v('public/frontEnd/css/wsit-menu.css') }}" />
 <link rel="stylesheet" href="{{ url('/style.css') }}?v=5">
-<link rel="stylesheet" href="{{ url('/responsive.css') }}?v=5">
+<link rel="stylesheet" href="{{ url('/responsive.css') }}?v=6">
         {{-- BilaiGhor Figma — DM Sans + Mochiy Pop One fonts --}}
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -591,7 +591,7 @@
         {{-- ================================================================
              Existing mobile sidebar menu — keep this div for mobile-menu.js
              ================================================================ --}}
-        <div class="mobile-menu" role="navigation" aria-label="Categories">
+        <div class="mobile-menu" role="navigation" aria-label="Shop and site links">
             <div class="mobile-menu-logo">
                 <div class="logo-image">
                     <img src="{{asset($generalsetting->dark_logo)}}" alt="{{$generalsetting->name}}"{{ \App\Support\ImageSize::attrs($generalsetting->dark_logo) }} />
@@ -644,11 +644,19 @@
                 </li>
                 @endforeach
             </ul>
+            <div class="bilai-mobile-site-links">
+                <h2>Site Links</h2>
+                <ul>
+                    <li><a href="{{ route('blogs') }}">Blog</a></li>
+                    <li><a href="{{ route('contact') }}">Contact</a></li>
+                    <li><a href="{{ route('customer.order_track') }}">Track Order</a></li>
+                </ul>
+            </div>
         </div>
 
         {{-- BilaiGhor Figma Header Start --}}
         {{-- === TOP INFO BAR — outside sticky header so it scrolls away naturally === --}}
-        <div class="bilai-topbar" role="region" aria-label="Contact and social links">
+        <div class="bilai-topbar" role="region" aria-label="Contact, social and account links">
             <div class="bilai-topbar__inner">
                 <div class="bilai-topbar__left">
                     @php
@@ -675,6 +683,23 @@
                         <i class="{{ $si->icon }}" aria-hidden="true"></i>
                     </a>
                     @endforeach
+                    @if(Auth::guard('customer')->check())
+                        <a href="{{ route('customer.account') }}" class="bilai-topbar__account">
+                            <i class="far fa-user" aria-hidden="true"></i> My Account
+                        </a>
+                    @elseif(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1 && Auth::guard('admin')->check() && Auth::guard('admin')->user()->hasRole('vendor'))
+                        <a href="{{ route('vendor.dashboard') }}" class="bilai-topbar__account">
+                            <i class="fa-solid fa-store" aria-hidden="true"></i> Vendor Panel
+                        </a>
+                    @elseif(config('business.reseller_enabled') && ($generalsetting?->reseller_enabled ?? 1) == 1 && Auth::guard('admin')->check() && (Auth::guard('admin')->user()->hasRole('reseller') || (isset(Auth::guard('admin')->user()->role) && strtolower(Auth::guard('admin')->user()->role) === 'reseller')))
+                        <a href="{{ route('reseller.dashboard') }}" class="bilai-topbar__account">
+                            <i class="fa-solid fa-handshake" aria-hidden="true"></i> Dashboard
+                        </a>
+                    @else
+                        <a href="{{ route('customer.login') }}" class="bilai-topbar__account">
+                            <i class="far fa-user" aria-hidden="true"></i> Login / Register
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -704,7 +729,7 @@
                 <div class="search_result"></div>
             </div>
 
-            {{-- === MAIN HEADER — logo + search + user/cart (visible ≥ 992px) === --}}
+            {{-- === MAIN HEADER — logo + search + site links (visible ≥ 992px) === --}}
             <div class="bilai-main-header">
                 <div class="bilai-main-header__inner">
 
@@ -722,45 +747,64 @@
                         <div class="search_result"></div>
                     </div>
 
-                    {{-- Login / Account (desktop only — cart is in the orange nav bar) --}}
-                    <div class="bilai-main-header__actions">
-                        @if(Auth::guard('customer')->user())
-                        <a href="{{route('customer.account')}}" class="bilai-h-btn bilai-h-btn--user">
-                            <i class="far fa-user"></i>
-                            <span>{{Str::limit(Auth::guard('customer')->user()->name, 12)}}</span>
-                        </a>
-                        @elseif(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1 && Auth::guard('admin')->check() && Auth::guard('admin')->user()->hasRole('vendor'))
-                        <a href="{{route('vendor.dashboard')}}" class="bilai-h-btn bilai-h-btn--user">
-                            <i class="fa-solid fa-store"></i><span>Vendor Panel</span>
-                        </a>
-                        @elseif(config('business.reseller_enabled') && ($generalsetting?->reseller_enabled ?? 1) == 1 && Auth::guard('admin')->check() && (Auth::guard('admin')->user()->hasRole('reseller') || (isset(Auth::guard('admin')->user()->role) && strtolower(Auth::guard('admin')->user()->role) === 'reseller')))
-                        <a href="{{route('reseller.dashboard')}}" class="bilai-h-btn bilai-h-btn--user">
-                            <i class="fa-solid fa-handshake"></i><span>Dashboard</span>
-                        </a>
-                        @else
-                        <a href="{{route('customer.login')}}" class="bilai-h-btn bilai-h-btn--user">
-                            <img src="{{ asset('public/frontEnd/images/topUserIcon.svg') }}" width="24" height="24" alt=""> Login / Register</span>
-                        </a>
-                        @endif
-                        {{-- Hidden legacy AJAX target — cart_count() updates #cart-qty --}}
-                        <span id="cart-qty" style="display:none;" aria-hidden="true"></span>
-                    </div>
+                    <nav class="bilai-main-header__actions" aria-label="Site links">
+                        <ul class="bilai-nav__right-links">
+                            <li><a href="{{ route('blogs') }}" @class(['active' => Route::is('blogs', 'blog.details')])>Blog</a></li>
+                            @if(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1)
+                                <li><a href="{{ route('sellers') }}" @class(['active' => Route::is('sellers')])>Sellers</a></li>
+                            @endif
+                            <li><a href="{{ route('contact') }}" @class(['active' => Route::is('contact')])>Contact</a></li>
+                            <li><a href="{{ route('customer.order_track') }}" @class(['active' => Route::is('customer.order_track')])>Track Order</a></li>
+                        </ul>
+                    </nav>
+                    {{-- Hidden legacy AJAX target — cart_count() updates #cart-qty --}}
+                    <span id="cart-qty" style="display:none;" aria-hidden="true"></span>
                 </div>
             </div>
 
-            {{-- === NAVIGATION BAR (orange bar — Figma layout) === --}}
-            <nav class="bilai-nav" aria-label="Main navigation">
+            @php
+                $featuredCategories = collect(['spices-seasonings', 'organic-natural-foods', 'fresh-produce'])
+                    ->map(fn ($key) => $menucategories->first(fn ($category) => $category->slug === $key || Str::slug($category->name) === $key))
+                    ->filter();
+            @endphp
+            <nav class="bilai-nav" aria-label="Shop navigation">
                 <div class="bilai-nav__inner">
-
-                    {{-- Mobile hamburger (< 992px only) --}}
-                    <button class="bilai-nav__ham toggle" aria-label="Open Menu">
-                        <i class="fa-solid fa-bars"></i>
-                        <span style="font-size:13px;margin-left:6px;font-weight:600;">Menu</span>
-                    </button>
-
-                    {{-- BilaiGhor: LEFT — parent categories; mega panels are siblings of .bilai-nav__inner --}}
                     <ul class="bilai-nav__links">
-                        @foreach($menucategories as $cat)
+                        <li>
+                            <details class="bilai-nav__directory">
+                                <summary>
+                                    <i class="fas fa-bars" aria-hidden="true"></i>
+                                    <span>Shop by Category</span>
+                                    <i class="fa-solid fa-chevron-down bilai-nav-chevron" aria-hidden="true"></i>
+                                </summary>
+                                <div class="bilai-nav__directory-panel">
+                                    <ul>
+                                        @foreach($menucategories as $category)
+                                            @php $categoryActive = Route::is('category') && Request::segment(2) === $category->slug; @endphp
+                                            <li>
+                                                <a href="{{ route('category', $category->slug) }}" @if($categoryActive) aria-current="page" @endif>{{ $category->name }}</a>
+                                                @if($category->subcategories->isNotEmpty())
+                                                    <details class="bilai-nav__directory-subcategories">
+                                                        <summary aria-label="Subcategories for {{ $category->name }}">
+                                                            <i class="fa-solid fa-chevron-down bilai-nav-chevron" aria-hidden="true"></i>
+                                                        </summary>
+                                                        <ul>
+                                                            @foreach($category->subcategories as $subcategory)
+                                                                <li><a href="{{ route('subcategory', $subcategory->slug) }}" class="bilai-mega-link">{{ $subcategory->subcategoryName }}</a></li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </details>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                    <a class="bilai-nav__directory-all" href="{{ route('all.products') }}">
+                                        View all products <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                                    </a>
+                                </div>
+                            </details>
+                        </li>
+                        @foreach($featuredCategories as $cat)
                         <li class="bilai-nav__item{{ $cat->subcategories->count() > 0 ? ' bilai-nav__item--has-mega' : '' }}"
                             @if($cat->subcategories->count() > 0)data-mega="bilai-mega-{{ $cat->id }}"@endif>
                             <a href="{{ route('category', $cat->slug) }}" class="{{ Request::segment(1) === 'category' && Request::segment(2) === $cat->slug ? 'active' : '' }}">
@@ -771,16 +815,7 @@
                         @endforeach
                     </ul>
 
-                    {{-- BilaiGhor: RIGHT — static links + cart pill (≥ 992px) --}}
                     <div class="bilai-nav__right">
-                        <ul class="bilai-nav__right-links">
-                            <li><a href="{{ route('blogs') }}" class="{{ Route::is('blogs', 'blog.details') ? 'active' : '' }}">Blogs</a></li>
-                            @if(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1)
-                            <li><a href="{{ route('sellers') }}" class="{{ Route::is('sellers') ? 'active' : '' }}">Sellers</a></li>
-                            @endif
-                            <li><a href="{{ route('contact') }}" class="{{ Route::is('contact') ? 'active' : '' }}">Contact</a></li>
-                            <li><a href="{{ route('customer.order_track') }}" class="{{ Route::is('customer.order_track') ? 'active' : '' }}">Track Order</a></li>
-                        </ul>
                         <a href="{{ route('cart.index') }}" class="bilai-nav__cart-pill">
                             <i class="fas fa-shopping-bag" aria-hidden="true"></i><span class="visually-hidden">Cart</span>
                             <span class="bilai-nav__cart-count mobilecart-qty">{{ Cart::instance('shopping')->count() }}</span>
@@ -790,7 +825,7 @@
                 </div>{{-- /bilai-nav__inner --}}
 
                 {{-- Mega panels: direct children of .bilai-nav so position:absolute top:100% works correctly --}}
-                @foreach($menucategories as $cat)
+                @foreach($featuredCategories as $cat)
                 @if($cat->subcategories->count() > 0)
                 <div class="bilai-mega-panel" id="bilai-mega-{{ $cat->id }}">
                     <div class="container">
@@ -1593,13 +1628,11 @@ window.addEventListener('pageshow', function (e) {
 <script>
 /* BilaiGhor Nav Mega Menu — timer-based so gap between item and panel doesn't close menu */
 (function () {
-    // matchMedia instead of window.innerWidth: same breakpoint, but reading innerWidth here (mid-parse)
-    // forced the browser to lay out the whole page early.
-    if (!window.matchMedia('(min-width: 992px)').matches) return;
+    var nav = document.querySelector('.bilai-nav');
+    if (!nav) return;
 
-    var nav    = document.querySelector('.bilai-nav');
-    var items  = nav ? nav.querySelectorAll('.bilai-nav__item--has-mega') : [];
-    if (!nav || !items.length) return;
+    var directory = nav.querySelector('.bilai-nav__directory');
+    var items = nav.querySelectorAll('.bilai-nav__item--has-mega');
 
     var closeTimer = null;
 
@@ -1623,10 +1656,8 @@ window.addEventListener('pageshow', function (e) {
         var panel   = panelId ? document.getElementById(panelId) : null;
 
         item.addEventListener('mouseenter', function () {
-            clearTimer();
-            /* Switch to this item: deactivate others, activate current */
-            nav.querySelectorAll('.bilai-nav__item--has-mega').forEach(function (i) { i.classList.remove('bilai-mega-active'); });
-            nav.querySelectorAll('.bilai-mega-panel').forEach(function (p) { p.classList.remove('bilai-mega-open'); });
+            if (directory) directory.open = false;
+            closeAll();
             item.classList.add('bilai-mega-active');
             if (panel) panel.classList.add('bilai-mega-open');
         });
@@ -1639,8 +1670,24 @@ window.addEventListener('pageshow', function (e) {
         }
     });
 
+    if (directory) {
+        directory.addEventListener('toggle', function () {
+            if (directory.open) closeAll();
+        });
+    }
+
     document.addEventListener('click', function (e) {
         if (!nav.contains(e.target)) closeAll();
+        if (directory && !directory.contains(e.target)) directory.open = false;
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        closeAll();
+        if (directory && directory.open) {
+            directory.open = false;
+            directory.querySelector('summary').focus();
+        }
     });
 })();
 </script>
