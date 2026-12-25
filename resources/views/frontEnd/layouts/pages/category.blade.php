@@ -1,6 +1,6 @@
 @extends('frontEnd.layouts.master')
 @php
-    $seoTitle = \App\Support\SeoText::plain($category->meta_title) ?: $category->name . ' | Bilai Ghor';
+    $seoTitle = \App\Support\SeoText::plain($category->meta_title) ?: $category->name . ' | ' . (optional($generalsetting)->name ?: config('app.name'));
     // Admin meta description, else the start of the SEO text shown below the products
     $seoDescription = \App\Support\SeoText::plain($category->meta_description, 170)
         ?: Str::limit((string) \App\Support\SeoText::plain($category->full_description), 155, '…', preserveWords: true);
@@ -53,7 +53,7 @@
     <meta property="og:description" content="{{ $seoDescription }}" />
     @endif
     <meta property="og:url" content="{{ $canonicalUrl }}" />
-    <meta property="og:site_name" content="Bilai Ghor" />
+    <meta property="og:site_name" content="{{ (optional($generalsetting)->name ?: config('app.name')) }}" />
     @if($seoImage)
     <meta property="og:image" content="{{ $seoImage }}" />
     @endif

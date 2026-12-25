@@ -37,7 +37,7 @@ class ProductImportPlanner
     {
         $this->options = $options + ['auto_create' => false, 'update_stock' => false];
         $this->lookups = ImportLookups::load();
-        $this->siteName = GeneralSetting::query()->value('name') ?: 'Bilai Ghor';
+        $this->siteName = GeneralSetting::query()->value('name') ?: config('app.name');
 
         $read = (new ImportReader())->read($xlsxPath);
         $this->headers = $read['headers'];

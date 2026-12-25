@@ -13,7 +13,7 @@
         <div class="bilai-blog-img-overlay">
             <div class="bilai-blog-brand">
                 <img src="{{ asset(optional($generalsetting)->dark_logo ?? 'public/logo.png') }}" alt="" aria-hidden="true" width="22" height="22" loading="lazy">
-                <span>{{ optional($generalsetting)->name ?? 'Bilai Ghor' }}</span>
+                <span>{{ (optional($generalsetting)->name ?: config('app.name')) }}</span>
             </div>
             <div class="bilai-blog-img-actions">
                 <span><i class="fas fa-share-alt"></i></span>

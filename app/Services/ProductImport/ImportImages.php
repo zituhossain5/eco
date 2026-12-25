@@ -106,7 +106,7 @@ class ImportImages
         try {
             $response = Http::timeout(self::TIMEOUT)
                 ->connectTimeout(5)
-                ->withHeaders(['User-Agent' => 'BilaiGhor-ProductImport/1.0', 'Accept' => 'image/*'])
+                ->withHeaders(['User-Agent' => 'ProductImport/1.0', 'Accept' => 'image/*'])
                 ->withOptions([
                     'allow_redirects' => [
                         'max' => 3,

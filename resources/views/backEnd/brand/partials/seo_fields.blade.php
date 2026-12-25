@@ -3,8 +3,8 @@
 <div class="form-group mt-3">
     <label for="seo_title" class="form-label">SEO Title</label>
     <input type="text" class="form-control @error('seo_title') is-invalid @enderror" name="seo_title" id="seo_title" maxlength="255"
-           value="{{ old('seo_title', $b->seo_title ?? '') }}" placeholder="e.g. Whiskas Cat Food Price in Bangladesh | Bilai Ghor">
-    <small class="text-muted">খালি রাখলে: "{Brand} Price in Bangladesh | Bilai Ghor"</small>
+           value="{{ old('seo_title', $b->seo_title ?? '') }}" placeholder="e.g. Whiskas Cat Food Price in Bangladesh | {{ (optional($generalsetting)->name ?: config('app.name')) }}">
+    <small class="text-muted">খালি রাখলে: "{Brand} Price in Bangladesh | {{ (optional($generalsetting)->name ?: config('app.name')) }}"</small>
     @error('seo_title')<div class="invalid-feedback">{{ $message }}</div>@enderror
 </div>
 <div class="form-group mt-3">

@@ -1,5 +1,5 @@
 @extends('frontEnd.layouts.master')
-@section('title', 'Kitten Packs — Starter Kits for Your New Kitten | Bilai Ghor')
+@section('title', 'Kitten Packs — Starter Kits for Your New Kitten | ' . (optional($generalsetting)->name ?: config('app.name')))
 
 @section('content')
 <div class="bilai-kitten-packs">

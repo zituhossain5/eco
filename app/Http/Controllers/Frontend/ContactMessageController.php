@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Mail\ContactMail;
 use Illuminate\Http\Request;
+use App\Models\Contact;
 use App\Models\ContactMessage;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -43,7 +44,8 @@ class ContactMessageController extends Controller
         // Notify the shop inbox. The message is already saved (admin → Contact Messages),
         // so a mail failure is logged and the visitor still gets the success message.
         try {
-            Mail::to(config('mail.contact_to'))->send(new ContactMail($message));
+            Mail::to(config('mail.contact_to') ?: Contact::where('status', 1)->value('email') ?: Contact::query()->value('email'))
+                ->send(new ContactMail($message));
         } catch (\Throwable $e) {
             Log::error('Contact form email failed', [
                 'contact_message_id' => $message->id,

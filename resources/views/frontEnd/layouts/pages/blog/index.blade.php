@@ -2,7 +2,7 @@
 @section('title','Blog')
 
 @push('seo')
-    <meta name="description" content="What you should know as a cat parent: cat care guides from {{ optional($generalsetting)->name ?? 'Bilai Ghor' }} on food, health, vaccines and everyday care." />
+    <meta name="description" content="What you should know as a cat parent: cat care guides from {{ (optional($generalsetting)->name ?: config('app.name')) }} on food, health, vaccines and everyday care." />
 @endpush
 
 @push('css_after')

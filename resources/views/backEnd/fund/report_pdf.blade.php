@@ -21,7 +21,7 @@
     </style>
 </head>
 <body>
-    <h1>Bilai Ghor Account & Fund Report</h1>
+    <h1>{{ (optional($generalsetting)->name ?: config('app.name')) }} Account & Fund Report</h1>
     <div class="period">Period: {{ $period['label'] }} | Generated: {{ now()->format('d/m/Y h:i A') }}</div>
 
     <table class="summary">

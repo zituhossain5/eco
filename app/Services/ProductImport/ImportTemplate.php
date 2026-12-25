@@ -2,6 +2,7 @@
 
 namespace App\Services\ProductImport;
 
+use App\Models\GeneralSetting;
 use App\Models\Product;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -28,7 +29,8 @@ class ImportTemplate
     public function build(ImportLookups $lookups): Spreadsheet
     {
         $book = new Spreadsheet();
-        $book->getProperties()->setCreator('Bilai Ghor')->setTitle('Bilai Ghor – Product Import Template');
+        $siteName = GeneralSetting::query()->value('name') ?: config('app.name');
+        $book->getProperties()->setCreator($siteName)->setTitle($siteName . ' – Product Import Template');
         $book->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
 
         $this->listsSheet($book, $lookups);
@@ -151,7 +153,7 @@ class ImportTemplate
         }
 
         $line = 1;
-        $sheet->setCellValue("A{$line}", 'Bilai Ghor – Product import template');
+        $sheet->setCellValue("A{$line}", (GeneralSetting::query()->value('name') ?: config('app.name')) . ' – Product import template');
         $sheet->getStyle("A{$line}")->getFont()->setBold(true)->setSize(16)->getColor()->setRGB(self::BROWN);
         $line += 2;
 
@@ -248,7 +250,7 @@ class ImportTemplate
                     '', 180, 450, 350, 30, 'pcs', 'Other', '', '', '',
                     'pearl-collar-1.jpg|pearl-collar-2.jpg|pearl-collar-3.jpg', 'Pearl bow cat collar|Pearl bow cat collar on a cat|', 'https://youtu.be/dQw4w9WgXcQ',
                     'Physical', 0, 'No', 'Yes', 'Yes', 'No', 'No', 0, 'Yes', 'New Arrival', 'No',
-                    'Pearl Bow Cat Collar with Bell – Bilai Ghor', 'cat collar, pearl collar, cat bell collar', 'Adjustable pearl bow cat collar with bell. Soft, safe buckle, 20–30 cm. Order online in Bangladesh from Bilai Ghor.', '', ''],
+                    'Pearl Bow Cat Collar with Bell', 'cat collar, pearl collar, cat bell collar', 'Adjustable pearl bow cat collar with bell. Soft, safe buckle, 20–30 cm. Order online in Bangladesh.', '', ''],
             ],
             ImportColumns::SHEET_VARIANTS => [
                 ['BG-COLLAR-PB', 'Pink', 'S', 350, 10, 'pearl-collar-pink.jpg', ''],

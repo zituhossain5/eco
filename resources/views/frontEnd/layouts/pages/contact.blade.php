@@ -130,7 +130,7 @@
                             @if($contactCatWebpExists)
                                 <source srcset="{{ asset('public/' . $contactCatWebp) }}" type="image/webp">
                             @endif
-                            <img src="{{ asset('public/' . $contactCatPath) }}" alt="BilaiGhor mascot"
+                            <img src="{{ asset('public/' . $contactCatPath) }}" alt="{{ (optional($generalsetting)->name ?: config('app.name')) }} mascot"
                                  width="1055" height="973" loading="lazy">
                         </picture>
                     </div>

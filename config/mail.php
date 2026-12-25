@@ -105,7 +105,8 @@ return [
     |
     */
 
-    'contact_to' => env('MAIL_CONTACT_TO', 'info@bilaighor.bd'),
+    // Empty: contact-form mail goes to the email in admin → Site Settings → Contact.
+    'contact_to' => env('MAIL_CONTACT_TO'),
 
     /*
     |--------------------------------------------------------------------------

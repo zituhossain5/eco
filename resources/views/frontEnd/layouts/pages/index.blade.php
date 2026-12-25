@@ -1,16 +1,16 @@
 @extends('frontEnd.layouts.master')
 
 @php
-    $siteName = filled(optional($generalsetting)->name) ? $generalsetting->name : 'Bilai Ghor';
+    $siteName = filled(optional($generalsetting)->name) ? $generalsetting->name : config('app.name');
     $homeTitle = filled($seo->meta_title ?? null) ? trim($seo->meta_title) : $siteName . ' | Cat Food, Litter & Accessories in Bangladesh';
     $homeDescription = filled($seo->meta_description ?? null)
         ? trim($seo->meta_description)
         : 'Buy cat food, cat litter, accessories and care products online in Bangladesh from ' . $siteName . '.';
     $homeUrl = rtrim(route('home'), '/') . '/';
 
-    // Phone as +880 international format; settings first, then the known shop number.
-    $phone = preg_replace('/\D+/', '', (string) (optional($contact)->hotline ?: optional($contact)->phone ?: '01997900505'));
-    $phone = str_starts_with($phone, '880') ? '+' . $phone : (str_starts_with($phone, '0') ? '+88' . $phone : '+' . $phone);
+    // Phone as +880 international format, from the contact settings; left out when none is set.
+    $phone = preg_replace('/\D+/', '', (string) (optional($contact)->hotline ?: optional($contact)->phone));
+    $phone = $phone === '' ? null : (str_starts_with($phone, '880') ? '+' . $phone : (str_starts_with($phone, '0') ? '+88' . $phone : '+' . $phone));
     $organizationSchema = [
         '@context' => 'https://schema.org',
         '@type' => 'Organization',
@@ -21,14 +21,14 @@
         'contactPoint' => [
             '@type' => 'ContactPoint',
             'telephone' => $phone,
-            'email' => filled(optional($contact)->email) ? $contact->email : 'info@bilaighor.bd',
+            'email' => filled(optional($contact)->email) ? $contact->email : null,
             'contactType' => 'customer service',
             'areaServed' => 'BD',
             'availableLanguage' => ['Bengali', 'English'],
         ],
         'hasMerchantReturnPolicy' => [
             '@type' => 'MerchantReturnPolicy',
-            'merchantReturnLink' => 'https://bilaighor.bd/return-refund-policy',
+            'merchantReturnLink' => route('return.refund.policy.canonical'),
         ],
         // Only real profile URLs (the WhatsApp entry in settings is a phone number).
         'sameAs' => collect($socialicons ?? [])->pluck('link')
@@ -232,7 +232,7 @@
                         @continue($image === null)
                         <div class="ads_item">
                             <a href="{{ $value->link }}">
-                                <img src="{{ $image->url() }}" alt="{{ $value->image_alt ?: ($value->title ?: (optional($generalsetting)->name ?? 'Bilai Ghor') . ' offer') }}" class="img-fluid" width="{{ $image->width }}" height="{{ $image->height }}" loading="lazy" decoding="async">
+                                <img src="{{ $image->url() }}" alt="{{ $value->image_alt ?: ($value->title ?: $siteName . ' offer') }}" class="img-fluid" width="{{ $image->width }}" height="{{ $image->height }}" loading="lazy" decoding="async">
                             </a>
                         </div>
                     @endforeach
@@ -488,7 +488,7 @@
             @continue($image === null)
             <div class="bilai-home-banner__item">
                 <a href="{{ $homeads->link }}?sold=show">
-                    <img src="{{ $image->url() }}" alt="{{ $homeads->image_alt ?: ($homeads->title ?: (optional($generalsetting)->name ?? 'Bilai Ghor') . ' offer') }}" class="img-fluid w-100" width="{{ $image->width }}" height="{{ $image->height }}" loading="lazy" decoding="async">
+                    <img src="{{ $image->url() }}" alt="{{ $homeads->image_alt ?: ($homeads->title ?: $siteName . ' offer') }}" class="img-fluid w-100" width="{{ $image->width }}" height="{{ $image->height }}" loading="lazy" decoding="async">
                 </a>
             </div>
             @endforeach
@@ -919,7 +919,7 @@
                             data-image="{{ asset('public/'.$t->image) }}"
                             aria-label="View customer review {{ $loop->iteration }} full size">
                         <x-picture :src="'public/'.$t->image"
-                             alt="{{ $t->image_alt ?: 'Customer review of Bilai Ghor ' . $loop->iteration }}"
+                             alt="{{ $t->image_alt ?: 'Customer review of ' . $siteName . ' ' . $loop->iteration }}"
                              :size="\App\Support\ImageSize::of('public/'.$t->image) ?? [360, 340]" decoding="async"
                              loading="lazy" />
                     </button>

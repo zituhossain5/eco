@@ -13,7 +13,7 @@
     <meta property="og:description" content="{{ $seo['description'] }}" />
     @endif
     <meta property="og:url" content="{{ $seo['canonical'] }}" />
-    <meta property="og:site_name" content="{{ optional($generalsetting)->name ?? 'Bilai Ghor' }}" />
+    <meta property="og:site_name" content="{{ (optional($generalsetting)->name ?: config('app.name')) }}" />
     @if($seo['image'])
     <meta property="og:image" content="{{ $seo['image'] }}" />
     <meta property="og:image:alt" content="{{ $seo['image_alt'] }}" />
@@ -30,7 +30,7 @@
     @endif
     @php
         // Built in @php: inside {!! !!} Blade would compile the '@context' key as its @context directive.
-        $publisherName = optional($generalsetting)->name ?: 'Bilai Ghor';
+        $publisherName = (optional($generalsetting)->name ?: config('app.name'));
         $blogPostingSchema = [
             '@context' => 'https://schema.org',
             '@type' => 'BlogPosting',

@@ -73,7 +73,7 @@ class BlogCommentController extends Controller
             'blog_id'     => $parent->blog_id,
             'parent_id'   => $parent->id,
             'user_id'     => $admin?->id,
-            'name'        => GeneralSetting::query()->value('name') ?: 'Bilai Ghor',
+            'name'        => GeneralSetting::query()->value('name') ?: config('app.name'),
             'email'       => $admin?->email ?? 'admin@localhost',
             'body'        => trim($validated['body']),
             'status'      => BlogComment::APPROVED,

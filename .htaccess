@@ -175,6 +175,10 @@ RedirectMatch 404 (?i)(\.(log|sql|sqlite|bak|old|swp)|/error_log)$
 # php -- BEGIN cPanel-generated handler, do not edit
 # Set the “ea-php82” package as the default “PHP” programming language.
 <IfModule mime_module>
-  AddHandler application/x-httpd-ea-php82___lsphp .php .php8 .phtml
+  # Skipped where PHP runs inside Apache (Laragon's mod_php): there this handler does not exist,
+  # and Apache would send index.php as a download instead of running it.
+  <IfModule !php_module>
+    AddHandler application/x-httpd-ea-php82___lsphp .php .php8 .phtml
+  </IfModule>
 </IfModule>
 # php -- END cPanel-generated handler, do not edit

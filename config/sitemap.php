@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'canonical_url' => env('SITEMAP_CANONICAL_URL', 'https://bilaighor.bd'),
+    'canonical_url' => env('SITEMAP_CANONICAL_URL') ?: env('APP_URL'),
 
     /*
      * These known starter/demo records must never return to the public sitemap,

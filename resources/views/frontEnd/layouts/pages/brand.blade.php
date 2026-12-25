@@ -1,7 +1,7 @@
 @extends('frontEnd.layouts.master')
 @php
     // Admin SEO fields when filled, otherwise generated text.
-    $seoTitle = \App\Support\SeoText::plain($brand->seo_title) ?: $brand->name . ' Price in Bangladesh | Bilai Ghor';
+    $seoTitle = \App\Support\SeoText::plain($brand->seo_title) ?: $brand->name . ' Price in Bangladesh | ' . (optional($generalsetting)->name ?: config('app.name'));
     $seoH1 = \App\Support\SeoText::plain($brand->seo_h1) ?: $brand->name . ' Price in Bangladesh';
     $seoDescription = \App\Support\SeoText::plain($brand->meta_description, 170)
         ?: 'Buy original ' . $brand->name . ' cat products in Bangladesh at the best price. Cash on delivery all over BD.'
@@ -53,7 +53,7 @@
     <meta property="og:title" content="{{ $seoTitle }}" />
     <meta property="og:description" content="{{ $seoDescription }}" />
     <meta property="og:url" content="{{ $canonicalUrl }}" />
-    <meta property="og:site_name" content="Bilai Ghor" />
+    <meta property="og:site_name" content="{{ (optional($generalsetting)->name ?: config('app.name')) }}" />
     @if($seoImage)
     <meta property="og:image" content="{{ $seoImage }}" />
     @endif

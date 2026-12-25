@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\FundTransaction;
+use App\Models\GeneralSetting;
 use App\Models\FundTransactionLog;
 use App\Models\LiquidBalanceSnapshot;
 use Illuminate\Support\Facades\Auth;
@@ -250,7 +251,7 @@ class FundController extends Controller
             // Add UTF-8 BOM so Excel can open correctly
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
 
-            fputcsv($handle, ['Bilai Ghor Account & Fund Report']);
+            fputcsv($handle, [(GeneralSetting::current()?->name ?: config('app.name')) . ' Account & Fund Report']);
             fputcsv($handle, ['Period', $period['label']]);
             fputcsv($handle, ['Recorded Fund Balance', number_format($fundTotals['balance'], 2, '.', '')]);
             fputcsv($handle, ['Investment Added', number_format($summary['period_investment'], 2, '.', '')]);

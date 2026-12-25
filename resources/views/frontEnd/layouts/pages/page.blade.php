@@ -1,6 +1,6 @@
 @extends('frontEnd.layouts.master')
 @php
-    $pageTitle = (filled($page->title) ? trim($page->title) : $page->name) . ' | ' . (optional($generalsetting)->name ?: 'Bilai Ghor');
+    $pageTitle = (filled($page->title) ? trim($page->title) : $page->name) . ' | ' . (optional($generalsetting)->name ?: config('app.name'));
     $pageDescription = Str::limit((string) \App\Support\SeoText::plain($page->description), 155, '…', preserveWords: true);
 @endphp
 @section('title', $pageTitle)

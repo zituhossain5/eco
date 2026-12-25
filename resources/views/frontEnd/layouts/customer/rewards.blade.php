@@ -572,7 +572,7 @@ a.bilai-rw-hist-tab { text-decoration: none; display: inline-block; }
                             <div class="bilai-rw-acc-body">
                                 <ul>
                                     <li>The reward program is available to registered customers only.</li>
-                                    <li>BilaiGhor may modify or discontinue the reward program at any time with prior notice on the website.</li>
+                                    <li>{{ (optional($generalsetting)->name ?: config('app.name')) }} may modify or discontinue the reward program at any time with prior notice on the website.</li>
                                 </ul>
                             </div>
                         </div>

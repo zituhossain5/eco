@@ -6,6 +6,7 @@ use App\Helpers\FundHelper;
 use App\Http\Controllers\Admin\FundController;
 use App\Models\Expense;
 use App\Models\FundTransaction;
+use App\Models\GeneralSetting;
 use App\Models\Order;
 use App\Models\OrderDetails;
 use App\Services\AccountingSummaryService;
@@ -173,6 +174,13 @@ class FundBusinessSummaryTest extends TestCase
 
     public function test_csv_export_contains_the_same_filtered_summary_and_history(): void
     {
+        GeneralSetting::create([
+            'name' => 'Test Shop',
+            'white_logo' => 'logo.png',
+            'dark_logo' => 'logo.png',
+            'favicon' => 'favicon.ico',
+            'status' => 1,
+        ]);
         FundTransaction::create([
             'direction' => 'in',
             'source' => 'investment',
@@ -192,7 +200,7 @@ class FundBusinessSummaryTest extends TestCase
         $response->sendContent();
         $csv = ob_get_clean();
 
-        $this->assertStringContainsString('Bilai Ghor Account & Fund Report', $csv);
+        $this->assertStringContainsString('Test Shop Account & Fund Report', $csv);
         $this->assertStringContainsString('"Investment Added",4321.00', $csv);
         $this->assertStringContainsString('CSV period investment', $csv);
         $this->assertStringContainsString('01/07/2037 - 31/07/2037', $csv);

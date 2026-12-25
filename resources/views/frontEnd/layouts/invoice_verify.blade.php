@@ -28,7 +28,7 @@
             @endif
         </div>
         <div class="verify-pill">Valid Invoice</div>
-        <h1>Verified Bilai Ghor Invoice</h1>
+        <h1>Verified {{ (optional($generalsetting)->name ?: config('app.name')) }} Invoice</h1>
         <div class="verify-grid">
             <div class="verify-row"><span>Invoice</span><strong>{{ $order->invoice_number ?: $order->invoice_id }}</strong></div>
             <div class="verify-row"><span>Date</span><strong>{{ $order->created_at?->format('d M Y') }}</strong></div>

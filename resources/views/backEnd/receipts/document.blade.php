@@ -84,7 +84,9 @@
             <tr>
                 <td class="mi-footer-text">
                     <div class="mi-thanks">Thank you for your purchase!</div>
-                    <div class="mi-social-line"><span class="mi-social-icon"><img src="{{ $facebookIconUrl }}" alt="Facebook"></span><span>{{ $facebook }}</span></div>
+                    @if($facebook)
+                        <div class="mi-social-line"><span class="mi-social-icon"><img src="{{ $facebookIconUrl }}" alt="Facebook"></span><span>{{ $facebook }}</span></div>
+                    @endif
                     @if($whatsapp)
                         <div class="mi-social-line"><span class="mi-social-icon"><img src="{{ $whatsappIconUrl }}" alt="WhatsApp"></span><span>{{ $whatsapp }}</span></div>
                     @endif

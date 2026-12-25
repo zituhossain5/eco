@@ -1,6 +1,6 @@
 @extends('frontEnd.layouts.master')
 @php
-    $seoTitle = 'Cat Food & Accessory Brands in Bangladesh | Bilai Ghor';
+    $seoTitle = 'Cat Food & Accessory Brands in Bangladesh | ' . (optional($generalsetting)->name ?: config('app.name'));
     $seoDescription = 'Shop original cat food, litter and accessory brands in Bangladesh: '
         . $brands->take(6)->pluck('name')->implode(', ') . ' and more. Cash on delivery all over BD.';
     $canonicalUrl = route('brands');
@@ -60,7 +60,7 @@
     <meta property="og:title" content="{{ $seoTitle }}" />
     <meta property="og:description" content="{{ $seoDescription }}" />
     <meta property="og:url" content="{{ $canonicalUrl }}" />
-    <meta property="og:site_name" content="Bilai Ghor" />
+    <meta property="og:site_name" content="{{ (optional($generalsetting)->name ?: config('app.name')) }}" />
     <script type="application/ld+json">{!! \App\Support\JsonLd::encode($breadcrumbJsonLd) !!}</script>
     <script type="application/ld+json">{!! \App\Support\JsonLd::encode($collectionJsonLd) !!}</script>
 @endpush

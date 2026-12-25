@@ -7,6 +7,7 @@ use App\Models\GeneralSetting;
 use App\Models\ManualPaymentGateway;
 use App\Models\Order;
 use App\Models\Shipping;
+use App\Models\SocialMedia;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\File;
@@ -68,7 +69,7 @@ class OrderReceipt
             'payment' => $manual ? null : $this->websitePayment($order),
             'receipt' => $layout,
             'brandName' => $settings?->name ?: config('app.name'),
-            'facebook' => $contact?->facebook ?: '/bilaighor.bd',
+            'facebook' => $this->facebookHandle(),
             'whatsapp' => $contact?->phone ?: ($manual ? $phone : null),
             'qrDestination' => $qrDestination,
             'qrCaption' => $manual && $order->public_token ? 'Scan to verify' : 'Scan to track',
@@ -147,6 +148,15 @@ class OrderReceipt
             'due' => $state['due'],
             'method' => $methodLabel,
         ];
+    }
+
+    /** "/page-name" from the shop's Facebook link in Social Media settings, or null when there is none. */
+    private function facebookHandle(): ?string
+    {
+        $link = SocialMedia::where('status', 1)->where('link', 'like', '%facebook.com/%')->value('link');
+        $path = $link ? trim((string) parse_url($link, PHP_URL_PATH), '/') : '';
+
+        return $path !== '' ? '/' . $path : null;
     }
 
     private function localAssetDataUri(?string $path): ?string

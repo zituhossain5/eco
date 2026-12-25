@@ -59,10 +59,17 @@
         <aside class="bilai-kp-help-card">
             <h3 class="bilai-kp-help-title">Not Sure Which Kit?</h3>
             <p class="bilai-kp-help-desc">Tell us your kitten's age and your budget. Our team replies in simple Bangla.</p>
-            <a href="https://wa.me/8801997900505?text={{ rawurlencode('Hi! I need help choosing a kitten pack.') }}"
+            @php
+                // The shop's own WhatsApp (contact settings), in 880 international format for wa.me.
+                $kpWhatsapp = preg_replace('/\D+/', '', (string) (optional($contact)->whatsapp ?: optional($contact)->hotline ?: optional($contact)->phone));
+                $kpWhatsapp = str_starts_with($kpWhatsapp, '0') ? '88' . $kpWhatsapp : $kpWhatsapp;
+            @endphp
+            @if($kpWhatsapp !== '')
+            <a href="https://wa.me/{{ $kpWhatsapp }}?text={{ rawurlencode('Hi! I need help choosing a kitten pack.') }}"
                target="_blank" rel="noopener" class="bilai-kp-whatsapp-btn">
                 <i class="fab fa-whatsapp"></i> Chat on WhatsApp
             </a>
+            @endif
         </aside>
     </div>
 </section>

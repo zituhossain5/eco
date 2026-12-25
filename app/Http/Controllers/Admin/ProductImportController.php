@@ -40,7 +40,7 @@ class ProductImportController extends Controller
     {
         $book = (new ImportTemplate())->build(ImportLookups::load());
 
-        return $this->download($book, 'BilaiGhor-Product-Import-Template.xlsx');
+        return $this->download($book, 'Product-Import-Template.xlsx');
     }
 
     public function upload(Request $request)

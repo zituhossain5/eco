@@ -1,14 +1,15 @@
 @extends('frontEnd.layouts.master')
 @php
     // filled(): an empty meta field saved in admin falls back too
-    // No admin meta title: "{name} Price in BD | Bilai Ghor", name shortened so the title stays within ~65 characters
+    // No admin meta title: "{name} Price in BD | {site name}", name shortened so the title stays within ~65 characters
+    $siteName = optional($generalsetting)->name ?: config('app.name');
     $metaTitle = filled($details->meta_title)
         ? trim($details->meta_title)
-        : Str::limit(trim($details->name), 40, '', preserveWords: true) . ' Price in BD | Bilai Ghor';
+        : Str::limit(trim($details->name), 40, '', preserveWords: true) . ' Price in BD | ' . $siteName;
     $plainDescription = \App\Support\SeoText::plain($details->description);
     $metaDescription = filled($details->meta_description)
         ? trim($details->meta_description)
-        : (Str::limit((string) $plainDescription, 155, '…', preserveWords: true) ?: 'Buy ' . $details->name . ' at the best price in Bangladesh from Bilai Ghor.');
+        : (Str::limit((string) $plainDescription, 155, '…', preserveWords: true) ?: 'Buy ' . $details->name . ' at the best price in Bangladesh from ' . $siteName . '.');
     $metaKeywords = filled($details->meta_keywords) ? $details->meta_keywords : $details->name;
     $metaImage = $details->meta_image ? asset($details->meta_image) : asset(optional($details->image)->image);
     $productUrl = route('product', $details->slug);
@@ -32,7 +33,7 @@
             'priceCurrency' => 'BDT',
             'availability' => ((int) $details->stock > 0 || $details->is_digital) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
             'itemCondition' => 'https://schema.org/NewCondition',
-            'seller' => ['@type' => 'Organization', 'name' => 'Bilai Ghor'],
+            'seller' => ['@type' => 'Organization', 'name' => $siteName],
         ],
     ];
     // Ratings only from real approved reviews; never invented.
@@ -88,7 +89,7 @@
 <meta property="og:image" content="{{ $metaImage }}" />
 <meta property="og:image:alt" content="{{ $details->meta_image_alt ?: $metaTitle }}" />
 <meta property="og:description" content="{{ $metaDescription }}" />
-<meta property="og:site_name" content="Bilai Ghor" />
+<meta property="og:site_name" content="{{ $siteName }}" />
 <script type="application/ld+json">{!! \App\Support\JsonLd::encode($productSchema) !!}</script>
 <script type="application/ld+json">{!! \App\Support\JsonLd::encode($breadcrumbSchema) !!}</script>
 @endpush
