@@ -762,54 +762,20 @@
                 </div>
             </div>
 
-            @php
-                $featuredCategories = collect(['spices-seasonings', 'organic-natural-foods', 'fresh-produce'])
-                    ->map(fn ($key) => $menucategories->first(fn ($category) => $category->slug === $key || Str::slug($category->name) === $key))
-                    ->filter();
-            @endphp
             <nav class="bilai-nav" aria-label="Shop navigation">
                 <div class="bilai-nav__inner">
                     <ul class="bilai-nav__links">
-                        <li>
-                            <details class="bilai-nav__directory">
-                                <summary>
-                                    <i class="fas fa-bars" aria-hidden="true"></i>
-                                    <span>Shop by Category</span>
-                                    <i class="fa-solid fa-chevron-down bilai-nav-chevron" aria-hidden="true"></i>
-                                </summary>
-                                <div class="bilai-nav__directory-panel">
-                                    <ul>
-                                        @foreach($menucategories as $category)
-                                            @php $categoryActive = Route::is('category') && Request::segment(2) === $category->slug; @endphp
-                                            <li>
-                                                <a href="{{ route('category', $category->slug) }}" @if($categoryActive) aria-current="page" @endif>{{ $category->name }}</a>
-                                                @if($category->subcategories->isNotEmpty())
-                                                    <details class="bilai-nav__directory-subcategories">
-                                                        <summary aria-label="Subcategories for {{ $category->name }}">
-                                                            <i class="fa-solid fa-chevron-down bilai-nav-chevron" aria-hidden="true"></i>
-                                                        </summary>
-                                                        <ul>
-                                                            @foreach($category->subcategories as $subcategory)
-                                                                <li><a href="{{ route('subcategory', $subcategory->slug) }}" class="bilai-mega-link">{{ $subcategory->subcategoryName }}</a></li>
-                                                            @endforeach
-                                                        </ul>
-                                                    </details>
-                                                @endif
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                    <a class="bilai-nav__directory-all" href="{{ route('all.products') }}">
-                                        View all products <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                                    </a>
-                                </div>
-                            </details>
-                        </li>
-                        @foreach($featuredCategories as $cat)
+                        @foreach($menucategories as $cat)
+                        @php
+                            // The last word and the chevron never wrap apart when a long name takes two lines.
+                            $labelWords = preg_split('/\s+/', trim($cat->name));
+                            $labelEnd = array_pop($labelWords);
+                        @endphp
                         <li class="bilai-nav__item{{ $cat->subcategories->count() > 0 ? ' bilai-nav__item--has-mega' : '' }}"
                             @if($cat->subcategories->count() > 0)data-mega="bilai-mega-{{ $cat->id }}"@endif>
                             <a href="{{ route('category', $cat->slug) }}" class="{{ Request::segment(1) === 'category' && Request::segment(2) === $cat->slug ? 'active' : '' }}">
-                                {{ $cat->name }}
-                                @if($cat->subcategories->count() > 0)<i class="fa-solid fa-chevron-down bilai-nav-chevron"></i>@endif
+                                {{ implode(' ', $labelWords) }}
+                                <span class="bilai-nav__label-end">{{ $labelEnd }}@if($cat->subcategories->count() > 0)<i class="fa-solid fa-chevron-down bilai-nav-chevron" aria-hidden="true"></i>@endif</span>
                             </a>
                         </li>
                         @endforeach
@@ -825,7 +791,7 @@
                 </div>{{-- /bilai-nav__inner --}}
 
                 {{-- Mega panels: direct children of .bilai-nav so position:absolute top:100% works correctly --}}
-                @foreach($featuredCategories as $cat)
+                @foreach($menucategories as $cat)
                 @if($cat->subcategories->count() > 0)
                 <div class="bilai-mega-panel" id="bilai-mega-{{ $cat->id }}">
                     <div class="container">
@@ -1631,7 +1597,6 @@ window.addEventListener('pageshow', function (e) {
     var nav = document.querySelector('.bilai-nav');
     if (!nav) return;
 
-    var directory = nav.querySelector('.bilai-nav__directory');
     var items = nav.querySelectorAll('.bilai-nav__item--has-mega');
 
     var closeTimer = null;
@@ -1656,7 +1621,6 @@ window.addEventListener('pageshow', function (e) {
         var panel   = panelId ? document.getElementById(panelId) : null;
 
         item.addEventListener('mouseenter', function () {
-            if (directory) directory.open = false;
             closeAll();
             item.classList.add('bilai-mega-active');
             if (panel) panel.classList.add('bilai-mega-open');
@@ -1670,24 +1634,12 @@ window.addEventListener('pageshow', function (e) {
         }
     });
 
-    if (directory) {
-        directory.addEventListener('toggle', function () {
-            if (directory.open) closeAll();
-        });
-    }
-
     document.addEventListener('click', function (e) {
         if (!nav.contains(e.target)) closeAll();
-        if (directory && !directory.contains(e.target)) directory.open = false;
     });
 
     document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Escape') return;
-        closeAll();
-        if (directory && directory.open) {
-            directory.open = false;
-            directory.querySelector('summary').focus();
-        }
+        if (e.key === 'Escape') closeAll();
     });
 })();
 </script>
