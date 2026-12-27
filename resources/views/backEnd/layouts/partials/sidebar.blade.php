@@ -598,6 +598,16 @@
 {{-- ============================== TEAM & ACCESS ============================== --}}
 <x-admin.menu-group group="team" label="Team & Access">
 
+{{-- My Subscription: the store owner's own page, also while the store is locked --}}
+@if(auth('admin')->user() && app(\App\Access\AccessControl::class)->allowsRoute(auth('admin')->user(), 'admin.subscription.show'))
+<li @class(['menuitem-active' => $on('admin.subscription.*')])>
+  <a href="{{ route('admin.subscription.show') }}">
+    <i data-feather="credit-card"></i>
+    <span> My Subscription </span>
+  </a>
+</li>
+@endif
+
 {{-- Users (Customers moved to the Customers section) --}}
 @canany(['staff.view', 'roles.view'])
 @php $act = $on('users.*', 'roles.*'); @endphp

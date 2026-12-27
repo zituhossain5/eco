@@ -15,7 +15,7 @@ class RouteCoverageTest extends TestCase
     public function test_every_dashboard_route_has_a_permission(): void
     {
         $missing = $this->dashboardRoutes()
-            ->reject(fn ($route) => in_array($route->getName(), PermissionCatalog::ANY_STAFF, true) || PermissionCatalog::forRoute($route->getName()))
+            ->reject(fn ($route) => in_array($route->getName(), [...PermissionCatalog::ANY_STAFF, ...PermissionCatalog::STORE_OWNER], true) || PermissionCatalog::forRoute($route->getName()))
             ->map(fn ($route) => implode('|', $route->methods()).' '.$route->uri().' ['.($route->getName() ?? 'no name').']')->values()->all();
 
         $this->assertSame([], $missing, 'Add these routes to App\Access\PermissionCatalog.');

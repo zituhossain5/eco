@@ -133,6 +133,12 @@ Route::get('/cc', function() {
 
 
 // Admin-only: these routes were once public, which let anyone upload files through the popup form.
+// The store owner's subscription page (multi-store platform). Also open while the store is locked.
+Route::prefix('admin/subscription')->name('admin.subscription.')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(function () {
+    Route::get('/', [App\Http\Controllers\Admin\SubscriptionController::class, 'show'])->name('show');
+    Route::post('payments', [App\Http\Controllers\Admin\SubscriptionController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
+});
+
 Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth:admin', 'admin', 'demo_mode']], function () {
 
     // Popup Routes

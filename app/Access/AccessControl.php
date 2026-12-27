@@ -5,13 +5,16 @@ namespace App\Access;
 use App\Models\Platform\MerchantPermissionOverride;
 use App\Models\User;
 use App\Platform\MerchantContext;
+use App\Subscriptions\CurrentStore;
 use Illuminate\Support\Facades\Route;
 
 /**
  * Decides whether a store's staff account may do something. In order:
  *  1. the account is active;
  *  2. the store has the permission (system admin can remove one from a store);
- *  3. the account is the store owner, or its role or personal permissions include it.
+ *  3. the store is not locked (App\Subscriptions\StoreStatus); an expired store may leave its
+ *     owner the pages that only show something;
+ *  4. the account is the store owner, or its role or personal permissions include it.
  *
  * Every can(), @can and permission: check for a catalog permission ends here
  * (AuthServiceProvider), so nothing can skip a step. Store limits are read once per
@@ -21,7 +24,7 @@ class AccessControl
 {
     private const REQUEST_KEY = 'access.removed_from_store';
 
-    public function __construct(private readonly MerchantContext $merchants)
+    public function __construct(private readonly MerchantContext $merchants, private readonly CurrentStore $store)
     {
     }
 
@@ -29,6 +32,10 @@ class AccessControl
     {
         if (! $this->isActive($user) || $this->isRemovedAccount($user) || ! $this->storeAllows($permission)) {
             return false;
+        }
+
+        if ($this->store->isLocked()) {
+            return $this->store->isViewOnly() && $this->isOwner($user) && PermissionCatalog::isViewing($permission);
         }
 
         // Server tools and owner-only settings: no role can carry them.
@@ -81,11 +88,21 @@ class AccessControl
             fn (string $permission) => PermissionCatalog::isGrantable($permission) && $this->allows($user, $permission)));
     }
 
-    /** Null when the route has no entry in the catalog: nobody may open it. */
-    public function allowsRoute(User $user, ?string $routeName): bool
+    /**
+     * A route with no entry in the catalog is refused for everyone.
+     *
+     * @param  bool  $reading  the request only asks for a page; a locked store never saves anything
+     */
+    public function allowsRoute(User $user, ?string $routeName, bool $reading = true): bool
     {
+        if ($routeName !== null && in_array($routeName, PermissionCatalog::STORE_OWNER, true)) {
+            return config('platform.enabled') && $this->isActive($user) && $this->isOwner($user);
+        }
+        if (! $reading && $this->store->isLocked()) {
+            return false;
+        }
         if ($routeName !== null && in_array($routeName, PermissionCatalog::ANY_STAFF, true)) {
-            return $this->isActive($user) && ! $this->isRemovedAccount($user);
+            return $this->isActive($user) && ! $this->isRemovedAccount($user) && ! $this->store->isLocked();
         }
 
         foreach (PermissionCatalog::forRoute($routeName) ?? [] as $permission) {
@@ -108,8 +125,9 @@ class AccessControl
         $list = [];
         foreach (Route::getRoutes()->getRoutes() as $route) {
             $name = $route->getName();
-            if (PermissionCatalog::forRoute($name) !== null || in_array($name, PermissionCatalog::ANY_STAFF, true)) {
-                $list[] = [array_values(array_diff($route->methods(), ['HEAD'])), $route->uri(), (int) $this->allowsRoute($user, $name)];
+            if (PermissionCatalog::forRoute($name) !== null || in_array($name, [...PermissionCatalog::ANY_STAFF, ...PermissionCatalog::STORE_OWNER], true)) {
+                $methods = array_values(array_diff($route->methods(), ['HEAD']));
+                $list[] = [$methods, $route->uri(), (int) $this->allowsRoute($user, $name, in_array('GET', $methods, true))];
             }
         }
 

@@ -24,6 +24,12 @@ class PermissionCatalog
      */
     public const OWNER_ONLY = ['settings.email'];
 
+    /**
+     * The subscription page: for the store owner only, and also while the store is locked. Not a
+     * permission, so nobody can remove it from a store or give it to a role. Platform only.
+     */
+    public const STORE_OWNER = ['admin.subscription.show', 'admin.subscription.pay'];
+
     /** Open to every active staff account: their own password. */
     public const ANY_STAFF = ['change_password', 'new_password'];
 
@@ -70,6 +76,14 @@ class PermissionCatalog
     public static function isGrantable(string $permission): bool
     {
         return self::has($permission) && ! self::isSystem($permission) && ! in_array($permission, self::OWNER_ONLY, true);
+    }
+
+    /** Only shows something; what the owner of an expired "view only" store keeps. Saving is refused by method. */
+    public static function isViewing(string $permission): bool
+    {
+        [$module, $action] = array_pad(explode('.', $permission, 2), 2, '');
+
+        return str_starts_with($action, 'view') || in_array($module, ['dashboard', 'reports'], true) || $permission === 'inventory.reports';
     }
 
     public static function label(string $permission): string

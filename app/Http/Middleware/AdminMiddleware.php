@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Access\AccessControl;
+use App\Models\User;
+use App\Subscriptions\CurrentStore;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -10,11 +12,12 @@ use Illuminate\Support\Facades\Auth;
 /**
  * The gate in front of every dashboard route: a logged-in, active staff account whose
  * store and role include the permission App\Access\PermissionCatalog lists for the route.
- * A route the catalog does not list is refused.
+ * A route the catalog does not list is refused. In a locked store the owner gets the
+ * subscription page (or, with "view only", pages to look at) and staff a short message.
  */
 class AdminMiddleware
 {
-    public function __construct(private readonly AccessControl $access)
+    public function __construct(private readonly AccessControl $access, private readonly CurrentStore $store)
     {
     }
 
@@ -33,8 +36,11 @@ class AdminMiddleware
         }
 
         $route = $request->route()?->getName();
-        if ($this->access->allowsRoute($user, $route)) {
+        if ($this->access->allowsRoute($user, $route, $request->isMethodSafe())) {
             return $next($request);
+        }
+        if ($this->store->isLocked()) {
+            return $this->locked($request, $user);
         }
 
         // After login everyone is sent to the dashboard; staff without it start on their first page.
@@ -43,6 +49,25 @@ class AdminMiddleware
         }
 
         return $this->refuse($request);
+    }
+
+    private function locked(Request $request, User $user)
+    {
+        $owner = $this->access->isOwner($user);
+        $viewOnly = $owner && $this->store->isViewOnly();
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json(['success' => false, 'message' => match (true) {
+                $viewOnly => 'Your store is in view only mode, so nothing can be saved.',
+                $owner => 'Your store is locked. Open My Subscription.',
+                default => 'This store is locked. Please contact your store admin.',
+            }], 403);
+        }
+
+        return match (true) {
+            $viewOnly => response()->view('backEnd.subscription.view-only', [], 403),
+            $owner => redirect()->route('admin.subscription.show'),
+            default => response()->view('backEnd.subscription.locked-staff', [], 403),
+        };
     }
 
     private function refuse(Request $request)
