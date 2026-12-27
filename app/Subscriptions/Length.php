@@ -30,11 +30,13 @@ final class Length
     {
         $date = CarbonImmutable::parse($day, 'UTC');
 
-        return match ($this->unit) {
+        $end = match ($this->unit) {
             'day' => $date->addDays($this->count),
             'month' => $date->addMonthsNoOverflow($this->count),
             'year' => $date->addYearsNoOverflow($this->count),
-        }->toDateString();
+        };
+
+        return $end->toDateString();
     }
 
     public function __toString(): string
