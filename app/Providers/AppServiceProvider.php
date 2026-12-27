@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // One current store per request or command (multi-store platform).
+        $this->app->singleton(\App\Platform\MerchantContext::class);
     }
 
     public function boot(): void

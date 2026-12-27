@@ -52,6 +52,11 @@ class StoreProvisioner
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            // The storefront layout reads one contacts row (contacts.id has no auto-increment).
+            $db->table('contacts')->insert([
+                'id' => 1, 'phone' => '', 'email' => '', 'address' => '', 'status' => 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
         } catch (Throwable $e) {
             $this->rollback($connection);
             throw $e;

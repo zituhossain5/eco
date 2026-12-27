@@ -63,10 +63,13 @@ class CreateMerchantTest extends TestCase
         $this->assertGreaterThan(0, $store->table('order_statuses')->count());
         $this->assertGreaterThan(0, $store->table('permissions')->count());
         $this->assertSame(['Admin', 'Salesman', 'Super Viser'], $store->table('roles')->orderBy('name')->pluck('name')->all());
-        foreach (['products', 'orders', 'customers', 'payment_gateways', 'courierapis', 'sms_gateways', 'contacts', 'social_media'] as $empty) {
+        foreach (['products', 'orders', 'customers', 'payment_gateways', 'courierapis', 'sms_gateways', 'social_media'] as $empty) {
             $this->assertSame(0, $store->table($empty)->count(), "{$empty} must start empty");
         }
         $this->assertSame('Shop B', $store->table('general_settings')->value('name'));
+        // The storefront layout reads one contacts row; the store fills it in later.
+        $this->assertSame(1, $store->table('contacts')->where('status', 1)->count());
+        $this->assertSame('', $store->table('contacts')->value('phone'));
 
         $owner = $store->table('users')->first();
         $this->assertSame('owner@shop-b.test', $owner->email);

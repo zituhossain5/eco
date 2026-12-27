@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // =================================================================
         $middleware->use([
             \App\Http\Middleware\TrustProxies::class,
+            // Multi-store platform: pick the store by domain before anything reads the
+            // database, cache or session (no-op while config platform.enabled is false)
+            \App\Http\Middleware\IdentifyMerchant::class,
             // 301s for retired URLs (config/seo_redirects.php), before routing
             \App\Http\Middleware\SeoRedirects::class,
             \Illuminate\Http\Middleware\HandleCors::class,
