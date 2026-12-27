@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
  *  - database/schema/store-schema.sql: every table and view, no data, plus the
  *    `migrations` rows so later migrations know what has already run;
  *  - database/schema/store-starter-data.sql: reference rows only (delivery areas,
- *    order statuses, permissions, the default staff roles). Never customers,
- *    orders, settings or credentials.
+ *    order statuses, the Admin role). Never customers, orders, settings or
+ *    credentials. Permissions and the other staff roles come from App\Access\StoreRoles.
  *
  * Re-run after any migration that changes the store schema, and commit both files.
  */
@@ -29,9 +29,7 @@ class DumpStoreSchema extends Command
         'thanas' => null,
         'legacy_district_areas' => null,
         'order_statuses' => null,
-        'permissions' => null,
-        'roles' => "guard_name = 'admin' AND name IN ('Admin', 'Super Viser', 'Salesman')",
-        'role_has_permissions' => "role_id IN (SELECT id FROM roles WHERE guard_name = 'admin' AND name IN ('Admin', 'Super Viser', 'Salesman'))",
+        'roles' => "guard_name = 'admin' AND name = 'Admin'",
     ];
 
     public function handle(): int

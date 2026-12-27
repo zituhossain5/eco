@@ -61,8 +61,8 @@ class CreateMerchantTest extends TestCase
         $this->assertSame(520, $store->table('thanas')->count());
         $this->assertSame(520, $store->table('upazilas')->count(), 'the upazilas view must exist');
         $this->assertGreaterThan(0, $store->table('order_statuses')->count());
-        $this->assertGreaterThan(0, $store->table('permissions')->count());
-        $this->assertSame(['Admin', 'Salesman', 'Super Viser'], $store->table('roles')->orderBy('name')->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(\App\Access\PermissionCatalog::storeNames(), $store->table('permissions')->pluck('name')->all());
+        $this->assertSame(['Accountant', 'Admin', 'Inventory Staff', 'Manager', 'Marketing', 'Order Processor'], $store->table('roles')->orderBy('name')->pluck('name')->all());
         foreach (['products', 'orders', 'customers', 'social_media'] as $empty) {
             $this->assertSame(0, $store->table($empty)->count(), "{$empty} must start empty");
         }

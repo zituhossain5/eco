@@ -2412,5 +2412,6 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (258, '2026_12_08_000001_add_hero_banner_placements', 173),
 (259, '2026_12_10_000001_add_button_colors_and_footer_logo_to_general_settings', 174),
 (260, '2026_12_26_100000_create_store_settings_table', 175),
-(261, '2026_12_26_100100_encrypt_store_secrets', 176);
+(261, '2026_12_26_100100_encrypt_store_secrets', 176),
+(262, '2026_12_27_000001_convert_staff_permissions', 177);
 SET FOREIGN_KEY_CHECKS=1;

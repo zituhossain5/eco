@@ -2,6 +2,7 @@
 
 namespace App\Platform;
 
+use App\Access\StoreRoles;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -11,7 +12,7 @@ use Throwable;
 /**
  * Builds a new, empty store database: the schema every store shares, the reference
  * rows a store needs to work (delivery areas, order statuses, permissions, the
- * three default staff roles) and its own general settings row. Nothing from
+ * ready-made staff roles) and its own general settings row. Nothing from
  * another store (orders, customers, credentials) is ever copied.
  *
  * Both files come from `php artisan store:dump-schema`.
@@ -72,6 +73,7 @@ class StoreProvisioner
                     $db->unprepared($statement);
                 }
             }
+            StoreRoles::install($db);
 
             $db->table('general_settings')->insert([
                 'name' => $storeName,
