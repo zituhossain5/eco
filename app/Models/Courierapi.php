@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrPlain;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -12,10 +13,10 @@ class Courierapi extends Model
 
     // Credentials are stored encrypted (App\Platform\SecretColumns).
     protected $casts = [
-        'api_key' => 'encrypted',
-        'secret_key' => 'encrypted',
-        'client_secret' => 'encrypted',
-        'password' => 'encrypted',
-        'token' => 'encrypted',
+        'api_key' => EncryptedOrPlain::class,
+        'secret_key' => EncryptedOrPlain::class,
+        'client_secret' => EncryptedOrPlain::class,
+        'password' => EncryptedOrPlain::class,
+        'token' => EncryptedOrPlain::class,
     ];
 }

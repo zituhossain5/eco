@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Platform\Platform;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 
@@ -97,11 +96,15 @@ class StoreSetting extends Model
         }
     }
 
-    /** Secret Pathao sends back on its webhook; per store, .env only while the platform is off. */
+    /**
+     * Header value Pathao expects back on its webhook. It is Pathao's fixed integration value, the
+     * same for every merchant, so a store without its own setting uses the config value even with
+     * the platform on.
+     */
     public static function pathaoWebhookSecret(): ?string
     {
         $saved = rescue(fn () => static::get('pathao_webhook_secret'), null, false);
 
-        return $saved ?: Platform::envFallback(config('courier_tracking.pathao_integration_header'));
+        return $saved ?: config('courier_tracking.pathao_integration_header');
     }
 }

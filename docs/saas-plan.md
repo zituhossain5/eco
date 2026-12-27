@@ -241,7 +241,7 @@ Choose one database instead if you expect hundreds of stores soon or your host c
 
 ### Tests
 
-Full suite on the test databases (2026-12-27): **310 tests, 1534 assertions, 57 errors, 17 failures.** The 74 failing tests are exactly the 74 that failed before Phase 1 (baseline 272 tests, 57 errors, 17 failures); none is new. They expect sample data the schema-only test copy does not have. The 38 new Phase 1 tests (`tests/Feature/Platform`) all pass: store per host with the same product slug, SKU, coupon and phone in two stores; other store's IDs give 404; admin of one store is not admin of the other; a copied session cookie is refused; cache, sitemap, robots.txt and mail settings per store; unknown and reserved hosts 404; platform database down gives 503; platform off behaves as before; new-store provisioning and rollback; `merchants:run`; secrets encrypted, never printed, kept when left blank.
+Full suite on the test databases (2026-12-27): **314 tests, 1549 assertions, 57 errors, 17 failures.** The 74 failing tests are exactly the 74 that failed before Phase 1 (baseline 272 tests, 57 errors, 17 failures); none is new. They expect sample data the schema-only test copy does not have. The 42 new Phase 1 tests (`tests/Feature/Platform`) all pass: store per host with the same product slug, SKU, coupon and phone in two stores; other store's IDs give 404; admin of one store is not admin of the other; a copied session cookie is refused; cache, sitemap, robots.txt and mail settings per store; unknown and reserved hosts 404; platform database down gives 503; platform off behaves as before; new-store provisioning and rollback; `merchants:run`; secrets encrypted, never printed, kept when left blank; old plain-text secrets still readable; webhook secrets differ per store.
 
 Checked by hand on this PC through Apache: `eco.localhost` and `ecoearth.saas.localhost` show Eco Earth BD; `demo.saas.localhost` is an empty store and gives 404 for an Eco product; `x.saas.localhost`, `admin.saas.localhost` and `saas.localhost` give 404; a demo admin session is refused at Eco Earth; each store's `/robots.txt` and `/sitemap.xml` are its own. Every table in local `sass_eco` has the same row count as before Phase 1, apart from `migrations` (+2) and the new `store_settings`.
 
@@ -252,7 +252,8 @@ Checked by hand on this PC through Apache: `eco.localhost` and `ecoearth.saas.lo
 - A secret cannot be cleared by emptying its field (empty means "keep"). Type a new value instead.
 - `courierapis`, `payment_gateways`, `sms_gateways` and `google_tag_managers` use the old MyISAM engine, which ignores transactions. Converting them to InnoDB is a schema change; not done without your yes.
 - The home page still has cat-shop default text from the old theme ("Cat Food, Litter & Accessories", "How is Your Cat Doing?") when a store has no SEO title. Eco Earth BD has its own title, so it is not affected; new stores are. Proposed for Phase 1b.
-- `config/mail.php` still has a third-party default mail server (`mail.digitaltoolsbd.com`), and `config/courier_tracking.php` has a hard-coded Pathao secret as default. Both are unchanged; the Pathao secret should be rotated with Pathao and moved to the store settings.
+- `config/mail.php` still has a third-party default mail server (`mail.digitaltoolsbd.com`); unchanged. The Pathao integration header in `config/courier_tracking.php` is Pathao's fixed value (the same for every merchant), so every store sends it back unless it has its own setting.
+- **Before a second real store (blockers, planned for Phase 2):** the Error Log page shows the one shared server log, which includes courier webhook payloads with customer names, phones and addresses, to every store's admin. It must become system-admin only. (Courier webhook secrets are already per store: new stores get their own RedX token and Pathao signature; Eco Earth BD keeps the ones already registered.)
 - Upload folders, the Clear Cache button and Google/Facebook login are shared on purpose for now (see "Not in Phase 1" in the detailed plan).
 
 ### Production steps (Eco Earth BD only; do not add a second real store before Phase 6)
@@ -276,6 +277,7 @@ Needs SSH on the cPanel account. Run everything in the folder the site is deploy
 6. **Over SSH, in this order:**
    ```
    php artisan config:clear
+   php artisan cache:clear
    php artisan migrate --force
    php artisan migrate --database=platform --path=database/migrations/platform --force
    php artisan merchant:create ecoearth "Eco Earth BD" --database=<eco database name> --domain=<site domain> --domain=www.<site domain> --domain=ecoearth.mamunshaque.com --existing
@@ -298,11 +300,15 @@ Needs SSH on the cPanel account. Run everything in the folder the site is deploy
    - A courier webhook arrives (or "Check status" works) after the next courier update.
    - The cron line for `schedule:run` stays as it is.
 
-**Rollback** (if a check fails):
+**Rollback** (if a check fails). Go down the steps only as far as needed; steps 1 and 2 lose no orders.
 
-1. `php artisan down`
-2. Set `PLATFORM_ENABLED=false` in `.env`.
-3. Restore the database from the step 1 backup (phpMyAdmin → select the database → drop all tables → Import). The restore is needed because the old code cannot read the encrypted secrets.
-4. Put the previous commit back: `git checkout <commit from step 1>` in the deploy folder (or redeploy it from cPanel).
-5. Put back the `.env` from step 1, then `php artisan config:clear` and `php artisan up`.
-6. The `<prefix>_platform` database can stay; the old code does not use it.
+1. **Switch the platform off:** set `PLATFORM_ENABLED=false` in `.env`, then `php artisan config:clear`. The new code keeps working as one store and still reads the encrypted secrets. Users are logged out once more.
+2. **Put the old code back without losing orders:**
+   ```
+   php artisan down
+   php artisan migrate:rollback --force
+   ```
+   First check `php artisan migrate:status`: the highest batch number must hold only `2026_12_26_100000_create_store_settings_table` and `2026_12_26_100100_encrypt_store_secrets`. This undoes only that batch (step 6): it decrypts the secrets back to plain text and removes `store_settings`. Then, in `~/repositories/eco` (the cPanel repository; the deployed folder is not a git repository): `git checkout <commit from step 1>`, and in cPanel → Git Version Control → Deploy HEAD Commit. Your deploy copies files but never deletes them, so the Phase 1 files stay on disk unused. Put back `robots.txt` from the step 1 file backup, then `php artisan config:clear` and `php artisan up`. Afterwards `git checkout master` in `~/repositories/eco` again.
+3. **Last resort, loses orders placed since step 7:** restore the database from the step 1 backup (phpMyAdmin → select the database → drop all tables → Import), and the `.env` from step 1, then do the code part of step 2.
+
+The `<prefix>_platform` database can stay in every case; the old code does not use it.

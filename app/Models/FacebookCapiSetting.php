@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrPlain;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,7 +14,7 @@ class FacebookCapiSetting extends Model
 
     // Stored encrypted (App\Platform\SecretColumns).
     protected $casts = [
-        'access_token' => 'encrypted',
+        'access_token' => EncryptedOrPlain::class,
     ];
 }
 

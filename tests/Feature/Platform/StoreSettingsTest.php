@@ -160,6 +160,8 @@ class StoreSettingsTest extends TestCase
         $this->onStore('a', fn () => StoreSetting::put('pathao_webhook_secret', 'pathao-a'));
 
         $this->assertSame('pathao-a', $this->onStore('a', fn () => StoreSetting::pathaoWebhookSecret()));
-        $this->assertNull($this->onStore('b', fn () => StoreSetting::pathaoWebhookSecret()));
+        // The integration header is Pathao's fixed value, the same for every merchant: a store
+        // without its own setting still sends it back, or Pathao's integration test fails.
+        $this->assertSame('env-pathao', $this->onStore('b', fn () => StoreSetting::pathaoWebhookSecret()));
     }
 }

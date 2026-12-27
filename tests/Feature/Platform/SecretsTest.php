@@ -81,6 +81,25 @@ class SecretsTest extends TestCase
         });
     }
 
+    public function test_plain_text_secret_is_read_without_crashing(): void
+    {
+        $this->onStore('a', function () {
+            $rows = [
+                [Courierapi::class, 'courierapis', ['type' => 'steadfast'], 'api_key'],
+                [PaymentGateway::class, 'payment_gateways', ['type' => 'bkash'], 'app_key'],
+                [SmsGateway::class, 'sms_gateways', [], 'api_key'],
+                [\App\Models\FacebookCapiSetting::class, 'facebook_capi_settings', [], 'access_token'],
+                [\App\Models\FacebookPageSetting::class, 'facebook_page_settings', [], 'page_access_token'],
+                [\App\Models\AdsAnalyticsSetting::class, 'ads_analytics_settings', ['platform' => 'tiktok'], 'access_token'],
+            ];
+            foreach ($rows as [$model, $table, $extra, $column]) {
+                // e.g. pasted in through phpMyAdmin, or left by an interrupted encryption run
+                $id = DB::table($table)->insertGetId($extra + [$column => 'typed-in-plain']);
+                $this->assertSame('typed-in-plain', $model::find($id)->{$column}, $table);
+            }
+        });
+    }
+
     public function test_blank_secret_field_keeps_stored_value(): void
     {
         $admin = $this->onStore('a', fn () => $this->makeAdmin('admin@a.test'));

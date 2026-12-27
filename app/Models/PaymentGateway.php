@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrPlain;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -12,9 +13,9 @@ class PaymentGateway extends Model
 
     // Credentials are stored encrypted (App\Platform\SecretColumns).
     protected $casts = [
-        'app_key' => 'encrypted',
-        'app_secret' => 'encrypted',
-        'password' => 'encrypted',
+        'app_key' => EncryptedOrPlain::class,
+        'app_secret' => EncryptedOrPlain::class,
+        'password' => EncryptedOrPlain::class,
     ];
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrPlain;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -24,10 +25,10 @@ class AdsAnalyticsSetting extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
-        'access_token' => 'encrypted',
-        'app_secret' => 'encrypted',
-        'client_secret' => 'encrypted',
-        'refresh_token' => 'encrypted',
+        'access_token' => EncryptedOrPlain::class,
+        'app_secret' => EncryptedOrPlain::class,
+        'client_secret' => EncryptedOrPlain::class,
+        'refresh_token' => EncryptedOrPlain::class,
         'extra_config' => 'array',
     ];
 
