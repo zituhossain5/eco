@@ -27,9 +27,9 @@
       <div class="card-body">
         <div class="row g-2">
           <div class="col-md-6"><label>Ad Account ID (act_123456)</label><input type="text" name="facebook_ad_account_id" class="form-control" value="{{ optional($settings['facebook'] ?? null)->ad_account_id ?? '' }}" placeholder="act_1234567890"></div>
-          <div class="col-md-6"><label>Access Token</label><input type="password" name="facebook_access_token" class="form-control" value="{{ optional($settings['facebook'] ?? null)->access_token ?? '' }}" placeholder="Long-lived token"></div>
+          <div class="col-md-6"><label>Access Token</label><x-admin.secret-input name="facebook_access_token" class="form-control" :saved="filled(optional($settings['facebook'] ?? null)->access_token)" placeholder="Long-lived token" /></div>
           <div class="col-md-6"><label>App ID</label><input type="text" name="facebook_app_id" class="form-control" value="{{ optional($settings['facebook'] ?? null)->app_id ?? '' }}"></div>
-          <div class="col-md-6"><label>App Secret</label><input type="password" name="facebook_app_secret" class="form-control" value="{{ optional($settings['facebook'] ?? null)->app_secret ?? '' }}"></div>
+          <div class="col-md-6"><label>App Secret</label><x-admin.secret-input name="facebook_app_secret" class="form-control" :saved="filled(optional($settings['facebook'] ?? null)->app_secret)" /></div>
         </div>
         <small class="text-muted">Facebook Developers → App → Marketing API → System User Token or User Access Token</small>
       </div>
@@ -48,8 +48,8 @@
         <div class="row g-2">
           <div class="col-md-6"><label>Customer ID (123-456-7890)</label><input type="text" name="google_ad_account_id" class="form-control" value="{{ optional($settings['google'] ?? null)->ad_account_id ?? '' }}" placeholder="1234567890"></div>
           <div class="col-md-6"><label>Client ID</label><input type="text" name="google_client_id" class="form-control" value="{{ optional($settings['google'] ?? null)->client_id ?? '' }}"></div>
-          <div class="col-md-6"><label>Client Secret</label><input type="password" name="google_client_secret" class="form-control" value="{{ optional($settings['google'] ?? null)->client_secret ?? '' }}"></div>
-          <div class="col-md-6"><label>Refresh Token</label><input type="text" name="google_refresh_token" class="form-control" value="{{ optional($settings['google'] ?? null)->refresh_token ?? '' }}" placeholder="1//..."></div>
+          <div class="col-md-6"><label>Client Secret</label><x-admin.secret-input name="google_client_secret" class="form-control" :saved="filled(optional($settings['google'] ?? null)->client_secret)" /></div>
+          <div class="col-md-6"><label>Refresh Token</label><x-admin.secret-input name="google_refresh_token" class="form-control" :saved="filled(optional($settings['google'] ?? null)->refresh_token)" placeholder="1//..." /></div>
         </div>
         <small class="text-muted">Google Cloud Console → OAuth 2.0 credentials. Application verification required for Google Ads API.</small>
       </div>
@@ -67,7 +67,7 @@
       <div class="card-body">
         <div class="row g-2">
           <div class="col-md-6"><label>Advertiser ID</label><input type="text" name="tiktok_advertiser_id" class="form-control" value="{{ optional($settings['tiktok'] ?? null)->ad_account_id ?? '' }}" placeholder="1234567890123456789"></div>
-          <div class="col-md-6"><label>Access Token</label><input type="password" name="tiktok_access_token" class="form-control" value="{{ optional($settings['tiktok'] ?? null)->access_token ?? '' }}"></div>
+          <div class="col-md-6"><label>Access Token</label><x-admin.secret-input name="tiktok_access_token" class="form-control" :saved="filled(optional($settings['tiktok'] ?? null)->access_token)" /></div>
         </div>
         <small class="text-muted">TikTok for Business → Tools → API → Create Access Token</small>
       </div>

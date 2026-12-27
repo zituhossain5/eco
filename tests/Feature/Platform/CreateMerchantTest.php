@@ -63,10 +63,23 @@ class CreateMerchantTest extends TestCase
         $this->assertGreaterThan(0, $store->table('order_statuses')->count());
         $this->assertGreaterThan(0, $store->table('permissions')->count());
         $this->assertSame(['Admin', 'Salesman', 'Super Viser'], $store->table('roles')->orderBy('name')->pluck('name')->all());
-        foreach (['products', 'orders', 'customers', 'payment_gateways', 'courierapis', 'sms_gateways', 'social_media'] as $empty) {
+        foreach (['products', 'orders', 'customers', 'social_media'] as $empty) {
             $this->assertSame(0, $store->table($empty)->count(), "{$empty} must start empty");
         }
         $this->assertSame('Shop B', $store->table('general_settings')->value('name'));
+        // The payment, courier and SMS settings pages read one row per gateway: blank, switched off, no credentials.
+        $this->assertSame(['aamarpay', 'bkash', 'shurjopay', 'uddoktapay'], $store->table('payment_gateways')->orderBy('type')->pluck('type')->all());
+        $this->assertSame(['pathao', 'redx', 'steadfast'], $store->table('courierapis')->orderBy('type')->pluck('type')->all());
+        $this->assertSame(1, $store->table('sms_gateways')->count());
+        foreach (\App\Platform\SecretColumns::COLUMNS as $table => $columns) {
+            foreach ($store->table($table)->get() as $row) {
+                foreach ($columns as $column) {
+                    $this->assertNull($row->{$column} ?? null, "{$table}.{$column} must start blank");
+                }
+                $this->assertEquals(0, $row->status ?? 0, "{$table} must start switched off");
+            }
+        }
+
         // The storefront layout reads one contacts row; the store fills it in later.
         $this->assertSame(1, $store->table('contacts')->where('status', 1)->count());
         $this->assertSame('', $store->table('contacts')->value('phone'));

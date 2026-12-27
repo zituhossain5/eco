@@ -524,8 +524,7 @@
                         <div class="sms-pro-grid2">
                             <div>
                                 <label class="sms-pro-lbl">API Key <span class="text-danger">*</span></label>
-                                <input type="text" class="sms-pro-inp" name="api_key" value="{{ $sms->api_key }}"
-                                       placeholder="" required autocomplete="off">
+                                <x-admin.secret-input class="sms-pro-inp" name="api_key" :saved="filled($sms?->api_key)" required />
                                 <div class="sms-pro-hint">bulksmsbd.net → My Account → API</div>
                             </div>
                             <div>

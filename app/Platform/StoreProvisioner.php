@@ -29,6 +29,36 @@ class StoreProvisioner
     }
 
     /** Loads schema, starter rows and the settings row. On failure, drops what it created and rethrows. */
+    /**
+     * The payment, courier and SMS settings pages read one row per gateway.
+     * Each starts switched off with no credentials; the store owner fills them in.
+     */
+    private function insertBlankGateways(\Illuminate\Database\Connection $db): void
+    {
+        $now = ['created_at' => now(), 'updated_at' => now()];
+
+        foreach (['bkash', 'shurjopay', 'uddoktapay', 'aamarpay'] as $type) {
+            $db->table('payment_gateways')->insert(['type' => $type, 'status' => 0] + $now);
+        }
+        foreach (['steadfast', 'pathao', 'redx'] as $type) {
+            $db->table('courierapis')->insert(['type' => $type, 'status' => 0] + $now);
+        }
+        // Same fixed BulkSMSBD settings the SMS page saves (ApiIntegrationController::sms_update).
+        $db->table('sms_gateways')->insert([
+            'gateway_name' => 'BulkSMSBD',
+            'url' => 'http://bulksmsbd.net/api/smsapi',
+            'method' => 'GET',
+            'param_api_key' => 'api_key',
+            'param_phone' => 'number',
+            'param_message' => 'message',
+            'param_senderid' => 'senderid',
+            'extra_params' => '{"type":"text"}',
+            'success_check' => '202',
+            'auth_type' => 'none',
+            'status' => 0,
+        ] + $now);
+    }
+
     public function provision(string $connection, string $storeName): void
     {
         $db = DB::connection($connection);
@@ -57,6 +87,8 @@ class StoreProvisioner
                 'id' => 1, 'phone' => '', 'email' => '', 'address' => '', 'status' => 1,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+
+            $this->insertBlankGateways($db);
         } catch (Throwable $e) {
             $this->rollback($connection);
             throw $e;

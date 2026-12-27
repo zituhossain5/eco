@@ -16,6 +16,7 @@ class FacebookPageSetting extends Model
 
     protected $casts = [
         'auto_post_new_products' => 'boolean',
+        'page_access_token' => 'encrypted',
     ];
 
     public static function firstOrCreate(): self

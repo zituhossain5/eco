@@ -24,6 +24,10 @@ class AdsAnalyticsSetting extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
+        'access_token' => 'encrypted',
+        'app_secret' => 'encrypted',
+        'client_secret' => 'encrypted',
+        'refresh_token' => 'encrypted',
         'extra_config' => 'array',
     ];
 

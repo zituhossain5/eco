@@ -128,8 +128,8 @@ trait UsesTwoStores
         $this->ensureDatabase(self::STORE_B_DB);
         $source = config('database.connections.mysql.database');
         // Creating ~130 tables takes minutes on some machines: rebuild only when the
-        // table count shows store B is missing or out of date.
-        if (self::$storeBReady || $this->objectCount(self::STORE_B_DB) === $this->objectCount($source)) {
+        // column definitions show store B is missing or out of date.
+        if (self::$storeBReady || $this->schemaFingerprint(self::STORE_B_DB) === $this->schemaFingerprint($source)) {
             self::$storeBReady = true;
 
             return;

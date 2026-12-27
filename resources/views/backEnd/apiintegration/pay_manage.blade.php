@@ -162,18 +162,18 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Password</label>
-                                <input type="text" class="form-control" name="password" value="{{ $bkash->password }}" required />
+                                <x-admin.secret-input class="form-control" name="password" :saved="filled($bkash?->password)" required />
                             </div>
                         </div>
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">App Key</label>
-                                <input type="text" class="form-control" name="app_key" value="{{ $bkash->app_key }}" required />
+                                <x-admin.secret-input class="form-control" name="app_key" :saved="filled($bkash?->app_key)" required />
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">App Secret</label>
-                                <input type="text" class="form-control" name="app_secret" value="{{ $bkash->app_secret }}" required />
+                                <x-admin.secret-input class="form-control" name="app_secret" :saved="filled($bkash?->app_secret)" required />
                             </div>
                         </div>
 
@@ -231,7 +231,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Password</label>
-                                <input type="text" class="form-control" name="password" value="{{ $shurjopay->password }}" required />
+                                <x-admin.secret-input class="form-control" name="password" :saved="filled($shurjopay?->password)" required />
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Base URL</label>
@@ -287,7 +287,7 @@
                         
                         <div class="mb-3">
                             <label class="form-label">API Key</label>
-                            <input type="text" class="form-control" name="app_key" value="{{ $uddoktapay->app_key ?? '' }}" placeholder="UDDOKTAPAY_API_KEY" required />
+                            <x-admin.secret-input class="form-control" name="app_key" :saved="filled($uddoktapay?->app_key)" placeholder="UDDOKTAPAY_API_KEY" required />
                         </div>
 
                         <div class="mb-4">
@@ -334,13 +334,13 @@
                         
                         <div class="mb-3">
                             <label class="form-label">Store ID</label>
-                            <input type="text" class="form-control" name="app_key" value="{{ $aamarpay->app_key ?? '' }}" placeholder="aamarpaytest (Sandbox)" required />
+                            <x-admin.secret-input type="text" class="form-control" name="app_key" :saved="filled($aamarpay?->app_key)" placeholder="aamarpaytest (Sandbox)" required />
                             <small class="text-muted">Store ID is stored in App Key field</small>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Signature Key</label>
-                            <input type="text" class="form-control" name="app_secret" value="{{ $aamarpay->app_secret ?? '' }}" placeholder="dbb74894e82415a2f7ff0ec3a97e4183 (Sandbox)" required />
+                            <x-admin.secret-input class="form-control" name="app_secret" :saved="filled($aamarpay?->app_secret)" placeholder="dbb74894e82415a2f7ff0ec3a97e4183 (Sandbox)" required />
                             <small class="text-muted">Signature Key is stored in App Secret field</small>
                         </div>
 

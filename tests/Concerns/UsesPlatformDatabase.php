@@ -60,6 +60,18 @@ trait UsesPlatformDatabase
         )->c;
     }
 
+    /** Changes when any table, view, column or column type differs. */
+    protected function schemaFingerprint(string $database): string
+    {
+        $platform = DB::connection('platform');
+        $platform->statement('SET SESSION group_concat_max_len = 16777216');
+
+        return (string) $platform->selectOne(
+            "SELECT MD5(GROUP_CONCAT(CONCAT_WS(':', TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE) ORDER BY TABLE_NAME, ORDINAL_POSITION SEPARATOR ',')) AS f FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ?",
+            [$database]
+        )->f;
+    }
+
     /** Tables and views. */
     protected function objectCount(string $database): int
     {

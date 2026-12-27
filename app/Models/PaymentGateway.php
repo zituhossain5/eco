@@ -10,6 +10,13 @@ class PaymentGateway extends Model
     use HasFactory;
      protected $guarded = [];
 
+    // Credentials are stored encrypted (App\Platform\SecretColumns).
+    protected $casts = [
+        'app_key' => 'encrypted',
+        'app_secret' => 'encrypted',
+        'password' => 'encrypted',
+    ];
+
     /**
      * UddoktaPay API key and URL of the current store: its uddoktapay row (saved on the
      * Payment Gateway page). .env is only a fallback while the site runs as one store.

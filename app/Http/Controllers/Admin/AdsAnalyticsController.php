@@ -153,24 +153,30 @@ class AdsAnalyticsController extends Controller
 
             $setting = AdsAnalyticsSetting::firstOrNew(['platform' => $platform]);
             $setting->is_active = $isActive;
+            $secrets = [];
 
             if ($platform === 'facebook') {
-                $setting->access_token = $request->input("{$prefix}access_token");
                 $setting->ad_account_id = $request->input("{$prefix}ad_account_id");
                 $setting->app_id = $request->input("{$prefix}app_id");
-                $setting->app_secret = $request->input("{$prefix}app_secret");
+                $secrets = ['access_token', 'app_secret'];
             }
 
             if ($platform === 'google') {
                 $setting->ad_account_id = $request->input("{$prefix}ad_account_id"); // Customer ID
                 $setting->client_id = $request->input("{$prefix}client_id");
-                $setting->client_secret = $request->input("{$prefix}client_secret");
-                $setting->refresh_token = $request->input("{$prefix}refresh_token");
+                $secrets = ['client_secret', 'refresh_token'];
             }
 
             if ($platform === 'tiktok') {
-                $setting->access_token = $request->input("{$prefix}access_token");
                 $setting->ad_account_id = $request->input("{$prefix}advertiser_id");
+                $secrets = ['access_token'];
+            }
+
+            // Secret fields come back blank unless the admin typed a new value: keep the saved one.
+            foreach ($secrets as $field) {
+                if ($request->filled("{$prefix}{$field}")) {
+                    $setting->{$field} = $request->input("{$prefix}{$field}");
+                }
             }
 
             $setting->save();

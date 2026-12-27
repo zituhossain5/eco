@@ -31,22 +31,24 @@ class FacebookCapiSettingController extends Controller
      */
     public function update(Request $request)
     {
+        $setting = FacebookCapiSetting::first();
+
         $request->validate([
             'pixel_id'        => 'required|string|max:255',
-            'access_token'    => 'required|string',
+            // The saved token is never shown; a blank field keeps it.
+            'access_token'    => filled($setting?->access_token) ? 'nullable|string' : 'required|string',
             'test_event_code' => 'nullable|string|max:255',
             'status'          => 'nullable|boolean',
         ]);
 
         $data = [
             'pixel_id'        => $request->pixel_id,
-            'access_token'    => $request->access_token,
+            'access_token'    => filled($request->access_token) ? $request->access_token : $setting?->access_token,
             'test_event_code' => $request->test_event_code,
             'status'          => $request->has('status') ? 1 : 0,
         ];
 
-        // Use firstOrCreate to ensure only one record exists
-        $setting = FacebookCapiSetting::first();
+        // Only one record exists
         if ($setting) {
             $setting->update($data);
         } else {

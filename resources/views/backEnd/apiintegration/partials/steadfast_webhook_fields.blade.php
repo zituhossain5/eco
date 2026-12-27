@@ -25,17 +25,15 @@
 <div class="mb-3">
     <label class="form-label">Webhook Bearer Token</label>
     <div class="input-group">
-        <input type="text" class="form-control @error('token') is-invalid @enderror"
-               name="token" id="steadfast_webhook_token"
-               value="{{ $steadfast->token ?? '' }}"
+        <x-admin.secret-input type="text" name="token" id="steadfast_webhook_token" :saved="filled($steadfast?->token)"
                placeholder="Authorization: Bearer {token}"
-               autocomplete="off" />
+               :class="'form-control'.($errors->has('token') ? ' is-invalid' : '')" />
         <button type="button" class="btn btn-outline-primary" id="generate_steadfast_webhook_token" title="নতুন টোকেন">
             <i class="fe-refresh-cw"></i>
         </button>
     </div>
     <small class="text-muted small-hint d-block mt-1">
-        Steadfast-এ <strong>Authorization: Bearer {token}</strong> হেডারে একই মান দিন। খালি রাখলে যাচাই বন্ধ (প্রোডাকশনে ব্যবহার করবেন না)।
+        Steadfast-এ <strong>Authorization: Bearer {token}</strong> হেডারে একই মান দিন। সেভ করা টোকেন আর দেখানো হয় না; খালি রাখলে আগেরটাই থাকবে। বদলাতে নতুন টোকেন বানিয়ে Steadfast-এ বসান, তারপর সেভ করুন।
     </small>
     @error('token')
         <div class="invalid-feedback d-block">{{ $message }}</div>

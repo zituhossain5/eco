@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Http;
 use App\Models\Order;
 use App\Services\BdCourierService;
+use App\Support\SecretInput;
 
 class ApiIntegrationController extends Controller
 {
@@ -34,7 +35,8 @@ class ApiIntegrationController extends Controller
    public function pay_update(Request $request)
 {
     $update_data = \App\Models\PaymentGateway::find($request->id);
-    $input = $request->all();
+    // Secret fields come back blank unless the admin typed a new value: keep the saved one.
+    $input = SecretInput::keepIfBlank($request->all(), ['app_key', 'app_secret', 'password']);
     $input['status'] = $request->status ? 1 : 0;
     $update_data->update($input);
     // UddoktaPay reads app_key and base_url from this row (PaymentGateway::uddoktaPayCredentials);
@@ -73,7 +75,7 @@ public function sms_update(Request $request)
         'success_check'  => '202',
         'auth_type'      => 'none',
         // User-configurable fields
-        'api_key'        => $request->api_key,
+        'api_key'        => filled($request->api_key) ? $request->api_key : $sms->api_key,
         'senderid'       => $request->senderid ?? '',
         'serderid'       => $request->senderid ?? '',
         'admin_phone'    => $request->admin_phone_list ?? '',
@@ -460,7 +462,8 @@ public function sms_toggle_field(Request $request)
     {
       
         $update_data = Courierapi::find($request->id);
-        $input = $request->all();
+        // Secret fields come back blank unless the admin typed a new value: keep the saved one.
+        $input = SecretInput::keepIfBlank($request->all(), ['api_key', 'secret_key', 'client_secret', 'password', 'token']);
         $input['status'] = $request->status?1:0;
         
         // Only include webhook_url if column exists
@@ -469,7 +472,8 @@ public function sms_toggle_field(Request $request)
         }
         
         // Pathao এর জন্য token auto-generate
-        if($update_data->type == 'pathao' && !empty($input['client_id']) && !empty($input['client_secret'])){
+        $clientSecret = $input['client_secret'] ?? $update_data->client_secret;
+        if($update_data->type == 'pathao' && !empty($input['client_id']) && !empty($clientSecret)){
             try {
                 // Clean up URL
                 $apiUrl = $input['url'] ?? 'https://api-hermes.pathao.com';
@@ -478,11 +482,11 @@ public function sms_toggle_field(Request $request)
                 
                 // Get username and password
                 $username = $input['username'] ?? null;
-                $password = $input['password'] ?? null;
+                $password = $input['password'] ?? $update_data->password;
                 
                 $tokenResponse = $this->generatePathaoToken(
                     $input['client_id'], 
-                    $input['client_secret'], 
+                    $clientSecret, 
                     $apiUrl,
                     $username,
                     $password
