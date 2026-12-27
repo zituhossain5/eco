@@ -217,7 +217,11 @@ Choose one database instead if you expect hundreds of stores soon or your host c
 1. **Database design: a separate database per store**, plus one central platform database. About 10 stores expected in the first year.
 2. **Hosting: get SSH and wildcard subdomains on the cPanel account before going live.** Platform domain: **mamunshaque.com**. Stores get `<store>.mamunshaque.com`. The system admin panel gets its own address on the same domain, fixed in Phase 4 (proposed: `admin.mamunshaque.com`). ecoearthbd.com stays as Eco Earth BD's own domain.
 3. **Vendor, reseller and mobile app: remove them from the site completely.** This changes the recommendation. It is done as its own step, Phase 1b, after Phase 1. Their code, routes, menus and screens are removed. Their tables and data stay until decided separately, because dropping tables is a schema change that needs the owner's yes. The courier webhooks and payment callbacks in `routes/api.php` stay.
-4. **Eco Earth BD gets an end date** (not "no end date"). The rest of question 4 (who becomes store owner, and a separate system admin login) is asked again in plain words, because it was unclear. It is needed only from Phase 2, so Phase 1 does not wait for it.
+4. **Eco Earth BD gets an end date** (not "no end date"). Answered in plain words on 2026-12-27:
+   - **End date: 1 year from the launch date.** Launch date = the day the live site is switched to the platform (`PLATFORM_ENABLED=true` on production). The subscription row is `starts_on` = launch date, `ends_on` = launch date + 1 year.
+   - **When it ends: admins can only view** (read-only store admin, no saving), **and they get a reminder** before the end date. The shop front behaviour and the reminder days follow the Phase 2 store-lock rules.
+   - **Today's main admin login (user #1) becomes Eco Earth BD's store owner.**
+   - **The company gets its own separate system admin logins**, kept in the platform database and used on the system admin panel, not inside any store. Proposed with it: remove the hidden `/super/7575` login; to be confirmed by the owner before Phase 2.
 
 ## 11. Order of work
 
