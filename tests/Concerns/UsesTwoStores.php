@@ -2,12 +2,18 @@
 
 namespace Tests\Concerns;
 
+use App\Models\Category;
 use App\Models\Platform\Merchant;
+use App\Models\Product;
+use App\Models\Productimage;
+use App\Models\User;
 use App\Platform\MerchantContext;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 /**
  * Two stores on the platform, for isolation tests:
@@ -20,7 +26,7 @@ trait UsesTwoStores
 {
     use UsesPlatformDatabase;
 
-    protected const STORE_B_DB = 'bilaigho_store_b_testing';
+    public const STORE_B_DB = 'bilaigho_store_b_testing';
 
     protected Merchant $storeA;
 
@@ -74,6 +80,7 @@ trait UsesTwoStores
         foreach ([$this->storeA->id, $this->storeB->id] as $id) {
             File::deleteDirectory(storage_path("framework/cache/data/merchants/{$id}"));
             File::deleteDirectory(storage_path("framework/sessions/merchants/{$id}"));
+            File::delete(storage_path("app/sitemaps/{$id}.xml"));
         }
         $this->emptyPlatformTables();
     }
@@ -93,6 +100,27 @@ trait UsesTwoStores
         $this->onStore($store, fn () => null);
 
         return $this->actingAs($user, 'admin');
+    }
+
+    /** A visible product (with category and image) in the current store. */
+    protected function makeProduct(string $name, string $slug = 'same-slug', string $code = 'SKU-1'): Product
+    {
+        $category = Category::create(['name' => 'Tea', 'slug' => 'tea-'.Str::lower(Str::random(6)), 'parent_id' => 0, 'status' => 1]);
+        $product = Product::create([
+            'name' => $name, 'slug' => $slug, 'category_id' => $category->id, 'product_code' => $code,
+            'purchase_price' => 10, 'new_price' => 20, 'stock' => 5, 'status' => 1, 'approval_status' => 'approved',
+        ]);
+        Productimage::create(['product_id' => $product->id, 'image' => 'public/uploads/product/test-image.jpg', 'image_alt' => $name]);
+
+        return $product;
+    }
+
+    protected function makeAdmin(string $email): User
+    {
+        $admin = User::create(['name' => 'Admin', 'email' => $email, 'password' => bcrypt('secret-pass'), 'status' => 1]);
+        $admin->assignRole(Role::findOrCreate('Admin', 'admin'));
+
+        return $admin;
     }
 
     private function buildStoreB(): void

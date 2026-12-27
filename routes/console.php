@@ -39,8 +39,13 @@ try {
     $courierCron = null;
 }
 
+// Multi-store platform: per-store jobs run once for each active store (merchants:run), on that
+// store's database and settings. The courier frequency below still comes from the .env database's
+// cron_job_settings for every store; backups stay on the .env database (Eco Earth BD) for now.
+$perStore = fn (string $command): string => config('platform.enabled') ? 'merchants:run "'.$command.'"' : $command;
+
 // Daily sitemap rebuild; model saves also rebuild it (App\Observers\SitemapObserver).
-Schedule::command('sitemap:generate')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command($perStore('sitemap:generate'))->dailyAt('03:15')->withoutOverlapping();
 
 if (config('backups.drive.enabled')) {
     Schedule::command('backup:database-to-drive')
@@ -57,14 +62,14 @@ Artisan::command('backup:prune-local', function () {
 Schedule::command('backup:prune-local')->hourly()->withoutOverlapping();
 
 // Courier tracking: drop raw webhook/API payloads after the retention period (events stay).
-Schedule::command('courier:prune-payloads')->dailyAt('03:45')->withoutOverlapping();
+Schedule::command($perStore('courier:prune-payloads'))->dailyAt('03:45')->withoutOverlapping();
 
 $courierEnabled = $courierCron ? (bool) $courierCron->is_enabled          : true;
 $courierFreq    = $courierCron ? (int) $courierCron->frequency_minutes    : 10;
 $courierLimit   = $courierCron ? (int) $courierCron->order_limit           : 50;
 
 if ($courierEnabled) {
-    $job = Schedule::command("courier:check-status --limit={$courierLimit}")
+    $job = Schedule::command($perStore("courier:check-status --limit={$courierLimit}"))
         ->withoutOverlapping()   // never run two batches at once
         ->runInBackground();
 

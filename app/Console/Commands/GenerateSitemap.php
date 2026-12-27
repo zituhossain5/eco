@@ -9,11 +9,11 @@ class GenerateSitemap extends Command
 {
     protected $signature = 'sitemap:generate';
 
-    protected $description = 'Rebuild sitemap.xml (project root) from the live products, categories, blogs and pages';
+    protected $description = 'Rebuild this store's sitemap.xml (served at /sitemap.xml) from the live products, categories, blogs and pages';
 
     public function handle(SitemapService $sitemap): int
     {
-        $result = $sitemap->generate(base_path('sitemap.xml'));
+        $result = $sitemap->generate();
 
         $this->info("Sitemap written to {$result['path']} with {$result['urls']} URLs.");
 

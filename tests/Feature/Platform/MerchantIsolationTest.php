@@ -2,17 +2,12 @@
 
 namespace Tests\Feature\Platform;
 
-use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\Product;
-use App\Models\Productimage;
-use App\Models\User;
 use App\Platform\MerchantContext;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
 use Tests\Concerns\UsesTwoStores;
 use Tests\TestCase;
 
@@ -33,26 +28,6 @@ class MerchantIsolationTest extends TestCase
     {
         $this->tearDownTwoStores();
         parent::tearDown();
-    }
-
-    private function makeProduct(string $name, string $slug = 'same-slug', string $code = 'SKU-1'): Product
-    {
-        $category = Category::create(['name' => 'Tea', 'slug' => 'tea-'.Str::lower(Str::random(6)), 'parent_id' => 0, 'status' => 1]);
-        $product = Product::create([
-            'name' => $name, 'slug' => $slug, 'category_id' => $category->id, 'product_code' => $code,
-            'purchase_price' => 10, 'new_price' => 20, 'stock' => 5, 'status' => 1, 'approval_status' => 'approved',
-        ]);
-        Productimage::create(['product_id' => $product->id, 'image' => 'public/uploads/product/test-image.jpg', 'image_alt' => $name]);
-
-        return $product;
-    }
-
-    private function makeAdmin(string $email): User
-    {
-        $admin = User::create(['name' => 'Admin', 'email' => $email, 'password' => bcrypt('secret-pass'), 'status' => 1]);
-        $admin->assignRole(Role::findOrCreate('Admin', 'admin'));
-
-        return $admin;
     }
 
     public function test_each_host_reads_its_own_store(): void

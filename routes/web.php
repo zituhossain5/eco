@@ -187,10 +187,10 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
 Route::post('/incomplete-order/store', [\App\Http\Controllers\Frontend\FrontendController::class, 'storeIncompleteOrder'])
     ->name('incomplete.order.store');
 
-// Production serves this file directly from public_html. This fallback keeps
-// the same canonical URL available when the web root points to /public.
+// Each store's sitemap lives outside the web root (storage/app/sitemaps), so one
+// store's file can never be served on another store's domain.
 Route::get('/sitemap.xml', function () {
-    $path = base_path('sitemap.xml');
+    $path = app(\App\Platform\MerchantContext::class)->sitemapPath();
 
     abort_unless(is_file($path), 404);
 
@@ -198,6 +198,25 @@ Route::get('/sitemap.xml', function () {
         'Content-Type' => 'application/xml; charset=UTF-8',
     ]);
 })->name('sitemap.xml');
+
+// Built per request (it used to be a static robots.txt naming one domain's sitemap).
+Route::get('/robots.txt', function () {
+    $rules = [
+        'User-agent: *',
+        'Allow: /',
+        '',
+        'Disallow: /admin/',
+        'Disallow: /customer/login',
+        'Disallow: /customer/register',
+        'Disallow: /customer/checkout',
+        'Disallow: /cart',
+        'Disallow: /wishlist',
+        '',
+        'Sitemap: '.url('/sitemap.xml'),
+    ];
+
+    return response(implode("\n", $rules)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+})->name('robots.txt');
 
 Route::get('/media/banners/{key}', [PublicUploadImageController::class, 'banner'])
     ->where('key', '[A-Za-z0-9_-]{1,384}')

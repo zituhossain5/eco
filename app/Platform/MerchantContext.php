@@ -24,7 +24,7 @@ class MerchantContext
     /** Config keys activate() changes, saved before the first change. */
     private const KEYS = [
         'database.default', 'cache.default', 'session.files', 'session.cookie',
-        'filesystems.disks.private.root', 'app.url', 'app.name',
+        'filesystems.disks.private.root', 'app.url', 'app.name', 'sitemap.canonical_url',
     ];
 
     private ?Merchant $current = null;
@@ -60,13 +60,15 @@ class MerchantContext
             : storage_path('app/private')]);
         Storage::forgetDisk('private');
 
+        // Links in the sitemap always use the store's main domain, not .env's SITEMAP_CANONICAL_URL.
+        $primaryRoot = 'https://'.($merchant->primaryHost() ?? $merchant->slug);
+        config(['sitemap.canonical_url' => $primaryRoot]);
         if ($request) {
             config(['app.url' => $request->getSchemeAndHttpHost()]);
             URL::forceRootUrl(null);
         } else {
-            $root = 'https://'.($merchant->primaryHost() ?? $merchant->slug);
-            config(['app.url' => $root]);
-            URL::forceRootUrl($root);
+            config(['app.url' => $primaryRoot]);
+            URL::forceRootUrl($primaryRoot);
         }
 
         if ($switching) {

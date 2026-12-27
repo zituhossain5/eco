@@ -77,7 +77,7 @@ class CleanProductSlugs extends Command
         }
 
         rescue(fn () => ProductSearchService::flush());
-        $result = $sitemap->generate(base_path('sitemap.xml'));
+        $result = $sitemap->generate();
 
         $this->info(count($changes) . ' slug(s) changed; old URLs now 301 to the new ones.');
         $this->info("Sitemap regenerated: {$result['urls']} URLs.");
