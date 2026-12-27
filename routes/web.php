@@ -106,7 +106,8 @@ Route::get('admin', function () {
     return redirect()->route('login');
 })->name('admin');
 
-Auth::routes();
+// No public sign-up: /register made an account in the staff table. Admins add staff under Users.
+Auth::routes(['register' => false]);
 
 
 // Admin Forgot Password Routes
