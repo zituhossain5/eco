@@ -9,7 +9,7 @@ class GenerateSitemap extends Command
 {
     protected $signature = 'sitemap:generate';
 
-    protected $description = 'Rebuild this store's sitemap.xml (served at /sitemap.xml) from the live products, categories, blogs and pages';
+    protected $description = 'Rebuild this store\'s sitemap.xml (served at /sitemap.xml) from the live products, categories, blogs and pages';
 
     public function handle(SitemapService $sitemap): int
     {

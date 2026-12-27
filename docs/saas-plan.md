@@ -7,7 +7,7 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | Phase | State | Branch | Detailed plan |
 |---|---|---|---|
 | 0 Inspect and plan | done | — | this file |
-| 1 Merchant separation | planned | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
+| 1 Merchant separation | done, waiting for the owner's check (§12) | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
 | 1b Remove vendor, reseller and mobile app | not started | — | — |
 | 2–6 | not started | — | — |
 
@@ -224,3 +224,85 @@ Choose one database instead if you expect hundreds of stores soon or your host c
 - Phase 1 on branch `saas/phase-1`, from `master` at 926749b. Detailed plan: `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md`.
 - Phase 1b (remove vendor, reseller and mobile app) next, on its own branch, so the two can be reviewed separately.
 - Then Phases 2–6 as in the prompt.
+
+## 12. Phase 1 result (2026-12-27)
+
+### What changed
+
+- **Platform switch.** `PLATFORM_ENABLED` (default `false`). While it is `false`, the site behaves as before: one store, one database, settings from `.env` where none are saved.
+- **Platform database.** A separate database (`PLATFORM_DB_DATABASE`) holds two tables: `merchants` (one row per store, with its database name; the database password is encrypted) and `merchant_domains` (the host names each store answers on).
+- **Store by host name.** With the platform on, every request is matched to a store by its host name. An unknown host, a reserved name (`www`, `admin`, `api`, `mail`, …) or the bare platform domain gets a plain 404. If the platform database is down, the site answers 503 instead of guessing.
+- **Kept apart per store:** database, cache, session files and session cookie, private files folder, sitemap, robots.txt, mail settings, site name and URL. A login at one store is not valid at another, even with a copied cookie.
+- **`merchant:create`** adds a store: either a new empty database (shared schema, location lists, roles; one admin, password asked without echo) or an existing database (`--existing`, nothing in it is changed).
+- **`merchants:run <command>`** runs a command for every active store. The schedule (sitemap, courier status, payload pruning) now runs per store.
+- **No more writing to `.env`.** Email settings, the Pathao webhook secret, UddoktaPay and the app name are saved in each store's database (`store_settings` table, secrets encrypted). `store-settings:import-env` copies today's `.env` mail values into the store once.
+- **Secrets encrypted.** Payment, courier, SMS and Facebook keys and passwords are stored encrypted. Settings pages never show a saved secret: the field is empty with the hint "Saved — leave blank to keep", and saving it blank keeps the old value.
+- **Two schema changes** in each store database: a new `store_settings` table, and the secret columns widened to `TEXT` (encrypted text is longer).
+
+### Tests
+
+Full suite on the test databases (2026-12-27): **310 tests, 1534 assertions, 57 errors, 17 failures.** The 74 failing tests are exactly the 74 that failed before Phase 1 (baseline 272 tests, 57 errors, 17 failures); none is new. They expect sample data the schema-only test copy does not have. The 38 new Phase 1 tests (`tests/Feature/Platform`) all pass: store per host with the same product slug, SKU, coupon and phone in two stores; other store's IDs give 404; admin of one store is not admin of the other; a copied session cookie is refused; cache, sitemap, robots.txt and mail settings per store; unknown and reserved hosts 404; platform database down gives 503; platform off behaves as before; new-store provisioning and rollback; `merchants:run`; secrets encrypted, never printed, kept when left blank.
+
+Checked by hand on this PC through Apache: `eco.localhost` and `ecoearth.saas.localhost` show Eco Earth BD; `demo.saas.localhost` is an empty store and gives 404 for an Eco product; `x.saas.localhost`, `admin.saas.localhost` and `saas.localhost` give 404; a demo admin session is refused at Eco Earth; each store's `/robots.txt` and `/sitemap.xml` are its own. Every table in local `sass_eco` has the same row count as before Phase 1, apart from `migrations` (+2) and the new `store_settings`.
+
+### Known limits
+
+- **`APP_KEY` must never change** from now on. The encrypted secrets and the store database passwords can only be read with the key that wrote them. Keep a copy of `.env` somewhere safe.
+- Every user is logged out once after the switch (sessions move to per-store folders and cookies).
+- A secret cannot be cleared by emptying its field (empty means "keep"). Type a new value instead.
+- `courierapis`, `payment_gateways`, `sms_gateways` and `google_tag_managers` use the old MyISAM engine, which ignores transactions. Converting them to InnoDB is a schema change; not done without your yes.
+- The home page still has cat-shop default text from the old theme ("Cat Food, Litter & Accessories", "How is Your Cat Doing?") when a store has no SEO title. Eco Earth BD has its own title, so it is not affected; new stores are. Proposed for Phase 1b.
+- `config/mail.php` still has a third-party default mail server (`mail.digitaltoolsbd.com`), and `config/courier_tracking.php` has a hard-coded Pathao secret as default. Both are unchanged; the Pathao secret should be rotated with Pathao and moved to the store settings.
+- Upload folders, the Clear Cache button and Google/Facebook login are shared on purpose for now (see "Not in Phase 1" in the detailed plan).
+
+### Production steps (Eco Earth BD only; do not add a second real store before Phase 6)
+
+Needs SSH on the cPanel account. Run everything in the folder the site is deployed to (`~/public_html/eco`). `<prefix>` is your cPanel database prefix.
+
+1. **Back up.**
+   - cPanel → Backup → download the Eco Earth BD database (or phpMyAdmin → Export → Quick → SQL).
+   - Download `.env`, `storage/app` and `public/uploads`.
+   - Write down the commit that is live now: cPanel → Git Version Control → Manage → "HEAD Commit", or `git log -1 --format=%H` over SSH.
+2. **Create the platform database.** cPanel → MySQL Databases → create `<prefix>_platform`, and add the site's database user to it with ALL PRIVILEGES.
+3. **Maintenance mode:** `php artisan down`
+4. **Deploy** the merged `master` with cPanel Git Version Control (Update from Remote, then Deploy HEAD Commit). No new Composer packages in Phase 1.
+5. **Add to `.env`** (keep `APP_KEY` exactly as it is):
+   ```
+   PLATFORM_ENABLED=false
+   PLATFORM_DOMAIN=mamunshaque.com
+   PLATFORM_DB_DATABASE=<prefix>_platform
+   ```
+   Add `PLATFORM_DB_USERNAME` / `PLATFORM_DB_PASSWORD` only if the platform database uses a different user than `DB_USERNAME`.
+6. **Over SSH, in this order:**
+   ```
+   php artisan config:clear
+   php artisan migrate --force
+   php artisan migrate --database=platform --path=database/migrations/platform --force
+   php artisan merchant:create ecoearth "Eco Earth BD" --database=<eco database name> --domain=<site domain> --domain=www.<site domain> --domain=ecoearth.mamunshaque.com --existing
+   php artisan merchants:run store-settings:import-env --merchant=ecoearth
+   ```
+   `migrate --force` adds `store_settings` and encrypts the existing secrets. Register every host name the site is reached on; `www.` is a separate host.
+7. **Switch on:** set `PLATFORM_ENABLED=true` in `.env`, then:
+   ```
+   php artisan config:clear
+   php artisan merchants:run sitemap:generate
+   rm -f robots.txt sitemap.xml
+   php artisan up
+   ```
+   (`robots.txt` and `sitemap.xml` in the site folder are now served by the app per store; old copies there would be served instead.)
+8. **Check:**
+   - Home page, a product page, checkout up to the payment step.
+   - Admin login; Settings → Email, Payment, Courier, SMS pages open and show "Saved — leave blank to keep" where keys exist.
+   - Send a test email.
+   - `/robots.txt` names this site's sitemap; `/sitemap.xml` lists this site's URLs.
+   - A courier webhook arrives (or "Check status" works) after the next courier update.
+   - The cron line for `schedule:run` stays as it is.
+
+**Rollback** (if a check fails):
+
+1. `php artisan down`
+2. Set `PLATFORM_ENABLED=false` in `.env`.
+3. Restore the database from the step 1 backup (phpMyAdmin → select the database → drop all tables → Import). The restore is needed because the old code cannot read the encrypted secrets.
+4. Put the previous commit back: `git checkout <commit from step 1>` in the deploy folder (or redeploy it from cPanel).
+5. Put back the `.env` from step 1, then `php artisan config:clear` and `php artisan up`.
+6. The `<prefix>_platform` database can stay; the old code does not use it.

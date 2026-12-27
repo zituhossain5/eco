@@ -38,6 +38,15 @@ class SitemapRobotsTest extends TestCase
         $this->assertFileExists(storage_path("app/sitemaps/{$this->storeB->id}.xml"));
     }
 
+    public function test_sitemap_generate_command_writes_the_store_sitemap(): void
+    {
+        $this->onStore('b', fn () => $this->makeProduct('Beta Tea', 'beta-tea', 'B-1'));
+
+        $this->onStore('b', fn () => $this->artisan('sitemap:generate')->assertExitCode(0));
+
+        $this->assertStringContainsString('https://b.saas.test/product/beta-tea', file_get_contents(storage_path("app/sitemaps/{$this->storeB->id}.xml")));
+    }
+
     public function test_store_without_sitemap_gets_404_not_another_stores_file(): void
     {
         $this->onStore('a', fn () => $this->makeProduct('Alpha Tea', 'alpha-tea', 'A-1'));
