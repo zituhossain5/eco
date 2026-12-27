@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Auth;
 class AdminMiddleware
 {
     /**
-     * Ensure the user is authenticated with admin guard and has admin role (not vendor).
+     * Ensure the user is authenticated with admin guard and has admin role.
+     * Old vendor/reseller accounts (those panels were removed) are logged out.
      */
     public function handle(Request $request, Closure $next)
     {
@@ -31,12 +32,10 @@ class AdminMiddleware
             return $next($request);
         }
 
-        if (in_array('reseller', $spatieRoles)) {
-            return redirect()->route('reseller.dashboard')->with('error', 'You do not have permission to access admin panel.');
-        }
+        if (in_array('reseller', $spatieRoles) || in_array('vendor', $spatieRoles)) {
+            Auth::guard('admin')->logout();
 
-        if (in_array('vendor', $spatieRoles)) {
-            return redirect()->route('vendor.dashboard')->with('error', 'You do not have permission to access admin panel.');
+            return redirect()->route('login')->with('error', 'You do not have permission to access admin panel.');
         }
 
         if (count($spatieRoles) > 0) {

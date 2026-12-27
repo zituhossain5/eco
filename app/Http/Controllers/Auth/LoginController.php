@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Vendor;
 use App\Support\AdminOrderNotification;
 
 class LoginController extends Controller
@@ -33,15 +32,6 @@ class LoginController extends Controller
         if ($user->id == 1) {
             AdminOrderNotification::flagAfterLogin();
             return redirect()->intended($this->redirectPath());
-        }
-        
-        // ✅ Fast role checks (cached by Spatie)
-        if ($user->hasRole('reseller') || (isset($user->role) && strtolower($user->role) === 'reseller')) {
-            return redirect()->route('reseller.dashboard');
-        }
-
-        if ($user->hasRole('vendor')) {
-            return redirect()->route('vendor.dashboard');
         }
         
         if ($user->hasRole('Admin') || $user->hasRole('admin')) {
@@ -86,7 +76,7 @@ class LoginController extends Controller
      */
     public function __construct()
     {
-        // Allow access to login page if not authenticated OR if current user is vendor/reseller (so admin can login)
+        // Allow access to login page if not authenticated OR if the current user is an old vendor/reseller account (so an admin can log in)
         $this->middleware(function ($request, $next) {
             if (Auth::guard('admin')->check()) {
                 $user = Auth::guard('admin')->user();
@@ -96,12 +86,8 @@ class LoginController extends Controller
                     return redirect()->route('admin.dashboard');
                 }
                 
-                // If reseller is logged in, redirect to reseller dashboard
-                if ($user->hasRole('reseller') || $user->role === 'reseller') {
-                    return redirect()->route('reseller.dashboard');
-                }
-                // If vendor is logged in, allow admin to login (will logout vendor on login attempt)
-                if ($user->hasRole('vendor')) {
+                // Old vendor/reseller accounts (panels removed): show the login page; attemptLogin logs them out
+                if ($user->hasRole('vendor') || $user->hasRole('reseller') || $user->role === 'reseller') {
                     return $next($request);
                 }
                 

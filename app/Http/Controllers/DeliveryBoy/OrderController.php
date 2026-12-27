@@ -83,8 +83,6 @@ class OrderController extends Controller
         $order->delivery_otp_verified_at = null;
         $order->save();
 
-        \App\Helpers\ResellerOrderHelper::deductDeliveryChargeOnCancel($order);
-
         return redirect()->route('delivery.orders.index')->with('success', 'Order cancelled successfully.');
     }
 

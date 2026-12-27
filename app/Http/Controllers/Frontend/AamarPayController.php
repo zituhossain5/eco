@@ -328,7 +328,7 @@ class AamarPayController extends Controller
             Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
 
             Toastr::success('Thanks, Your payment was successful!', 'Success!');
-            $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
+            $redirectRoute = 'customer.order_success';
             return redirect()->route($redirectRoute, $order->id);
 
         } else {
@@ -338,7 +338,7 @@ class AamarPayController extends Controller
             Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
 
             Toastr::error('Payment failed or incomplete.', 'Failed!');
-            $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
+            $redirectRoute = 'customer.order_success';
             return redirect()->route($redirectRoute, $order->id);
         }
     }
@@ -366,7 +366,7 @@ class AamarPayController extends Controller
         Toastr::error('Payment failed. Please try again.', 'Failed!');
 
         if ($orderId && $order) {
-            $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
+            $redirectRoute = 'customer.order_success';
             return redirect()->route($redirectRoute, $orderId);
         }
 
@@ -397,7 +397,7 @@ class AamarPayController extends Controller
         Toastr::error('Payment cancelled by user.', 'Cancelled!');
         
         if ($orderId && $order) {
-            $redirectRoute = ($order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
+            $redirectRoute = 'customer.order_success';
             return redirect()->route($redirectRoute, $orderId);
         }
         

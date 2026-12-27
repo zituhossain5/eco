@@ -7,9 +7,6 @@ use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Models\Payment;
 use App\Models\SmsGateway;
-use App\Models\User;
-use App\Models\VendorWallet;
-use App\Models\VendorWalletTransaction;
 use App\Support\SteadfastWebhookStatus;
 use Illuminate\Support\Facades\Log;
 
@@ -42,10 +39,6 @@ class CourierWebhookOrderService
         // Stock is handled centrally: the Order::updated hook routes every status
         // change through InventoryService (idempotent), so no manual stock math here.
 
-        if (SteadfastWebhookStatus::isCancelled($newOrderStatus)) {
-            \App\Helpers\ResellerOrderHelper::deductDeliveryChargeOnCancel($order);
-        }
-
         if (SteadfastWebhookStatus::isCompleted($newOrderStatus) && $oldStatus !== $newOrderStatus) {
             if (($order->order_purpose ?: 'sale') === \App\Support\OrderPurpose::SALE) {
                 \App\Helpers\FundHelper::creditSale(
@@ -54,9 +47,6 @@ class CourierWebhookOrderService
                     1
                 );
             }
-
-            $this->distributeVendorEarnings($order, $sourceLabel);
-            $this->creditResellerWallet($order, $sourceLabel);
         }
 
         $this->sendStatusUpdateSMS($order, $newOrderStatus, $sourceLabel);
@@ -91,110 +81,6 @@ class CourierWebhookOrderService
         $existing = trim((string) ($order->admin_note ?? ''));
         $order->admin_note = $existing !== '' ? $existing."\n".$line : $line;
         $order->save();
-    }
-
-    private function distributeVendorEarnings(Order $order, string $sourceLabel): void
-    {
-        if (! config('business.vendor_enabled')) {
-            return;
-        }
-
-        $details = $order->orderdetails()
-            ->with(['product:id,vendor_id,name', 'product.vendor:id,commission_rate'])
-            ->get();
-
-        foreach ($details as $item) {
-            $product = $item->product;
-            if (! $product || ! $product->vendor_id || $item->vendor_paid_at) {
-                continue;
-            }
-
-            $vendorId = $product->vendor_id;
-            $vendor = $product->vendor;
-            if (! $vendor) {
-                continue;
-            }
-
-            $commissionRate = $vendor->commission_rate ?? config('app.vendor_commission', 10);
-            $lineTotal = (float) ($item->sale_price ?? 0) * (float) ($item->qty ?? 0);
-            $adminCommission = round($lineTotal * ($commissionRate / 100), 2);
-            $vendorEarning = max(0, round($lineTotal - $adminCommission, 2));
-
-            $item->update([
-                'vendor_id' => $vendorId,
-                'commission_rate' => $commissionRate,
-                'admin_commission' => $adminCommission,
-                'vendor_earning' => $vendorEarning,
-                'vendor_paid_at' => now(),
-            ]);
-
-            $wallet = VendorWallet::firstOrCreate(['vendor_id' => $vendorId]);
-            $wallet->balance += $vendorEarning;
-            $wallet->total_earned += $vendorEarning;
-            $wallet->save();
-
-            VendorWalletTransaction::create([
-                'vendor_id' => $vendorId,
-                'type' => 'earning',
-                'status' => 'completed',
-                'amount' => $vendorEarning,
-                'source_type' => 'order',
-                'source_id' => $item->id,
-                'note' => 'Order #'.$order->invoice_id.' item earning ('.$sourceLabel.')',
-            ]);
-
-        }
-    }
-
-    private function creditResellerWallet(Order $order, string $sourceLabel): void
-    {
-        if (! config('business.reseller_enabled')) {
-            return;
-        }
-
-        if (! $order->reseller_profit || $order->reseller_profit <= 0 || $order->reseller_wallet_credited) {
-            return;
-        }
-
-        $resellerUser = null;
-        if ($order->user_id) {
-            $u = User::find($order->user_id);
-            if ($u && ($u->hasRole('reseller') || (isset($u->role) && strtolower($u->role) === 'reseller'))) {
-                $resellerUser = $u;
-            }
-        }
-
-        if (! $resellerUser && $order->customer?->email) {
-            $resellerUser = User::where('email', $order->customer->email)
-                ->where(function ($q) {
-                    $q->where('role', 'reseller')->orWhereHas('roles', fn ($r) => $r->where('name', 'reseller'));
-                })
-                ->first();
-        }
-
-        if (! $resellerUser) {
-            return;
-        }
-
-        $resellerUser->wallet_balance = ($resellerUser->wallet_balance ?? 0) + $order->reseller_profit;
-        $resellerUser->save();
-
-        \App\Models\ResellerWalletTransaction::log(
-            $resellerUser->id,
-            'order_profit',
-            (float) $order->reseller_profit,
-            'Order',
-            $order->id,
-            'অর্ডার #'.($order->invoice_id ?? $order->id).' প্রফিট'
-        );
-
-        $order->reseller_wallet_credited = true;
-        $order->save();
-
-        Log::info("Reseller wallet credited via {$sourceLabel} webhook", [
-            'order_id' => $order->id,
-            'reseller_id' => $resellerUser->id,
-        ]);
     }
 
     private function sendStatusUpdateSMS(Order $order, int $newStatus, string $sourceLabel): void

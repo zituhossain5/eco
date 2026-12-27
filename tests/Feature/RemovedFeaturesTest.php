@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderStatus;
+use App\Services\CourierWebhookOrderService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -80,10 +83,49 @@ class RemovedFeaturesTest extends TestCase
                         $hits[] = "{$relative}: {$pattern}";
                     }
                 }
+                // Same-namespace uses need no import: Vendor::class, ResellerDeposit::where(...).
+                if (preg_match('/(?<![\\\\\w])(Vendor(Wallet|WalletTransaction|Withdrawal)?|Reseller\w*)::/', $text, $m)) {
+                    $hits[] = "{$relative}: {$m[0]}";
+                }
             }
         }
 
         $this->assertSame([], $hits, "Code still points at removed features:\n" . implode("\n", $hits));
+    }
+
+    public function test_vendor_or_reseller_account_cannot_open_admin(): void
+    {
+        foreach (['vendor', 'reseller'] as $roleName) {
+            $user = User::create([
+                'name' => "Old {$roleName}",
+                'email' => "old-{$roleName}-" . Str::uuid() . '@example.test',
+                'password' => bcrypt('secret'),
+                'status' => 1,
+            ]);
+            $user->assignRole(Role::findOrCreate($roleName, 'admin'));
+
+            $this->actingAs($user, 'admin')->get('/admin/dashboard')->assertRedirect(route('login'));
+            $this->assertGuest('admin');
+        }
+    }
+
+    public function test_courier_status_change_on_an_old_reseller_order_still_works(): void
+    {
+        foreach ([1 => 'Pending', 6 => 'Completed', 11 => 'Cancelled'] as $id => $name) {
+            OrderStatus::query()->firstOrCreate(['id' => $id], ['name' => $name, 'slug' => Str::slug($name), 'status' => 1]);
+        }
+
+        foreach ([6, 11] as $newStatus) {
+            $order = Order::create([
+                'invoice_id' => 'OLDRES-' . Str::upper(Str::random(10)),
+                'amount' => 400, 'paid_amount' => 0, 'due_amount' => 400, 'discount' => 0, 'shipping_charge' => 60,
+                'customer_id' => null, 'order_status' => 1, 'payment_status' => 'unpaid',
+            ]);
+            $order->forceFill(['reseller_profit' => 50, 'customer_payable_amount' => 460])->save();
+
+            $this->assertTrue(app(CourierWebhookOrderService::class)->applyStatusChange($order, $newStatus, 'Test'));
+            $this->assertSame($newStatus, (int) $order->refresh()->order_status);
+        }
     }
 
     public function test_admin_can_still_delete_a_customer_and_old_app_tokens_go_with_it(): void
