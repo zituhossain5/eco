@@ -60,6 +60,15 @@ trait UsesPlatformDatabase
         )->c;
     }
 
+    /** Tables and views. */
+    protected function objectCount(string $database): int
+    {
+        return (int) DB::connection('platform')->selectOne(
+            'SELECT COUNT(*) AS c FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?',
+            [$database]
+        )->c;
+    }
+
     /** One checksum per table: changes if any row in the database changes. */
     protected function databaseFingerprint(string $database): array
     {

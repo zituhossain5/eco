@@ -3,6 +3,7 @@
 namespace App\Platform;
 
 use App\Models\GeneralSetting;
+use App\Models\StoreSetting;
 use App\Models\Platform\Merchant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,8 +16,8 @@ use Spatie\Permission\PermissionRegistrar;
 
 /**
  * The one place that points the app at a store: its database connection, cache,
- * session files and cookie, private files, site URL and name (mail settings: see
- * StoreSetting). Used by IdentifyMerchant for web requests and by merchants:run
+ * session files and cookie, private files, site URL and name, and mail settings
+ * (StoreSetting). Used by IdentifyMerchant for web requests and by merchants:run
  * for commands. forget() puts everything back to the .env store.
  */
 class MerchantContext
@@ -25,6 +26,7 @@ class MerchantContext
     private const KEYS = [
         'database.default', 'cache.default', 'session.files', 'session.cookie',
         'filesystems.disks.private.root', 'app.url', 'app.name', 'sitemap.canonical_url',
+        'mail.default', 'mail.mailers.smtp', 'mail.from',
     ];
 
     private ?Merchant $current = null;
@@ -79,6 +81,7 @@ class MerchantContext
 
         $this->current = $merchant;
         config(['app.name' => rescue(fn () => GeneralSetting::current()?->name, null, false) ?: $merchant->name]);
+        $this->refreshMail();
     }
 
     public function current(): ?Merchant
@@ -103,6 +106,7 @@ class MerchantContext
         $this->current = null;
         $this->original = null;
         $this->resetPermissions();
+        $this->refreshMail();
     }
 
     /** Where this store's sitemap lives: outside the web root, one file per store. */
@@ -141,6 +145,15 @@ class MerchantContext
         }
 
         return $name;
+    }
+
+    /** Mail already in use keeps the old store's server unless its config and mailers are rebuilt. */
+    private function refreshMail(): void
+    {
+        if (app()->resolved('mail.manager')) {
+            StoreSetting::applyMailConfig();
+            app('mail.manager')->forgetMailers();
+        }
     }
 
     private function resetPermissions(): void

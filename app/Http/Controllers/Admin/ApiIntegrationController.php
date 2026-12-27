@@ -37,39 +37,11 @@ class ApiIntegrationController extends Controller
     $input = $request->all();
     $input['status'] = $request->status ? 1 : 0;
     $update_data->update($input);
-
-    // ✅ যদি গেটওয়ে টাইপ হয় UddoktaPay
-    if ($update_data->type === 'uddoktapay') {
-        $this->updateEnvFile('UDDOKTAPAY_API_KEY', $request->app_key);
-        $this->updateEnvFile('UDDOKTAPAY_API_URL', $request->base_url);
-    }
+    // UddoktaPay reads app_key and base_url from this row (PaymentGateway::uddoktaPayCredentials);
+    // nothing is written into .env any more.
 
     \Toastr::success('Success', ucfirst($update_data->type) . ' settings updated successfully');
     return redirect()->back();
-}
-
-/**
- * 🔧 Helper function: Update or add key in .env file
- */
-private function updateEnvFile($key, $value)
-{
-    $path = base_path('.env');
-
-    if (file_exists($path)) {
-        $oldValue = env($key);
-
-        if (strpos(file_get_contents($path), $key) !== false) {
-            // Replace old value
-            file_put_contents($path, str_replace(
-                $key . '=' . $oldValue,
-                $key . '=' . $value,
-                file_get_contents($path)
-            ));
-        } else {
-            // Add new line if not exists
-            file_put_contents($path, PHP_EOL . $key . '=' . $value, FILE_APPEND);
-        }
-    }
 }
 
     

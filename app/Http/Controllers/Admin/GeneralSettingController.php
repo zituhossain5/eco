@@ -66,11 +66,6 @@ class GeneralSettingController extends Controller
 
         $this->saveSettings($request, $input);
 
-        // APP_NAME sync
-        if (! empty($input['name'])) {
-            $this->updateEnvAppName($input['name']);
-        }
-
         Toastr::success('Success', 'Data insert successfully');
 
         return redirect()->route('settings.index');
@@ -102,11 +97,6 @@ class GeneralSettingController extends Controller
         $input['receipt_comma_list'] = $request->has('receipt_comma_list') ? 1 : 0;
 
         $update_data = $this->saveSettings($request, $input, (int) $request->id);
-
-        // APP_NAME sync: site title পরিবর্তন হলে .env আপডেট করো
-        if ($update_data->wasChanged('name')) {
-            $this->updateEnvAppName($input['name']);
-        }
 
         Toastr::success('Settings updated successfully!', 'Success');
 
@@ -291,34 +281,5 @@ class GeneralSettingController extends Controller
         }
 
         return 'public/uploads/settings/'.$filename;
-    }
-
-    private function updateEnvAppName(string $name): void
-    {
-        $envPath = base_path('.env');
-        if (! is_file($envPath) || ! is_writable($envPath)) {
-            return;
-        }
-
-        $content = file_get_contents($envPath);
-        $escapedName = str_contains($name, ' ') ? '"'.addslashes($name).'"' : $name;
-
-        if (preg_match('/^APP_NAME=.*/m', $content)) {
-            $content = preg_replace('/^APP_NAME=.*/m', 'APP_NAME='.$escapedName, $content);
-        } else {
-            $content .= "\nAPP_NAME=".$escapedName;
-        }
-
-        file_put_contents($envPath, $content);
-
-        // OPcache & config cache clear
-        if (function_exists('opcache_reset')) {
-            opcache_reset();
-        }
-        try {
-            \Artisan::call('config:clear');
-        } catch (\Throwable $e) {
-            // silent
-        }
     }
 }

@@ -21,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // One current store per request or command (multi-store platform).
         $this->app->singleton(\App\Platform\MerchantContext::class);
+        // Mail server and sender come from the store's own settings (App\Models\StoreSetting), applied
+        // when mail is first used, i.e. after the store for this request is known.
+        $this->app->afterResolving('mail.manager', fn () => \App\Models\StoreSetting::applyMailConfig());
     }
 
     public function boot(): void

@@ -1925,6 +1925,15 @@ CREATE TABLE `stolen_reports` (
   KEY `stolen_reports_domain_index` (`domain`),
   KEY `stolen_reports_status_index` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `store_settings` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `key` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `value` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `store_settings_key_unique` (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `subcategories` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `subcategoryName` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2401,5 +2410,6 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 (256, '2026_11_18_000001_add_order_purpose_and_audit', 171),
 (257, '2026_11_18_000001_create_liquid_balance_snapshots_table', 172),
 (258, '2026_12_08_000001_add_hero_banner_placements', 173),
-(259, '2026_12_10_000001_add_button_colors_and_footer_logo_to_general_settings', 174);
+(259, '2026_12_10_000001_add_button_colors_and_footer_logo_to_general_settings', 174),
+(260, '2026_12_26_100000_create_store_settings_table', 175);
 SET FOREIGN_KEY_CHECKS=1;

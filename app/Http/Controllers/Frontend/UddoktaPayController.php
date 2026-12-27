@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Models\PaymentGateway;
 use App\Models\Shipping;
 use App\Models\Payment;
 use App\Models\Customer;
@@ -37,7 +38,7 @@ class UddoktaPayController extends Controller
             return redirect()->route('reseller.dashboard')->with('error', 'Unauthorized.');
         }
 
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
         try {
             $checkoutRequest = CheckoutRequest::make()
                 ->setFullName($user->name ?? 'Reseller')
@@ -96,7 +97,7 @@ class UddoktaPayController extends Controller
         Log::info("UddoktaPay checkout for order {$order->id} with amount={$amount}");
 
         // উদ্যোক্তা পে ইনিশিয়ালাইজ
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
 
         try {
             $checkoutRequest = CheckoutRequest::make()
@@ -136,7 +137,7 @@ class UddoktaPayController extends Controller
      */
     public function verify(Request $request)
     {
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
 
         try {
             $response = $uddoktapay->verify($request);
@@ -313,7 +314,7 @@ class UddoktaPayController extends Controller
      */
     public function ipn(Request $request)
     {
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
+        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
         $response   = $uddoktapay->ipn($request);
 
         if ($response->success()) {

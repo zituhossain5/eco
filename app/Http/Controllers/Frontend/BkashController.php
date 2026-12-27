@@ -116,7 +116,8 @@ class BkashController extends Controller
             'X-APP-Key:'.$this->app_key
         ];
 
-        $baseUrl = rtrim(env('APP_URL'), '/');
+        // The current store's own address (env() is empty once config is cached, and names one store).
+        $baseUrl = rtrim(url('/'), '/');
         $callbackURL = $baseUrl . '/bkash/checkout-url/callback?orderId=' . $orderId;
 
         $body_data = [

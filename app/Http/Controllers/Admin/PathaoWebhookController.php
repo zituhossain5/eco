@@ -109,6 +109,6 @@ class PathaoWebhookController extends Controller
     {
         return response()
             ->json(['message' => $message], $status)
-            ->header('X-Pathao-Merchant-Webhook-Integration-Secret', (string) config('courier_tracking.pathao_integration_header'));
+            ->header('X-Pathao-Merchant-Webhook-Integration-Secret', (string) \App\Models\StoreSetting::pathaoWebhookSecret());
     }
 }

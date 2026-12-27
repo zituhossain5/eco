@@ -12,7 +12,7 @@ class BdCourierService
 {
     /**
      * BD Courier Bearer টোকেন: প্রথমে অ্যাডমিন ফ্রড সেটিংস (`general_settings.fraud_api_key`),
-     * খালি থাকলে `.env` → `BDCOURIER_API_KEY` (`config('services.bdcourier.api_key')`)।
+     * খালি থাকলে `.env` → `BDCOURIER_API_KEY` (`config('services.bdcourier.api_key')`), শুধু platform বন্ধ থাকলে।
      */
     public static function resolveApiKey(): ?string
     {
@@ -26,7 +26,7 @@ class BdCourierService
             Log::warning('BdCourierService::resolveApiKey DB read failed', ['error' => $e->getMessage()]);
         }
 
-        $env = trim((string) config('services.bdcourier.api_key'));
+        $env = trim((string) \App\Platform\Platform::envFallback(config('services.bdcourier.api_key')));
 
         return $env !== '' ? $env : null;
     }

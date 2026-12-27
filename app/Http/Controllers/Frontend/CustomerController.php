@@ -911,7 +911,7 @@ public function order_save(Request $request)
         // BD Courier — ফোন অনুযায়ী সফলতার হার অর্ডার লিস্টে দেখাতে (চেকআউট রেসপন্স ব্লক না করে রিকোয়েস্ট শেষ হওয়ার পর রান)
         // A number checked in the last few hours (Manual Fraud Check / order list) reuses that answer: no new search.
         $fraudSyncPhone = FraudPhone::normalize($shipping->phone ?? '');
-        if ($fraudSyncPhone !== null && config('services.bdcourier.api_key')) {
+        if ($fraudSyncPhone !== null && \App\Services\BdCourierService::resolveApiKey()) {
             dispatch(static function () use ($fraudSyncPhone): void {
                 FraudCheckLookup::bdCourier($fraudSyncPhone, false, null);
             })->afterResponse();
@@ -992,7 +992,7 @@ public function order_save(Request $request)
                 $adminEmail = $contact->email ?? null;
             }
             if (empty($adminEmail)) {
-                $adminEmail = env('MAIL_FROM_ADDRESS');
+                $adminEmail = config('mail.from.address');
             }
 
             if ($adminEmail) {

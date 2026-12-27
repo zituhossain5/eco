@@ -129,7 +129,7 @@ trait UsesTwoStores
         $source = config('database.connections.mysql.database');
         // Creating ~130 tables takes minutes on some machines: rebuild only when the
         // table count shows store B is missing or out of date.
-        if (self::$storeBReady || $this->tableCount(self::STORE_B_DB) === $this->tableCount($source)) {
+        if (self::$storeBReady || $this->objectCount(self::STORE_B_DB) === $this->objectCount($source)) {
             self::$storeBReady = true;
 
             return;
@@ -146,7 +146,7 @@ trait UsesTwoStores
         foreach ($objects as $object) {
             if ($object->type === 'VIEW') {
                 $create = (array) $platform->selectOne("SHOW CREATE VIEW `{$source}`.`{$object->name}`");
-                $sql = preg_replace('/^CREATE .*? VIEW `[^`]+`/', 'CREATE SQL SECURITY INVOKER VIEW `'.self::STORE_B_DB."`.`{$object->name}`", $create['Create View']);
+                $sql = preg_replace('/^CREATE .*? VIEW (?:`[^`]+`\.)?`[^`]+`/', 'CREATE SQL SECURITY INVOKER VIEW `'.self::STORE_B_DB."`.`{$object->name}`", $create['Create View']);
                 $platform->statement(str_replace("`{$source}`.", '`'.self::STORE_B_DB.'`.', $sql));
             }
         }
