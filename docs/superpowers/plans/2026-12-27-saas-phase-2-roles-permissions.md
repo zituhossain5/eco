@@ -33,11 +33,11 @@
 
 ## Tasks
 
-- [ ] 1. Catalog and gate: `PermissionCatalog`, `AccessControl`, platform override table; unit and gate tests.
-- [ ] 2. Server check in `AdminMiddleware`, "no access" page, route-coverage test; old `permission:` lines removed from controllers.
-- [ ] 3. Finer checks inside pages: price, revenue, customer phone, order status and payment, owner-only money edits.
-- [ ] 4. Data step: convert old names, add ready-made roles, new-store starter data.
-- [ ] 5. Sidebar, dashboard and buttons read the new names; permission editor removed.
-- [ ] 6. Role and user screens: only grantable items, server refusal, owner protection.
-- [ ] 7. System accounts: `platform_users`, guard, create command.
-- [ ] 8. Full suite, hand-check, docs with production and rollback steps.
+- [x] 1. Catalog and gate: `PermissionCatalog`, `AccessControl`, platform override table; unit and gate tests.
+- [x] 2. Server check in `AdminMiddleware`, "no access" page, route-coverage test; old `permission:` lines removed from controllers.
+- [x] 3. Finer checks inside pages: price, revenue, customer phone, order status and payment, owner-only money edits.
+- [x] 4. Data step: convert old names, add ready-made roles, new-store starter data.
+- [x] 5. Sidebar, dashboard and buttons read the new names; permission editor removed.
+- [x] 6. Role and user screens: only grantable items, server refusal, owner protection.
+- [x] 7. System accounts: `platform_users`, guard, create command.
+- [x] 8. Full suite, hand-check, docs with production and rollback steps.

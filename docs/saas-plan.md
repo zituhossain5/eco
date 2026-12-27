@@ -9,7 +9,8 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 0 Inspect and plan | done | — | this file |
 | 1 Merchant separation | done, waiting for the owner's check (§12) | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
 | 1b Remove vendor, reseller and mobile app | done, waiting for the owner's check (§13) | `saas/phase-1b` (from `saas/phase-1`) | `docs/superpowers/plans/2026-12-27-saas-phase-1b-remove-vendor-reseller-app.md` |
-| 2–6 | not started | — | — |
+| 2 Roles and permissions | done, waiting for the owner's check (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
+| 3–6 | not started | — | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
 
@@ -371,3 +372,77 @@ No database change, so rollback is files only.
 2. **Through git:** on your computer, `git revert -m 1 <merge commit of saas/phase-1b>` on `master`, push, and Deploy HEAD in cPanel. The deploy puts the removed files back.
 
 The vendor and reseller tables and data are still in the database, so going back loses nothing.
+
+## 14. Phase 2 result (2026-12-27)
+
+Branch `saas/phase-2`, made from `saas/phase-1b`, so Phases 1 and 1b must go live first (or together). Tables of the stores are not changed. A store's database gets rows only (new permission names and five staff roles). The platform database gets two new tables: `merchant_permission_overrides` and `platform_users`.
+
+### What changed
+
+- **One list of permissions** (`app/Access/PermissionCatalog.php`) names every menu item and action and the pages each one opens. Every dashboard page is checked against it on the server. A page that is not on the list is refused for everyone, and a test names it.
+- **Order of the check:** the account is active → the store still has the item → the person is the store owner, or their role or personal permissions include it. It is read fresh on every click, so a change or a deactivation works at once.
+- **Store owner:** the "Admin" role, and user #1 as before. Has everything the store has.
+- **System admin can take a menu item or action away from one store**, and everybody in it loses it, the owner too. Giving it back brings back the earlier staff settings. Until the Phase 4 screen exists: `php artisan merchant:access <store> --remove="coupons.*"` and `--allow="coupons.*"`.
+- **Server tools** (backups, error log, cron jobs, whole-server cache) are never available to a store while the platform is on. This closes the shared Error Log problem from §12.
+- **Ready-made roles in every store:** Manager, Order Processor, Inventory Staff, Marketing, Accountant. Existing roles (Super Viser, Salesman) keep their names and staff, and their old permissions are converted. The old rows stay in the database, unused, so going back is easy.
+- **Role and staff pages:** a grouped list of tick boxes, showing only what you may give. Nobody can give more than they have, change their own role or status, change someone with more access than themselves, or touch an owner unless they are an owner. The names Admin, vendor and reseller cannot be used for a new role. A role in use cannot be deleted. One person can get extra permissions on top of their role.
+- **Menu, dashboard cards, buttons and forms** a person cannot use are hidden or locked. The server refuses them anyway.
+- **System accounts** (`platform_users`) are separate from every store and have their own login guard. A store account can never become one. Their login page and panel come in Phase 4; `php artisan platform:user-create` makes one.
+- **The permission editor page is removed.** The list is fixed in code.
+
+### Behaviour that is different for staff (owners see no change)
+
+- Without "See full phone numbers", a phone shows as `017******78`, also on invoices, labels and exports.
+- Without "Change prices of existing products", price fields are read-only and the saved price is kept.
+- Old roles lose a few things the old code only half-allowed: editing or deleting expenses, funds and purchases (and returning a purchased item). An owner can tick these again.
+- Accounts whose status is off can no longer log in. Before, the status was not checked.
+- New staff passwords need at least 8 characters.
+- "Create Login Account" on the employee form now needs the "add staff" permission and offers only roles you may give. The new login has no password until one is set under Users → Edit. Before, it allowed any role, also Admin, with the fixed password `password123`.
+
+### Security problem found: public `/register` (also in the live code)
+
+Laravel's default sign-up page `/register` was open to everybody. It made an account in the staff table and logged it in to the admin panel, where it could open the staff list, "create user" and the customer list. Fixed on its own branch `fix/public-register` (from `master`, one commit) so it can go live now, without the SaaS work. It is also merged into `saas/phase-2`.
+
+### Tests
+
+New: `tests/Feature/Access/` (40 tests: every dashboard route has a permission, who can open what, prices and phone numbers, menu links, ready-made roles and conversion, staff and role pages, hidden buttons), `tests/Feature/Platform/SystemAccountsTest.php` (7) and `tests/Feature/PublicStaffRegistrationTest.php` (2). All pass.
+
+Full suite (2026-12-27): 374 tests, 1968 assertions, 57 errors, 17 failures. The 74 failing tests are exactly the 74 that already failed before Phase 1; no new failures, none fixed. As in §13, the count leaves out `ExampleTest.php`. `fix/public-register` alone: 275 tests, the same 74 failing.
+
+### Hand-check (done locally through Laragon and Chrome, 2026-12-27)
+
+On the demo store: made a staff account through the form; as Order Processor saw orders, no Delete button and no Users menu, and `/admin/users/manage` gave "No access"; as a view-only person saw no action buttons, locked status and payment boxes and a hidden phone number; took Coupons away from the store and got "no access" on the next click, for the owner too, then gave it back; deactivated the person while logged in and they were logged out on the next click; Error Log and Cron Jobs refused for a store owner.
+
+To check it yourself: open `http://demo.saas.localhost/login` with the demo admin. Roles → open "Order Processor". Users → Create User, give that role, log in as that person in a private window, and compare the menu (the demo store has one sample order, #99001, and one sample product). Then set the person to inactive and click anything in the private window.
+
+### Known limits
+
+- Vendor and reseller roles and accounts are hidden and refused, not deleted.
+- There are no plans yet (Basic, Standard, Premium). They come with subscriptions in Phase 3.
+- The `platform:user-create` command needs SSH.
+- `/password/reset` (an unused Laravel page) gave an error in the test database before this phase too. The admin's own "forgot password" is a different page.
+
+### Production steps
+
+Needs SSH, in `~/public_html/eco`, after the steps of §12 and §13.
+
+1. **Back up:** export the store database and the platform database in phpMyAdmin (Export → Quick → SQL), and zip `public_html/eco`. Write down the live commit.
+2. **Check user #1:** in phpMyAdmin → `users`, the main admin must have `status` = 1. The status is checked from now on; with 0 you could not log in. Also set `status` = 1 for staff who should keep working.
+3. `php artisan down`
+4. Merge `saas/phase-2` into `master` on your computer and push. Then cPanel → Git Version Control → Update from Remote → Deploy HEAD Commit.
+5. Over SSH:
+   ```
+   php artisan migrate --database=platform --path=database/migrations/platform --force
+   php artisan merchants:run "migrate --force"
+   php artisan optimize:clear
+   php artisan up
+   ```
+6. **Delete by hand** (the deploy never deletes; leaving them does no harm): `app/Http/Controllers/Admin/PermissionController.php`, folder `resources/views/backEnd/permissions`, `database/seeders/PermissionTableSeeder.php`.
+7. **Check:** log in as the main admin and open Dashboard, Orders, Products, Users, Roles. Log in as one staff member and check their menu.
+
+### Rollback
+
+1. `php artisan down`
+2. Give anybody who has one of the five new roles another role first; the old code does not know the new permissions. Then `php artisan merchants:run "migrate:status"`: the highest batch must hold only `2026_12_27_000001_convert_staff_permissions`. Then `php artisan merchants:run "migrate:rollback --force"`. It removes the new names and any ready-made role nobody has. Staff keep their old permissions.
+3. In `~/repositories/eco`: `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again.
+4. The two platform tables can stay; the older code does not use them. If something is still wrong, import the step 1 database backups. This loses orders placed since then.
