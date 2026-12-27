@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Concerns;
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Brings the platform test database (bilaigho_platform_testing) up to date and
+ * empties the merchant tables before and after each test.
+ */
+trait UsesPlatformDatabase
+{
+    protected function setUpPlatformDatabase(): void
+    {
+        Artisan::call('migrate', [
+            '--database' => 'platform',
+            '--path' => 'database/migrations/platform',
+            '--force' => true,
+        ]);
+        $this->emptyPlatformTables();
+    }
+
+    protected function emptyPlatformTables(): void
+    {
+        DB::connection('platform')->table('merchant_domains')->delete();
+        DB::connection('platform')->table('merchants')->delete();
+    }
+
+    /** Creates the database if needed (local MySQL), on the same server as the tests. */
+    protected function ensureDatabase(string $name): void
+    {
+        if (! str_ends_with($name, '_testing')) {
+            throw new \RuntimeException("Refusing to create non-test database {$name}");
+        }
+        DB::connection('platform')->statement("CREATE DATABASE IF NOT EXISTS `{$name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    }
+
+    /** Drops every table and view in a *_testing database. */
+    protected function emptyDatabase(string $name): void
+    {
+        if (! str_ends_with($name, '_testing')) {
+            throw new \RuntimeException("Refusing to empty non-test database {$name}");
+        }
+        $platform = DB::connection('platform');
+        $objects = $platform->select('SELECT TABLE_NAME AS name, TABLE_TYPE AS type FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [$name]);
+        $platform->statement('SET FOREIGN_KEY_CHECKS=0');
+        foreach ($objects as $object) {
+            $kind = $object->type === 'VIEW' ? 'VIEW' : 'TABLE';
+            $platform->statement("DROP {$kind} IF EXISTS `{$name}`.`{$object->name}`");
+        }
+        $platform->statement('SET FOREIGN_KEY_CHECKS=1');
+    }
+
+    protected function tableCount(string $database): int
+    {
+        return (int) DB::connection('platform')->selectOne(
+            "SELECT COUNT(*) AS c FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'",
+            [$database]
+        )->c;
+    }
+
+    /** One checksum per table: changes if any row in the database changes. */
+    protected function databaseFingerprint(string $database): array
+    {
+        $platform = DB::connection('platform');
+        $tables = $platform->select("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME", [$database]);
+        $sums = [];
+        foreach ($tables as $table) {
+            $row = $platform->selectOne("CHECKSUM TABLE `{$database}`.`{$table->name}`");
+            $sums[$table->name] = $row->Checksum;
+        }
+
+        return $sums;
+    }
+}
