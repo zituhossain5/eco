@@ -49,6 +49,11 @@ trait UsesTwoStores
         $this->storeB = Merchant::create(['name' => 'Store B', 'slug' => 'store-b', 'db_database' => self::STORE_B_DB, 'storage_key' => 'store-b']);
         $this->storeB->domains()->create(['host' => 'b.saas.test', 'type' => 'subdomain', 'is_primary' => true]);
 
+        // Both open, without a plan or an end date; subscription tests set their own (MakesSubscriptions).
+        foreach ([$this->storeA, $this->storeB] as $store) {
+            $store->subscriptions()->create(['starts_on' => '2020-01-01']);
+        }
+
         $context = $this->app->make(MerchantContext::class);
         // "mysql" and store A's connection open the same database in two transactions, so
         // each gets its own contacts id (that table has no auto-increment) to avoid a lock wait.

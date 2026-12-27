@@ -22,6 +22,27 @@ return [
 
     'reserved_subdomains' => ['www', 'admin', 'app', 'api', 'mail', 'webmail', 'cpanel', 'ftp', 'platform', 'system'],
 
+    // Every subscription date is a calendar day in this time zone.
+    'timezone' => 'Asia/Dhaka',
+
+    'subscription' => [
+        'default_length' => '1 year',
+        'expiring_soon_days' => 30,
+        'reminder_days' => [30, 15, 7, 3, 1],
+        'methods' => ['bkash' => 'bKash', 'nagad' => 'Nagad', 'bank' => 'Bank transfer', 'cash' => 'Cash'],
+        // Shown to store owners on My Subscription; an empty one is left out. The system admin
+        // panel gets a screen for these in Phase 4.
+        'pay_to' => [
+            'bkash' => env('PLATFORM_PAY_BKASH'),
+            'nagad' => env('PLATFORM_PAY_NAGAD'),
+            'bank' => env('PLATFORM_PAY_BANK'),
+        ],
+        'support' => [
+            'phone' => env('PLATFORM_SUPPORT_PHONE'),
+            'email' => env('PLATFORM_SUPPORT_EMAIL'),
+        ],
+    ],
+
     // Default server and login for store databases; a merchant row may override them.
     'store_db' => [
         'host' => env('STORE_DB_HOST', env('DB_HOST', '127.0.0.1')),

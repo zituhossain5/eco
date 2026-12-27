@@ -17,17 +17,24 @@ class Merchant extends Model
 
     protected $attributes = [
         'status' => 'active',
+        'expired_access' => 'closed',
     ];
 
     protected $hidden = ['db_password'];
 
     protected $casts = [
         'db_password' => 'encrypted',
+        'suspended_at' => 'datetime',
     ];
 
     public function domains(): HasMany
     {
         return $this->hasMany(MerchantDomain::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
     }
 
     public function primaryHost(): ?string

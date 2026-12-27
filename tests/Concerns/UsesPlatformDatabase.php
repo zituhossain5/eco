@@ -23,6 +23,10 @@ trait UsesPlatformDatabase
 
     protected function emptyPlatformTables(): void
     {
+        // Newest first: a period points at the older one it replaces.
+        DB::connection('platform')->table('subscription_payments')->delete();
+        DB::connection('platform')->table('subscriptions')->orderByDesc('id')->delete();
+        DB::connection('platform')->table('plans')->delete();
         DB::connection('platform')->table('platform_users')->delete();
         DB::connection('platform')->table('merchant_permission_overrides')->delete();
         DB::connection('platform')->table('merchant_domains')->delete();
