@@ -586,11 +586,6 @@ Route::post('admin/manual-duplicate-order-check', [App\Http\Controllers\Admin\Or
 Route::get('/ajax/delivery/districts/{division}', [DeliveryAjaxController::class, 'districts'])->name('ajax.delivery.districts');
 Route::get('/ajax/delivery/thanas/{district}', [DeliveryAjaxController::class, 'thanas'])->name('ajax.delivery.thanas');
 
-Route::get('/controller', function() {
-    Artisan::call('make:controller Admin/TagManagerController');
-    return "Controller Done!";
-});
-
 // Admin custom SMS
 Route::get('/admin/sms/custom-send', [App\Http\Controllers\Admin\ApiIntegrationController::class, 'sms_custom_send_page'])->middleware(['auth:admin', 'admin'])->name('admin.sms.custom.page');
 Route::post('/admin/sms/custom-send', [App\Http\Controllers\Admin\ApiIntegrationController::class, 'sms_custom_send'])->middleware(['auth:admin', 'admin', 'demo_mode'])->name('admin.sms.custom.send');
