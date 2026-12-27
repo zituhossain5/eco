@@ -36,7 +36,7 @@
 
 {{-- Orders --}}
 @can('order-list')
-@php $act = $on('admin.orders', 'admin.orders.*', 'admin.order.edit', 'admin.order.invoice', 'admin.order.process', 'admin.manual_orders.*', 'admin.incomplete-orders.*', 'admin.reseller-orders.*'); @endphp
+@php $act = $on('admin.orders', 'admin.orders.*', 'admin.order.edit', 'admin.order.invoice', 'admin.order.process', 'admin.manual_orders.*', 'admin.incomplete-orders.*'); @endphp
 <li @class(['menuitem-active' => $act])>
   <a href="#sidebar-orders" data-bs-toggle="collapse" aria-expanded="{{ $act ? 'true' : 'false' }}" aria-controls="sidebar-orders">
     <i data-feather="shopping-cart"></i>
@@ -73,99 +73,6 @@
 </li>
 @endcanany
 
-{{-- Vendors (switched off in config/business.php) --}}
-@if(config('business.vendor_enabled'))
-@canany(['vendor-list', 'vendor-create', 'vendor-edit', 'vendor-verification', 'vendor-withdrawal'])
-@php
-  $pendingVerificationCount = \App\Models\Vendor::where('verification_status', 'pending')->count();
-  $act = $on('admin.vendors.*', 'admin.vendor.verification.*', 'admin.vendor.withdrawals.*');
-@endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-vendors" data-bs-toggle="collapse">
-    <i data-feather="users"></i>
-    <span> Vendors </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-vendors">
-    <ul class="nav-second-level">
-      @can('vendor-list')
-      <li><a href="{{ route('admin.vendors.index') }}"><i data-feather="file-plus"></i> All Vendors</a></li>
-      @endcan
-      @can('vendor-verification')
-      <li>
-        <a href="{{ route('admin.vendor.verification.index') }}">
-          <i data-feather="shield"></i> Vendor Verifications
-          @if($pendingVerificationCount > 0)
-            <span class="badge bg-danger rounded-pill float-end"> {{ $pendingVerificationCount }}</span>
-          @endif
-        </a>
-      </li>
-      @endcan
-      @can('vendor-withdrawal')
-      <li><a href="{{ route('admin.vendor.withdrawals.index') }}"><i data-feather="dollar-sign"></i> Vendor Withdrawals</a></li>
-      @endcan
-    </ul>
-  </div>
-</li>
-@endcanany
-@endif
-
-{{-- Resellers (switched off in config/business.php) --}}
-@if(config('business.reseller_enabled'))
-@canany(['reseller-list', 'reseller-create', 'reseller-edit', 'reseller-verification', 'reseller-withdrawal'])
-@php
-  $pendingResellerVerificationCount = \App\Models\User::where('role', 'reseller')->where('verification_status', 'pending')->count();
-  $pendingResellerWithdrawalCount = \App\Models\ResellerWithdrawal::where('status', 'pending')->count();
-  $act = $on('admin.resellers.*', 'admin.reseller.verification.*', 'admin.reseller.withdrawals.*', 'admin.reseller-deposits.*');
-@endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-resellers" data-bs-toggle="collapse">
-    <i data-feather="user-check"></i>
-    <span> Resellers </span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-resellers">
-    <ul class="nav-second-level">
-      @can('reseller-list')
-      <li><a href="{{ route('admin.resellers.index') }}"><i data-feather="file-plus"></i> All Resellers</a></li>
-      @endcan
-      @can('reseller-withdrawal')
-      <li>
-        <a href="{{ route('admin.reseller-deposits.index') }}">
-          <i data-feather="credit-card"></i> Reseller Deposits
-          @php $pendingDepositCount = \App\Models\ResellerDeposit::where('status', 'pending')->count(); @endphp
-          @if($pendingDepositCount > 0)
-            <span class="badge bg-warning rounded-pill float-end">{{ $pendingDepositCount }}</span>
-          @endif
-        </a>
-      </li>
-      @endcan
-      @can('reseller-verification')
-      <li>
-        <a href="{{ route('admin.reseller.verification.index') }}">
-          <i data-feather="shield"></i> Verifications
-          @if($pendingResellerVerificationCount > 0)
-            <span class="badge bg-danger rounded-pill float-end">{{ $pendingResellerVerificationCount }}</span>
-          @endif
-        </a>
-      </li>
-      @endcan
-      @can('reseller-withdrawal')
-      <li>
-        <a href="{{ route('admin.reseller.withdrawals.index') }}">
-          <i data-feather="dollar-sign"></i> Withdrawals
-          @if($pendingResellerWithdrawalCount > 0)
-            <span class="badge bg-warning rounded-pill float-end">{{ $pendingResellerWithdrawalCount }}</span>
-          @endif
-        </a>
-      </li>
-      @endcan
-    </ul>
-  </div>
-</li>
-@endcanany
-@endif
-
 </x-admin.menu-group>
 
 {{-- ============================== PRODUCTS & STOCK ============================== --}}
@@ -173,7 +80,7 @@
 
 {{-- Products --}}
 @canany(['product-list', 'product-create', 'category-list', 'subcategory-list', 'childcategory-list', 'brand-list', 'brand-create', 'brand-edit'])
-@php $act = $on('products.*', 'inhouse.products.*', 'admin.products.*', 'admin.wholesale_products.*', 'categories.*', 'subcategories.*', 'childcategories.*', 'brands.*', 'colors.*', 'sizes.*', 'weights.*', 'lifestages.*', 'flavors.*'); @endphp
+@php $act = $on('products.*', 'inhouse.products.*', 'admin.products.*', 'categories.*', 'subcategories.*', 'childcategories.*', 'brands.*', 'colors.*', 'sizes.*', 'weights.*', 'lifestages.*', 'flavors.*'); @endphp
 <li @class(['menuitem-active' => $act])>
   <a href="#siebar-product" data-bs-toggle="collapse" aria-expanded="{{ $act ? 'true' : 'false' }}" aria-controls="siebar-product">
     <i data-feather="database"></i>

@@ -37,7 +37,7 @@
         background-color: #fafbfd;
     }
 
-    /* Product & Vendor Identity */
+    /* Product Identity */
     .product-box {
         display: flex;
         align-items: center;
@@ -146,7 +146,6 @@
                             <tr>
                                 <th style="width: 50px;">SL</th>
                                 <th style="width: 30%;">Product Details</th>
-                                <th>Vendor Info</th>
                                 <th>Category</th>
                                 <th>Price</th>
                                 <th>Stock</th>
@@ -174,21 +173,6 @@
                                             </small>
                                         </div>
                                     </div>
-                                </td>
-
-                                <td>
-                                    @if($value->vendor)
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-xs me-2">
-                                                <span class="avatar-title rounded-circle bg-soft-info text-info font-size-12">
-                                                    {{ substr($value->vendor->shop_name, 0, 1) }}
-                                                </span>
-                                            </div>
-                                            <span class="font-size-13 fw-medium">{{ $value->vendor->shop_name }}</span>
-                                        </div>
-                                    @else
-                                        <span class="badge badge-soft-secondary">Admin Product</span>
-                                    @endif
                                 </td>
 
                                 <td>{{$value->category ? $value->category->name : 'N/A'}}</td>
@@ -261,7 +245,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="8" class="text-center py-5">
+                                <td colspan="7" class="text-center py-5">
                                     <div class="text-center">
                                         <img src="{{ asset('public/backEnd/assets/images/no-data.png') }}" style="height: 80px; opacity: 0.6; margin-bottom: 15px;" alt="">
                                         <h5 class="text-muted">No pending approvals!</h5>

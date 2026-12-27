@@ -70,17 +70,8 @@ class ProductController extends Controller
     // ================================
     public function index(Request $request)
     {
-        // Show only vendor products (all vendor products)
-        $query = Product::whereNotNull('vendor_id')
-            ->orderBy('id','DESC')
-            ->with('image','category','vendor');
-
-        if ($request->keyword) {
-            $query->where('name', 'LIKE', '%' . $request->keyword . "%");
-        }
-
-        $data = $query->paginate(10);
-        return view('backEnd.product.index', compact('data'));
+        // The vendor-products list was removed (Phase 1b); every product is an in-house product.
+        return redirect()->route('inhouse.products.index', $request->only('keyword'));
     }
 
     // ================================
@@ -91,7 +82,7 @@ class ProductController extends Controller
         // Show only wholesale products (is_wholesale = 1)
         $query = Product::where('is_wholesale', 1)
             ->orderBy('id','DESC')
-            ->with('image','category','vendor','wholesalePrices');
+            ->with('image','category','wholesalePrices');
 
         if ($request->keyword) {
             $query->where('name', 'LIKE', '%' . $request->keyword . "%");
@@ -141,7 +132,6 @@ class ProductController extends Controller
             'stock'          => 'nullable|integer|min:0',
             'description'    => ['required', new \App\Rules\RichTextImagesHaveAlt],
             'advance_amount' => 'nullable|numeric|min:0',
-            'reseller_price' => 'nullable|numeric|min:0',
 
             'product_type'        => 'required|in:physical,digital',
             'digital_file'        => 'nullable|file|max:51200', // 50MB
@@ -368,7 +358,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product created successfully!');
-        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
+        return redirect()->route('inhouse.products.index');
     }
 
     // ================================
@@ -383,7 +373,6 @@ class ProductController extends Controller
             'subcategory',
             'childcategory',
             'brand',
-            'vendor',
             'colors',
             'sizes',
             'variantPrices',
@@ -430,7 +419,6 @@ class ProductController extends Controller
             'purchase_price' => 'nullable|numeric|min:0',
             'stock'          => 'nullable|integer|min:0',
             'description'    => ['required', new \App\Rules\RichTextImagesHaveAlt],
-            'reseller_price' => 'nullable|numeric|min:0',
 
             'product_type'        => 'required|in:physical,digital',
             'digital_file'        => 'nullable|file|max:51200',
@@ -676,7 +664,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product updated successfully!');
-        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
+        return redirect()->route('inhouse.products.index');
     }
 
     private function stageProductImages(Request $request): array
@@ -848,7 +836,7 @@ class ProductController extends Controller
     {
         $query = Product::where('approval_status', 'pending')
             ->orderBy('id','DESC')
-            ->with('image','category','vendor');
+            ->with('image','category');
 
         if ($request->keyword) {
             $query->where('name', 'LIKE', '%' . $request->keyword . "%");

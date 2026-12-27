@@ -8,8 +8,6 @@ use App\Models\Customer;
 use App\Models\GeneralSetting;
 use App\Models\PasswordResetOtp;
 use App\Models\SmsGateway;
-use App\Models\User;
-use App\Models\Vendor;
 use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -380,7 +378,7 @@ class CustomerPasswordResetController extends Controller
 
     /**
      * Match a stored phone in any format the project may hold it in.
-     * Keeps the existing customer / vendor / reseller phone-reset behaviour.
+     * Only shop customers reset by phone (the vendor and reseller panels were removed).
      */
     private function findAccountByMobile(string $mobile): ?array
     {
@@ -388,26 +386,7 @@ class CustomerPasswordResetController extends Controller
 
         $customer = Customer::registered()->whereIn('phone', $variants)->first();
         if ($customer) {
-            // A customer whose email also owns a reseller User account resets both.
-            if ($customer->email) {
-                $reseller = User::where('email', $customer->email)
-                    ->where(function ($q) {
-                        $q->where('role', 'reseller')
-                          ->orWhereHas('roles', fn ($r) => $r->where('name', 'reseller'));
-                    })
-                    ->first();
-
-                if ($reseller) {
-                    return ['type' => 'reseller', 'id' => $reseller->id, 'name' => $reseller->name ?: $customer->name];
-                }
-            }
-
             return ['type' => 'customer', 'id' => $customer->id, 'name' => $customer->name];
-        }
-
-        $vendor = Vendor::whereIn('phone', $variants)->first();
-        if ($vendor) {
-            return ['type' => 'vendor', 'id' => $vendor->id, 'name' => $vendor->owner_name];
         }
 
         return null;
@@ -425,32 +404,6 @@ class CustomerPasswordResetController extends Controller
             }
             $customer->password = $hash;
             $customer->save();
-            return true;
-        }
-
-        if ($type === 'reseller') {
-            $user = User::find($id);
-            if (!$user) {
-                return false;
-            }
-            $user->password = $hash;
-            $user->save();
-
-            // Reseller logs into both panels with the same credentials.
-            if ($user->email) {
-                Customer::registered()->where('email', $user->email)->update(['password' => $hash]);
-            }
-            return true;
-        }
-
-        if ($type === 'vendor') {
-            $vendor = Vendor::find($id);
-            $user   = $vendor && $vendor->email ? User::where('email', $vendor->email)->first() : null;
-            if (!$user) {
-                return false;
-            }
-            $user->password = $hash;
-            $user->save();
             return true;
         }
 

@@ -158,21 +158,6 @@
                             </p>
                         </div>
                     </div>
-                    @if(config('business.vendor_enabled'))
-                    <hr>
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="flex-grow-1">
-                            <h5 class="mt-0 mb-1">Vendor</h5>
-                            <p class="text-muted mb-0">
-                                @if($product->vendor)
-                                    <span class="badge badge-soft-primary"><i class="fe-user me-1"></i>{{ $product->vendor->shop_name ?? 'Vendor #' . $product->vendor_id }}</span>
-                                @else
-                                    <span class="badge badge-soft-info"><i class="fe-home me-1"></i>Inhouse Product</span>
-                                @endif
-                            </p>
-                        </div>
-                    </div>
-                    @endif
                     <hr>
                     <div class="d-flex align-items-center">
                         <div class="flex-grow-1">

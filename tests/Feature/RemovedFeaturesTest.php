@@ -128,6 +128,23 @@ class RemovedFeaturesTest extends TestCase
         }
     }
 
+    public function test_admin_product_pages_work_without_vendors(): void
+    {
+        $product = \App\Models\Product::create([
+            'product_type' => 'physical', 'name' => 'No Vendor ' . Str::uuid(), 'slug' => 'no-vendor-' . Str::uuid(),
+            'category_id' => 1, 'new_price' => 100, 'stock' => 5, 'status' => 1,
+            'approval_status' => 'pending', 'is_wholesale' => 1,
+        ]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin, 'admin')->get(route('products.index'))->assertRedirect(route('inhouse.products.index'));
+        foreach ([route('products.show', $product->id), route('products.pending'), route('admin.products.wholesale'), route('inhouse.products.index'), route('inhouse.products.show', $product->id)] as $url) {
+            $this->actingAs($admin, 'admin')->get($url)->assertOk();
+        }
+        // Vendor-submitted wholesale products (never had admin screens) are gone.
+        $this->assertFalse(Route::has('admin.wholesale_products.index'));
+    }
+
     public function test_admin_can_still_delete_a_customer_and_old_app_tokens_go_with_it(): void
     {
         $customer = Customer::create(['name' => 'App User', 'phone' => '0171' . random_int(1000000, 9999999), 'password' => bcrypt('x'), 'status' => 'active']);

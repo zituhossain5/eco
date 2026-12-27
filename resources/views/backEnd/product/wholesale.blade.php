@@ -133,7 +133,6 @@
                                     <th>Image</th>
                                     <th>Product Name</th>
                                     <th>Category</th>
-                                    <th>Vendor</th>
                                     <th>Wholesale Tiers</th>
                                     <th>Price</th>
                                     <th>Stock</th>
@@ -161,13 +160,6 @@
                                     </td>
                                     <td>
                                         <span class="badge badge-soft-info">{{ $product->category->name ?? 'N/A' }}</span>
-                                    </td>
-                                    <td>
-                                        @if($product->vendor)
-                                            <span class="badge badge-soft-primary">{{ $product->vendor->shop_name ?? 'Vendor #' . $product->vendor_id }}</span>
-                                        @else
-                                            <span class="badge badge-soft-secondary">Inhouse</span>
-                                        @endif
                                     </td>
                                     <td>
                                         @if($product->wholesalePrices && $product->wholesalePrices->count() > 0)
@@ -205,7 +197,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="10" class="text-center py-4">
+                                    <td colspan="9" class="text-center py-4">
                                         <div class="text-muted">
                                             <i class="fe-package" style="font-size: 48px; opacity: 0.3;"></i>
                                             <p class="mt-2 mb-0">No wholesale products found</p>
