@@ -73,7 +73,7 @@ class SubscriptionManager
                 'merchant_id' => $merchant->getKey(),
                 'plan_id' => $plan?->getKey(),
                 'starts_on' => $startsOn === null && $continues ? StoreStatus::addDays($last->ends_on, 1) : $from,
-                'ends_on' => $length instanceof Length ? $length->after($this->day($from)) : $length,
+                'ends_on' => $length instanceof Length ? $length->after(self::day($from)) : $length,
                 'grace_days' => $last?->grace_days ?? 0,
                 'price' => $price ?? $plan?->price ?? $last?->price ?? 0,
                 'kind' => 'paid',
@@ -117,8 +117,8 @@ class SubscriptionManager
 
     private function add(array $row): Subscription
     {
-        $row['starts_on'] = $this->day($row['starts_on']);
-        $row['ends_on'] = $row['ends_on'] === null ? null : $this->day($row['ends_on']);
+        $row['starts_on'] = self::day($row['starts_on']);
+        $row['ends_on'] = $row['ends_on'] === null ? null : self::day($row['ends_on']);
         if ($row['ends_on'] !== null && $row['ends_on'] < $row['starts_on']) {
             throw new SubscriptionProblem("The end date {$row['ends_on']} is before the start date {$row['starts_on']}.");
         }
@@ -147,7 +147,8 @@ class SubscriptionManager
         });
     }
 
-    private function day(string $day): string
+    /** Refuses anything that is not a real day written as YYYY-MM-DD. */
+    public static function day(string $day): string
     {
         if (! CarbonImmutable::hasFormat($day, 'Y-m-d') || CarbonImmutable::parse($day, 'UTC')->toDateString() !== $day) {
             throw new SubscriptionProblem("\"{$day}\" is not a date. Write it like 2027-12-27.");

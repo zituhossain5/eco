@@ -6,12 +6,14 @@ use App\Models\Platform\MerchantPermissionOverride;
 use App\Models\User;
 use App\Platform\MerchantContext;
 use App\Subscriptions\CurrentStore;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 
 /**
  * Decides whether a store's staff account may do something. In order:
  *  1. the account is active;
- *  2. the store has the permission (system admin can remove one from a store);
+ *  2. the store has the permission: its plan includes it, or system admin added or removed it
+ *     for this one store;
  *  3. the store is not locked (App\Subscriptions\StoreStatus); an expired store may leave its
  *     owner the pages that only show something;
  *  4. the account is the store owner, or its role or personal permissions include it.
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\Route;
  */
 class AccessControl
 {
-    private const REQUEST_KEY = 'access.removed_from_store';
+    private const REQUEST_KEY = 'access.store_overrides';
 
     public function __construct(private readonly MerchantContext $merchants, private readonly CurrentStore $store)
     {
@@ -53,7 +55,14 @@ class AccessControl
             return ! config('platform.enabled');
         }
 
-        return ! in_array($permission, $this->removedFromStore(), true);
+        if (($override = $this->storeOverrides()[$permission] ?? null) !== null) {
+            return $override;
+        }
+
+        // No plan (or no platform): everything a store can have.
+        $plan = $this->store->status()?->period?->plan;
+
+        return $plan === null || $plan->includes($permission);
     }
 
     /** The store's own admin: the "Admin" role (user #1 has always had full access). */
@@ -61,6 +70,13 @@ class AccessControl
     {
         return (int) $user->getKey() === 1
             || $user->roles->contains(fn ($role) => $role->guard_name === 'admin' && strcasecmp($role->name, 'admin') === 0);
+    }
+
+    /** @return Collection<int, User> the active owner accounts of the current store (same rule as isOwner) */
+    public function owners(): Collection
+    {
+        return User::where('status', 1)->where(fn ($query) => $query->whereKey(1)
+            ->orWhereHas('roles', fn ($role) => $role->where('name', 'Admin')->where('guard_name', 'admin')))->get();
     }
 
     public function isActive(User $user): bool
@@ -149,8 +165,8 @@ class AccessControl
         return null;
     }
 
-    /** @return list<string> */
-    private function removedFromStore(): array
+    /** @return array<string, bool> single items added (true) or removed (false) for this store */
+    private function storeOverrides(): array
     {
         $merchant = $this->merchants->current();
         if (! config('platform.enabled') || $merchant === null) {
@@ -160,7 +176,7 @@ class AccessControl
         $loaded = request()->attributes->get(self::REQUEST_KEY, []);
         if (! array_key_exists($merchant->getKey(), $loaded)) {
             $loaded[$merchant->getKey()] = MerchantPermissionOverride::query()
-                ->where('merchant_id', $merchant->getKey())->where('allowed', false)->pluck('permission')->all();
+                ->where('merchant_id', $merchant->getKey())->pluck('allowed', 'permission')->all();
             request()->attributes->set(self::REQUEST_KEY, $loaded);
         }
 

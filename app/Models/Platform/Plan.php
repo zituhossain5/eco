@@ -24,6 +24,11 @@ class Plan extends Model
         return $this->hasMany(PlanPermission::class);
     }
 
+    public function includes(string $permission): bool
+    {
+        return $this->permissions->contains('permission', $permission);
+    }
+
     public function length(): Length
     {
         return new Length($this->length_count, $this->length_unit);

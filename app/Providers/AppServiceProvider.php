@@ -30,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
 
+        // Limits of the store's plan (multi-store platform), whichever page or import adds the row.
+        \App\Models\User::saving(fn ($user) => app(\App\Subscriptions\PlanLimits::class)->checkStaff($user));
+        \App\Models\Product::creating(fn () => app(\App\Subscriptions\PlanLimits::class)->checkProducts());
+
         // Live site is HTTPS-only: generated URLs (asset(), route(), url()) must never be http://,
         // even if the request reaches PHP as plain HTTP behind a proxy.
         if ($this->app->environment('production')) {

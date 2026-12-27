@@ -2,6 +2,8 @@
 
 namespace App\Access;
 
+use Illuminate\Support\Str;
+
 /**
  * The one list of dashboard permissions, and of which permission each dashboard route needs.
  * The sidebar, the pages, the role screen and AdminMiddleware all read from here.
@@ -60,6 +62,12 @@ class PermissionCatalog
     public static function storeNames(): array
     {
         return array_values(array_filter(self::names(), fn (string $name) => ! self::isSystem($name)));
+    }
+
+    /** @return list<string> store permissions that match "orders.view" or "orders.*" */
+    public static function storeMatching(string $pattern): array
+    {
+        return array_values(array_filter(self::storeNames(), fn (string $name) => Str::is($pattern, $name)));
     }
 
     public static function has(string $permission): bool

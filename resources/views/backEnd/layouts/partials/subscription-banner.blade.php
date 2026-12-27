@@ -1,3 +1,7 @@
+{{-- A limit of the store's plan was reached (App\Subscriptions\PlanLimits); any form can cause it. --}}
+@if($errors->has('limit'))
+<div class="container-fluid pt-3"><div class="alert alert-danger mb-0" role="alert">{{ $errors->first('limit') }}</div></div>
+@endif
 {{-- Tells the store owner that the subscription ends soon or has ended. Staff do not see it. --}}
 @php
     $bannerUser = auth('admin')->user();

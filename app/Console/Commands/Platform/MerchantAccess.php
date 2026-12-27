@@ -5,12 +5,12 @@ namespace App\Console\Commands\Platform;
 use App\Access\PermissionCatalog;
 use App\Models\Platform\Merchant;
 use App\Models\Platform\MerchantPermissionOverride;
+use App\Subscriptions\StoreStatus;
 use Illuminate\Console\Command;
-use Illuminate\Support\Str;
 
 /**
- * Removes menu items or actions from one store, or gives them back, until the system
- * admin panel has a screen for it (Phase 4). Staff roles are never changed: when an
+ * Adds menu items or actions to one store or takes them away, on top of its plan, until the
+ * system admin panel has a screen for it (Phase 4). Staff roles are never changed: when an
  * item is given back, the earlier staff settings work again.
  *
  *   merchant:access demo --remove="reports.*" --remove=orders.delete
@@ -37,7 +37,7 @@ class MerchantAccess extends Command
         $changes = [];
         foreach (['remove' => false, 'allow' => true] as $option => $allowed) {
             foreach ((array) $this->option($option) as $pattern) {
-                $matches = array_filter(PermissionCatalog::storeNames(), fn (string $name) => Str::is($pattern, $name));
+                $matches = PermissionCatalog::storeMatching($pattern);
                 if ($matches === []) {
                     $this->error("No store permission matches \"{$pattern}\". Nothing was changed.");
 
@@ -49,15 +49,22 @@ class MerchantAccess extends Command
             }
         }
 
+        $plan = StoreStatus::of($merchant)->period?->plan;
         foreach ($changes as $permission => $allowed) {
-            // No row means allowed, so giving an item back just removes the row.
-            $allowed
-                ? MerchantPermissionOverride::where(['merchant_id' => $merchant->id, 'permission' => $permission])->delete()
-                : MerchantPermissionOverride::updateOrCreate(['merchant_id' => $merchant->id, 'permission' => $permission], ['allowed' => false]);
+            // A row is only needed where the store differs from its plan (no plan = everything).
+            $row = ['merchant_id' => $merchant->id, 'permission' => $permission];
+            ($plan === null || $plan->includes($permission)) === $allowed
+                ? MerchantPermissionOverride::where($row)->delete()
+                : MerchantPermissionOverride::updateOrCreate($row, ['allowed' => $allowed]);
         }
 
-        $removed = MerchantPermissionOverride::where('merchant_id', $merchant->id)->where('allowed', false)->orderBy('permission')->pluck('permission');
-        $this->info($removed->isEmpty() ? "{$merchant->name} has every store permission." : "Removed from {$merchant->name}: ".$removed->implode(', '));
+        $rows = MerchantPermissionOverride::where('merchant_id', $merchant->id)->orderBy('permission')->get()->groupBy(fn ($row) => $row->allowed ? 'added' : 'removed');
+        $this->info($plan ? "{$merchant->name} has the plan {$plan->name}." : ($rows->has('removed') ? "{$merchant->name} has no plan (full access)." : "{$merchant->name} has every store permission."));
+        foreach (['removed' => 'Removed from', 'added' => 'Added to'] as $kind => $label) {
+            if ($rows->has($kind)) {
+                $this->info("{$label} {$merchant->name}: ".$rows[$kind]->pluck('permission')->implode(', '));
+            }
+        }
 
         return self::SUCCESS;
     }
