@@ -24,15 +24,8 @@
     $types = array_unique($types);
     $productTypeLabel = count($types) === 1 ? $types[0] : (count($types) > 1 ? 'Mixed' : '—');
 
-    $vendors = [];
-    $hasAdminProduct = false;
-    foreach ($order->orderdetails as $item) {
-        if ($item->vendor_id && $item->vendor) {
-            $vendors[$item->vendor_id] = $item->vendor->shop_name ?? $item->vendor->owner_name ?? 'Vendor';
-        } else {
-            $hasAdminProduct = true;
-        }
-    }
+    // Every line is the shop's own product (the vendor marketplace was removed).
+    $hasAdminProduct = $order->orderdetails->isNotEmpty();
 
     $tsKey = strtolower(trim((string) ($order->traffic_source ?? 'direct')));
     $tsLabel = $traffic_source_options[$tsKey] ?? ucfirst($tsKey ?: 'direct');
@@ -142,9 +135,6 @@
                     @if($hasAdminProduct)
                         <span class="badge oqv-tag-admin"><i class="fas fa-store"></i> অ্যাডমিন পণ্য</span>
                     @endif
-                    @foreach($vendors as $vName)
-                        <span class="badge oqv-tag-vendor"><i class="fas fa-store"></i> {{ $vName }}</span>
-                    @endforeach
                     @if($isReseller)
                         <span class="badge oqv-tag-reseller">
                             <i class="fas fa-user-tag"></i>
@@ -239,10 +229,8 @@
                 <tbody>
                     @foreach($order->orderdetails as $item)
                     @php
-                        $ownerLabel = ($item->vendor_id && $item->vendor)
-                            ? ($item->vendor->shop_name ?? 'ভেন্ডর')
-                            : 'অ্যাডমিন';
-                        $ownerClass = $item->vendor_id ? 'oqv-tag-vendor' : 'oqv-tag-admin';
+                        $ownerLabel = 'অ্যাডমিন';
+                        $ownerClass = 'oqv-tag-admin';
                         $itemType = ($item->product && $item->product->is_digital == 1) ? 'Digital' : 'Physical';
 
                         $colorName = '—';

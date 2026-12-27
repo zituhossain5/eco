@@ -106,11 +106,4 @@ class OrderDetails extends Model
         return $this->belongsTo(Productimage::class, 'product_id', 'product_id')
                     ->select('id', 'product_id', 'image');
     }
-
-    // ✅ ভেন্ডর রিলেশন
-    public function vendor()
-    {
-        return $this->belongsTo(Vendor::class, 'vendor_id')
-                    ->select('id', 'shop_name', 'owner_name');
-    }
 }

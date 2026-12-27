@@ -34,14 +34,6 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the vendor that owns the user.
-     */
-    public function vendor()
-    {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
-    }
-
-    /**
      * Get the employee record for this user.
      */
     public function employee()

@@ -60,8 +60,6 @@ class GeneralSettingController extends Controller
 
         $input = $request->except(['_token', 'id', ...array_keys(self::IMAGES)]);
 
-        $input['vendor_enabled'] = 0;
-        $input['reseller_enabled'] = 0;
         $input['checkout_otp_enabled'] = $request->has('checkout_otp_enabled') ? 1 : 0;
 
         $this->saveSettings($request, $input);
@@ -90,8 +88,6 @@ class GeneralSettingController extends Controller
         $input = $request->except(['_token', 'id', ...array_keys(self::IMAGES)]);
         $input['status'] = 1;
 
-        $input['vendor_enabled'] = 0;
-        $input['reseller_enabled'] = 0;
         $input['checkout_otp_enabled'] = $request->has('checkout_otp_enabled') ? 1 : 0;
         $input['receipt_dense_after'] = (int) ($request->input('receipt_dense_after') ?: 12);
         $input['receipt_comma_list'] = $request->has('receipt_comma_list') ? 1 : 0;

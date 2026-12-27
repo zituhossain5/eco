@@ -20,12 +20,6 @@ class DemoModeMiddleware
         }
 
         $path = $request->path();
-        $allowedPostPaths = ['vendor/logout', 'reseller/logout'];
-        foreach ($allowedPostPaths as $p) {
-            if (str_contains($path, $p)) {
-                return $next($request);
-            }
-        }
 
         if (in_array($request->method(), ['GET', 'HEAD'], true)) {
             $destructiveGets = [

@@ -52,11 +52,6 @@ class Refund extends Model
         return $this->belongsTo(User::class, 'processed_by');
     }
 
-    public function vendor()
-    {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
-    }
-
     // Scopes
     public function scopePending($query)
     {

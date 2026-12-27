@@ -128,7 +128,7 @@ class OrderController extends Controller
     public function orderQuickView($id): JsonResponse
     {
         $order = Order::with([
-            'orderdetails.product.image', 'orderdetails.vendor', 'orderdetails.image',
+            'orderdetails.product.image', 'orderdetails.image',
             'shipping', 'customer', 'payment', 'status', 'courierParcel',
         ])->find($id);
 
@@ -602,7 +602,6 @@ class OrderController extends Controller
                 'product_id' => $line['product_id'],
                 'product_name' => $line['name'],
                 'purchase_price' => $line['purchase_price'],
-                'vendor_id' => Product::find($line['product_id'], ['id', 'vendor_id'])?->vendor_id,
             ]);
             if (!$saved || $variantChanged) {
                 $detail->fill([
@@ -827,13 +826,11 @@ class OrderController extends Controller
                     'user_id'         => $adminId,
                 ]);
 
-                $vendors = Product::whereIn('id', $cart->pluck('id'))->pluck('vendor_id', 'id');
                 foreach ($cart as $item) {
                     $discount = (float) ($item->options->product_discount ?? 0);
                     OrderDetails::create([
                         'order_id'         => $order->id,
                         'product_id'       => (int) $item->id,
-                        'vendor_id'        => $vendors[$item->id] ?? null,
                         'product_name'     => $item->name,
                         'purchase_price'   => $item->options->purchase_price,
                         'sale_price'       => (float) $item->price,
