@@ -104,6 +104,8 @@
 @endsection
 
 @section('content')
+{{-- Pay, bank and ID details: for payroll staff and whoever may edit them. --}}
+@php $seesPay = auth('admin')->user()->canAny(['hr_salaries.view', 'hr_employees.edit']); @endphp
 <div class="container-fluid py-4">
 
     {{-- PAGE HEADER --}}
@@ -165,7 +167,7 @@
                         <th width="30%">Employee Details</th>
                         <th width="20%">Role & Dept</th>
                         <th width="15%">Contact</th>
-                        <th width="15%">Salary</th>
+                        @if($seesPay)<th width="15%">Salary</th>@endif
                         <th width="10%">Status</th>
                         <th width="10%" class="text-end">Actions</th>
                     </tr>
@@ -205,10 +207,12 @@
                             </td>
 
                             {{-- Salary --}}
+                            @if($seesPay)
                             <td>
                                 <span class="fw-bold text-dark">৳{{ number_format($employee->basic_salary, 2) }}</span>
                                 <div class="text-muted" style="font-size: 10px;">Basic</div>
                             </td>
+                            @endif
 
                             {{-- Status --}}
                             <td>

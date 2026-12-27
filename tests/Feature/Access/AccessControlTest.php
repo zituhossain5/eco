@@ -118,4 +118,16 @@ class AccessControlTest extends TestCase
 
         $this->actingAsAt('a', $staff)->get(self::A.'/admin/dashboard')->assertRedirect(self::A.'/admin/orders');
     }
+
+    public function test_a_role_part_the_store_lost_still_counts_when_handing_out_roles(): void
+    {
+        [$staff, $worker, $bigger] = $this->onStore('a', fn () => [
+            $this->staffWith('staff.edit', 'staff.view', 'roles.edit', 'orders.view'), $this->staffWith('orders.view'), $this->roleWith('orders.view', 'funds.view')]);
+        MerchantPermissionOverride::create(['merchant_id' => $this->storeA->id, 'permission' => 'funds.view', 'allowed' => false]);
+
+        $this->actingAsAt('a', $staff)->post(self::A.'/admin/users/update', ['hidden_id' => $worker->id, 'name' => 'W', 'roles' => [$bigger->name]])
+            ->assertSessionHasErrors('roles.0');
+        $this->actingAsAt('a', $staff)->get(self::A."/admin/roles/{$bigger->id}/edit")->assertForbidden();
+        $this->assertFalse($this->onStore('a', fn () => $worker->fresh()->hasRole($bigger->name)));
+    }
 }

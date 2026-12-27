@@ -397,6 +397,12 @@ Branch `saas/phase-2`, made from `saas/phase-1b`, so Phases 1 and 1b must go liv
 - Old roles lose a few things the old code only half-allowed: editing or deleting expenses, funds and purchases (and returning a purchased item). An owner can tick these again.
 - Accounts whose status is off can no longer log in. Before, the status was not checked.
 - New staff passwords need at least 8 characters.
+- Email (mail server) settings are for the owner only and cannot be given to staff. Whoever sets the mail server can read the owner's "forgot password" mail. A role that had "email-setting-list" loses the page.
+- On manual orders, status, payment and delivery area now need their own permissions, as on website orders. Without them the fields are locked.
+- Pay, bank and ID details on the employee pages show only to people who may see salaries or edit employees.
+- Turning an account off needs "deactivate staff", also on the edit form.
+- Classifying an order's purpose needs its own permission; before, a role named "accountant" could always do it.
+- Roles that held only the old `shipping-*`, `social-*` or `setting-*` "list", "create" or "delete" names (without the "edit" one) lose that page. Tick it again on the role if needed.
 - "Create Login Account" on the employee form now needs the "add staff" permission and offers only roles you may give. The new login has no password until one is set under Users → Edit. Before, it allowed any role, also Admin, with the fixed password `password123`.
 
 ### Security problem found: public `/register` (also in the live code)
@@ -405,9 +411,9 @@ Laravel's default sign-up page `/register` was open to everybody. It made an acc
 
 ### Tests
 
-New: `tests/Feature/Access/` (40 tests: every dashboard route has a permission, who can open what, prices and phone numbers, menu links, ready-made roles and conversion, staff and role pages, hidden buttons), `tests/Feature/Platform/SystemAccountsTest.php` (7) and `tests/Feature/PublicStaffRegistrationTest.php` (2). All pass.
+New: `tests/Feature/Access/` (46 tests: every dashboard route has a permission, who can open what, prices and phone numbers, menu links, ready-made roles and conversion, staff and role pages, hidden buttons), `tests/Feature/Platform/SystemAccountsTest.php` (7) and `tests/Feature/PublicStaffRegistrationTest.php` (2). All pass.
 
-Full suite (2026-12-27): 374 tests, 1968 assertions, 57 errors, 17 failures. The 74 failing tests are exactly the 74 that already failed before Phase 1; no new failures, none fixed. As in §13, the count leaves out `ExampleTest.php`. `fix/public-register` alone: 275 tests, the same 74 failing.
+Full suite (2026-12-27): 381 tests, 2024 assertions, 57 errors, 17 failures. The 74 failing tests are exactly the 74 that already failed before Phase 1; no new failures, none fixed. As in §13, the count leaves out `ExampleTest.php`. `fix/public-register` alone: 275 tests, the same 74 failing. A separate reviewer then checked the whole phase and found nothing critical and six important points; all six are fixed, each with a test.
 
 ### Hand-check (done locally through Laragon and Chrome, 2026-12-27)
 
@@ -420,6 +426,10 @@ To check it yourself: open `http://demo.saas.localhost/login` with the demo admi
 - Vendor and reseller roles and accounts are hidden and refused, not deleted.
 - There are no plans yet (Basic, Standard, Premium). They come with subscriptions in Phase 3.
 - The `platform:user-create` command needs SSH.
+- `products.view` shows the purchase price on the product page, and `inventory.view` shows the stock value at cost.
+- `customers.edit` includes setting a customer's password.
+- Staff who may change an order's status but not its area see an error message on the process page before the status is saved.
+- `merchants:run` skips suspended stores. Run `migrate --force` for a store when it is switched on again.
 - `/password/reset` (an unused Laravel page) gave an error in the test database before this phase too. The admin's own "forgot password" is a different page.
 
 ### Production steps
@@ -443,6 +453,10 @@ Needs SSH, in `~/public_html/eco`, after the steps of §12 and §13.
 ### Rollback
 
 1. `php artisan down`
-2. Give anybody who has one of the five new roles another role first; the old code does not know the new permissions. Then `php artisan merchants:run "migrate:status"`: the highest batch must hold only `2026_12_27_000001_convert_staff_permissions`. Then `php artisan merchants:run "migrate:rollback --force"`. It removes the new names and any ready-made role nobody has. Staff keep their old permissions.
+2. Give anybody who has one of the five new roles another role first; the old code does not know the new permissions. Then:
+   ```
+   php artisan merchants:run "migrate:rollback --step=1 --path=database/migrations/2026_12_27_000001_convert_staff_permissions.php --force"
+   ```
+   It undoes only this step, also when Phases 1, 1b and 2 went live together; the saved secrets and settings stay. (Tried on the local demo store, also twice in a row.) It removes the new names and any of the five new role names that nobody has, so if a store already had an unused role called, for example, Manager, make it again. Staff keep their old permissions.
 3. In `~/repositories/eco`: `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again.
 4. The two platform tables can stay; the older code does not use them. If something is still wrong, import the step 1 database backups. This loses orders placed since then.

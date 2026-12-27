@@ -84,11 +84,14 @@ class StaffRules
         return strcasecmp($role->name, 'admin') === 0;
     }
 
-    /** Everything on the list that works in this store is something the person has too. */
+    /**
+     * Everything on the list is something the person has too. Items the store lost at the moment
+     * count as well: they work again as soon as the store gets them back.
+     */
     private function withinReach(User $actor, Collection $names): bool
     {
         return $this->access->isOwner($actor)
-            || $names->filter(fn (string $name) => $this->access->storeAllows($name))
-                ->diff($this->access->grantableBy($actor))->isEmpty();
+            || $names->filter(fn (string $name) => PermissionCatalog::isGrantable($name))
+                ->diff($actor->getAllPermissions()->pluck('name'))->isEmpty();
     }
 }

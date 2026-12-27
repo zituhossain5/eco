@@ -26,6 +26,7 @@
                                                 data-invoice="{{ $value->invoice_id }}"
                                                 data-name="{{ $value->shipping->name ?? '' }}"
                                                 data-phone="{{ \App\Access\CustomerPhone::show($value->shipping->phone ?? '') }}"
+                                                data-phone-ok="{{ preg_match('/^0\d{10}$/', substr(preg_replace('/\D+/', '', (string) ($value->shipping->phone ?? '')), -11)) }}"
                                                 data-cod="{{ max(0, (float) $value->amount - (float) $paymentState['paid']) }}"
                                                 data-status="{{ (int) $value->order_status }}"
                                                 data-courier-id="{{ $rowCourierId }}"
@@ -1249,7 +1250,6 @@ $(document).ready(function(){
                          : oiBoxes().filter(':checked');
         $boxes.each(function () {
             var $b = $(this), status = parseInt($b.data('status'), 10);
-            var phone = String($b.data('phone') || '').replace(/\D+/g, '').slice(-11);
             var row = {
                 id: $b.val(), invoice: String($b.data('invoice')), name: String($b.data('name') || ''),
                 phone: String($b.data('phone') || ''), cod: parseFloat($b.data('cod')) || 0
@@ -1261,7 +1261,7 @@ $(document).ready(function(){
                 reason = 'ডেলিভারড অর্ডার';
             } else if (status === 11) {
                 reason = 'বাতিল অর্ডার';
-            } else if (phone.length !== 11 || phone.charAt(0) !== '0') {
+            } else if (String($b.data('phone-ok')) !== '1') { // checked on the server: the number may be hidden here
                 reason = 'ফোন নম্বর সঠিক নয় (১১ ডিজিট লাগবে)';
             }
             if (reason) { row.reason = reason; skip.push(row); } else { send.push(row); }

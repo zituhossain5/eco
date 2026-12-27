@@ -89,4 +89,12 @@ class RunForMerchantsTest extends TestCase
 
         $this->assertSame([config('database.connections.mysql.database')], self::$seen);
     }
+
+    public function test_the_output_of_the_command_is_shown_for_each_store(): void
+    {
+        $shown = new \Symfony\Component\Console\Output\BufferedOutput;
+        \Illuminate\Support\Facades\Artisan::call('merchants:run', ['cmd' => 'migrate:status', '--merchant' => ['store-a']], $shown);
+
+        $this->assertStringContainsString('convert_staff_permissions', $shown->fetch());
+    }
 }

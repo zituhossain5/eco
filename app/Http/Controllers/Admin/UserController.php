@@ -110,7 +110,9 @@ class UserController extends Controller
             'image' => ImageUpload::rules('profile'),
         ];
         if (! $editingSelf) {
-            $rules['status'] = 'sometimes|required|boolean';
+            if ($actor->can('staff.deactivate')) {
+                $rules['status'] = 'sometimes|required|boolean';
+            }
             $rules += $this->accessRules($actor, 'sometimes|required') + ['permissions_sent' => 'sometimes|boolean'];
         }
 

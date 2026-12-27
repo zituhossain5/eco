@@ -112,12 +112,13 @@
                     <div class="col-sm-6 mb-3">
                         <div class="form-group">
                             <label for="status" class="d-block">Status</label>
-                            @unless ($editingSelf)
+                            @php($statusLocked = $editingSelf || ! auth('admin')->user()->can('staff.deactivate'))
+                            @unless ($statusLocked)
                                 <input type="hidden" name="status" value="0">
                             @endunless
                             <label class="switch user-edit-status">
                                 <input type="checkbox" id="status" role="switch" name="status" value="1"
-                                       @checked(old('status', $edit_data->status)) @disabled($editingSelf)>
+                                       @checked(old('status', $edit_data->status)) @disabled($statusLocked)>
                                 <span class="slider round" aria-hidden="true"></span>
                             </label>
                             @error('status')

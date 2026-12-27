@@ -184,4 +184,69 @@ class InPageChecksTest extends TestCase
 
         return $order;
     }
+
+    public function test_manual_order_status_payment_and_area_follow_their_own_permission(): void
+    {
+        \App\Models\OrderStatus::query()->firstOrCreate(['id' => 2], ['name' => 'Processing', 'slug' => 'processing', 'status' => 1]);
+        $division = \Illuminate\Support\Facades\DB::table('divisions')->insertGetId(['name' => 'Division '.Str::random(5)]);
+        $areas = [];
+        foreach (['One', 'Two'] as $name) {
+            $district = \Illuminate\Support\Facades\DB::table('districts')->insertGetId(['name' => "District {$name} ".Str::random(5), 'division_id' => $division]);
+            $areas[] = [$district, \Illuminate\Support\Facades\DB::table('thanas')->insertGetId(['name' => "Thana {$name}", 'district_id' => $district])];
+        }
+        $order = $this->manualOrder();
+        $order->shipping()->update(['district_id' => $areas[0][0], 'thana_id' => $areas[0][1]]);
+        $form = ['customer_name' => 'Renamed', 'customer_phone' => self::PHONE, 'customer_address' => 'New street', 'order_source' => 'phone',
+            'payment_method' => 'bkash', 'transaction_id' => 'T1', 'paid_amount' => 100, 'order_status' => 2, 'delivery_charge' => 0,
+            'district_id' => $areas[1][0], 'thana_id' => $areas[1][1], 'post_code' => '9999',
+            'items' => [['product_id' => null, 'name' => 'Tea', 'qty' => 1, 'unit_price' => 100, 'discount' => 0]]];
+        $saved = function () use ($order) {
+            $order->refresh();
+
+            return [(int) $order->order_status, (float) $order->paid_amount, $order->payment_method, (int) $order->shipping()->value('district_id'), (int) $order->shipping()->value('thana_id')];
+        };
+
+        $this->actingAs($this->staffWith('orders.view', 'orders.edit', 'customers.view_phone'), 'admin');
+        $this->get(route('admin.manual_orders.edit', $order))->assertOk()
+            ->assertSee('data-locked="status"', false)->assertSee('data-locked="payment"', false)->assertSee('data-locked="area"', false);
+        $this->put(route('admin.manual_orders.update', $order), $form)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame([1, 0.0, 'cash', ...$areas[0]], $saved());
+        $this->assertSame('Renamed', $order->manual_customer_name);
+        // Fields that are locked on the page are not sent at all.
+        $this->put(route('admin.manual_orders.update', $order), array_diff_key($form, array_flip(['order_status', 'payment_method', 'transaction_id', 'paid_amount', 'district_id', 'thana_id', 'post_code'])))
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame([1, 0.0, 'cash', ...$areas[0]], $saved());
+
+        $this->actingAs($this->staffWith('orders.view', 'orders.edit', 'orders.change_status', 'orders.edit_payment', 'orders.edit_delivery', 'customers.view_phone'), 'admin');
+        $this->get(route('admin.manual_orders.edit', $order))->assertOk()->assertDontSee('data-locked', false);
+        $this->put(route('admin.manual_orders.update', $order), $form)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame([2, 100.0, 'bkash', ...$areas[1]], $saved());
+    }
+
+    public function test_courier_check_works_with_a_hidden_phone(): void
+    {
+        [$order] = $this->orderWithCustomer();
+        $this->actingAs($this->staffWith('orders.view', 'orders.send_courier'), 'admin');
+        $page = $this->get(route('admin.orders', ['slug' => 'all', 'keyword' => $order->invoice_id]))->assertOk()
+            ->assertSee('data-phone="'.self::MASKED.'"', false)->assertSee('data-phone-ok="1"', false);
+        $this->assertStringContainsString("data('phone-ok')", $page->getContent());
+
+        $order->shipping()->update(['phone' => '12345']);
+        $this->get(route('admin.orders', ['slug' => 'all', 'keyword' => $order->invoice_id]))->assertSee('data-phone-ok="0"', false);
+    }
+
+    public function test_employee_pages_hide_pay_and_bank_details_from_view_only_staff(): void
+    {
+        $employee = \App\Models\Employee::create(['name' => 'Worker', 'email' => Str::uuid().'@example.test', 'joining_date' => '2026-01-01',
+            'basic_salary' => 43210, 'nid' => 'NID-778899', 'bank_name' => 'Sonali', 'bank_account' => 'ACC-556677', 'status' => 'active']);
+
+        $this->actingAs($this->staffWith('hr_employees.view'), 'admin');
+        foreach ([route('admin.employees.show', $employee->id), route('admin.employees.index', ['keyword' => $employee->email])] as $url) {
+            $this->get($url)->assertOk()->assertSee('Worker')
+                ->assertDontSee('43,210')->assertDontSee('NID-778899')->assertDontSee('ACC-556677')->assertDontSee('Salary Slips')->assertDontSee('Payment History');
+        }
+        $this->actingAs($this->staffWith('hr_employees.view', 'hr_salaries.view', 'hr_salary_payments.view'), 'admin')
+            ->get(route('admin.employees.show', $employee->id))->assertOk()
+            ->assertSee('43,210')->assertSee('ACC-556677')->assertSee('Salary Slips')->assertSee('Payment History');
+    }
 }

@@ -35,7 +35,8 @@ class StoreRoles
 
     /**
      * Old name => new names. Where the old code let only an admin do something (edit or delete
-     * expenses, funds and purchases; backups; the error log) nothing is granted.
+     * expenses, funds and purchases; backups; the error log) nothing is granted. The mail
+     * server settings (email-setting-list) stay with the owner: see PermissionCatalog::OWNER_ONLY.
      */
     public const OLD_NAMES = [
         'dashboard-view' => ['dashboard.view', 'dashboard.card_orders', 'dashboard.card_traffic', 'dashboard.card_low_stock',
@@ -93,7 +94,7 @@ class StoreRoles
         'bonus-list' => ['hr_bonuses.view', 'hr_bonuses.edit'], 'salary-payment-list' => ['hr_salary_payments.view', 'hr_salary_payments.edit'],
         'delivery-boy-list' => ['riders.view', 'riders.create', 'riders.edit', 'riders.pay'], 'delivery-withdrawal-list' => ['riders.withdrawals'],
         'setting-edit' => ['settings.general', 'settings.order_restriction'], 'social-edit' => ['settings.social'],
-        'seo-manage' => ['settings.seo'], 'sitemap-manage' => ['settings.sitemap'], 'email-setting-list' => ['settings.email'],
+        'seo-manage' => ['settings.seo'], 'sitemap-manage' => ['settings.sitemap'],
         'api-manage' => ['settings.payment_gateways', 'settings.sms_gateway', 'settings.courier', 'settings.facebook_capi'],
         'cache-clear' => ['settings.clear_cache'],
     ];
@@ -141,7 +142,7 @@ class StoreRoles
     /** @return list<string> */
     public static function readyMade(string $role): array
     {
-        return array_values(array_filter(PermissionCatalog::storeNames(), fn (string $name) => Str::is(self::READY_MADE[$role], $name)));
+        return array_values(array_filter(PermissionCatalog::storeNames(), fn (string $name) => PermissionCatalog::isGrantable($name) && Str::is(self::READY_MADE[$role], $name)));
     }
 
     /** @return array<string, int> every catalog name => row id, adding the missing rows */

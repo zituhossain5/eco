@@ -31,9 +31,9 @@ class AccessControl
             return false;
         }
 
-        // Server tools stay with the owner: no role can carry them.
+        // Server tools and owner-only settings: no role can carry them.
         return $this->isOwner($user)
-            || (! PermissionCatalog::isSystem($permission) && $user->checkPermissionTo($permission, 'admin'));
+            || (PermissionCatalog::isGrantable($permission) && $user->checkPermissionTo($permission, 'admin'));
     }
 
     /** Whether the store may use a permission at all, whoever is asking. */
@@ -78,7 +78,7 @@ class AccessControl
     public function grantableBy(User $user): array
     {
         return array_values(array_filter(PermissionCatalog::names(),
-            fn (string $permission) => ! PermissionCatalog::isSystem($permission) && $this->allows($user, $permission)));
+            fn (string $permission) => PermissionCatalog::isGrantable($permission) && $this->allows($user, $permission)));
     }
 
     /** Null when the route has no entry in the catalog: nobody may open it. */

@@ -18,6 +18,12 @@ class PermissionCatalog
     /** Server tools: never available to a store account while the platform is on. */
     public const SYSTEM_MODULE = 'system';
 
+    /**
+     * Store permissions only the owner has, never a role. Whoever sets the mail server can read
+     * the owner's "forgot password" mail and take over the account.
+     */
+    public const OWNER_ONLY = ['settings.email'];
+
     /** Open to every active staff account: their own password. */
     public const ANY_STAFF = ['change_password', 'new_password'];
 
@@ -58,6 +64,12 @@ class PermissionCatalog
     public static function isSystem(string $permission): bool
     {
         return str_starts_with($permission, self::SYSTEM_MODULE.'.');
+    }
+
+    /** Whether a role or a person may be given this permission. */
+    public static function isGrantable(string $permission): bool
+    {
+        return self::has($permission) && ! self::isSystem($permission) && ! in_array($permission, self::OWNER_ONLY, true);
     }
 
     public static function label(string $permission): string

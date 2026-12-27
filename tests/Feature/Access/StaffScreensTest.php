@@ -212,4 +212,30 @@ class StaffScreensTest extends TestCase
         $this->assertTrue($user->hasRole($small->name));
         $this->assertFalse(Hash::check('password123', $user->password));
     }
+
+    public function test_deactivating_needs_its_own_permission_on_the_edit_form_too(): void
+    {
+        $worker = $this->staffWith('orders.view');
+        $this->actingAs($this->staffWith('staff.view', 'staff.edit', 'orders.view'), 'admin');
+        $this->post(route('users.update'), ['hidden_id' => $worker->id, 'name' => 'Renamed', 'status' => 0])->assertSessionHasNoErrors();
+        $this->assertSame(['Renamed', 1], [$worker->fresh()->name, (int) $worker->fresh()->status]);
+
+        $this->actingAs($this->staffWith('staff.view', 'staff.edit', 'staff.deactivate', 'orders.view'), 'admin');
+        $this->post(route('users.update'), ['hidden_id' => $worker->id, 'name' => 'Renamed', 'status' => 0])->assertSessionHasNoErrors();
+        $this->assertSame(0, (int) $worker->fresh()->status);
+    }
+
+    /** Who controls the mail server receives the owner's password reset mail. */
+    public function test_mail_server_settings_stay_with_the_owner(): void
+    {
+        $this->actingAs($this->staffWith('settings.email', 'settings.general', 'roles.create'), 'admin');
+        $this->get(route('email_setting'))->assertForbidden();
+        $this->assertFalse(auth('admin')->user()->can('settings.email'));
+
+        $owner = $this->owner();
+        $this->assertTrue($owner->can('settings.email'));
+        $this->actingAs($owner, 'admin')->get(route('roles.create'))->assertOk()->assertDontSee('value="settings.email"', false);
+        $this->post(route('roles.store'), ['name' => 'Mailer', 'permission' => ['settings.email']])->assertSessionHasErrors();
+        $this->assertNotContains('settings.email', \App\Access\StoreRoles::OLD_NAMES['email-setting-list'] ?? []);
+    }
 }

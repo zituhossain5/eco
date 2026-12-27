@@ -122,6 +122,8 @@
 @endsection
 
 @section('content')
+{{-- Pay, bank and ID details: for payroll staff and whoever may edit them. --}}
+@php $seesPay = auth('admin')->user()->canAny(['hr_salaries.view', 'hr_employees.edit']); @endphp
 <div class="container-fluid py-4">
 
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -208,6 +210,7 @@
                         </div>
                     </div>
                 </div>
+                @if($seesPay)
                 <div class="col-md-4">
                     <div class="stat-widget">
                         <div class="stat-icon bg-light-success">
@@ -219,6 +222,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
 
             <ul class="nav nav-tabs nav-tabs-custom" role="tablist">
@@ -228,9 +232,11 @@
                 <li class="nav-item">
                     <a class="nav-link" data-bs-toggle="tab" href="#attendance">Attendance Log</a>
                 </li>
+                @if(auth('admin')->user()->canAny(['hr_salaries.view', 'hr_salary_payments.view']))
                 <li class="nav-item">
                     <a class="nav-link" data-bs-toggle="tab" href="#payroll">Payroll History</a>
                 </li>
+                @endif
                 <li class="nav-item">
                     <a class="nav-link" data-bs-toggle="tab" href="#leaves">Leave History</a>
                 </li>
@@ -249,16 +255,19 @@
                             <div class="overview-label">Linked User Account</div>
                             <div class="overview-value">{{ $employee->user->name ?? 'Not Linked' }}</div>
                         </div>
+                        @if($seesPay)
                         <div class="col-md-6 overview-item">
                             <div class="overview-label">National ID (NID)</div>
                             <div class="overview-value">{{ $employee->nid ?? 'N/A' }}</div>
                         </div>
+                        @endif
                         <div class="col-md-6 overview-item">
                             <div class="overview-label">Address</div>
                             <div class="overview-value">{{ $employee->address ?? 'N/A' }}</div>
                         </div>
                     </div>
 
+                    @if($seesPay)
                     <h6 class="text-primary fw-bold mb-4 mt-3"><i data-feather="credit-card" style="width:16px;" class="me-1"></i> Banking Details</h6>
                     <div class="row">
                         <div class="col-md-6 overview-item">
@@ -270,6 +279,7 @@
                             <div class="overview-value font-monospace">{{ $employee->bank_account ?? 'N/A' }}</div>
                         </div>
                     </div>
+                    @endif
                 </div>
 
                 <div class="tab-pane fade" id="attendance">
@@ -305,6 +315,7 @@
                 </div>
 
                 <div class="tab-pane fade" id="payroll">
+                @if(auth('admin')->user()->can('hr_salaries.view'))
                     <h6 class="fw-bold mb-3">Salary Slips</h6>
                     <div class="table-responsive mb-4">
                         <table class="table table-bordered table-sm">
@@ -335,6 +346,8 @@
                         </table>
                     </div>
 
+                @endif
+                @if(auth('admin')->user()->can('hr_salary_payments.view'))
                     <h6 class="fw-bold mb-3">Payment History</h6>
                     <div class="table-responsive">
                         <table class="table table-bordered table-sm">
@@ -360,6 +373,7 @@
                             </tbody>
                         </table>
                     </div>
+                @endif
                 </div>
 
                 <div class="tab-pane fade" id="leaves">

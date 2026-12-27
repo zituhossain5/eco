@@ -41,7 +41,7 @@ class RunForMerchants extends Command
         foreach ($merchants as $merchant) {
             try {
                 $context->activate($merchant);
-                $code = Artisan::call($command);
+                $code = Artisan::call($command, [], $this->output);
                 if ($code === 0) {
                     $this->line("{$merchant->slug}: ok");
                 } else {
