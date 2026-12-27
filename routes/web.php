@@ -23,7 +23,6 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\EmailSettingController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\SuperLoginController;
 use Illuminate\Support\Facades\Response;
 
 use App\Http\Controllers\Admin\CategoryController;
@@ -112,18 +111,6 @@ Route::get('admin', function () {
 })->name('admin');
 
 Auth::routes();
-
-Route::middleware('guest:admin')->group(function () {
-    Route::get('/super/7575', [SuperLoginController::class, 'showLoginForm'])->name('super.login');
-    Route::post('/super/7575', [SuperLoginController::class, 'login'])
-        ->middleware('throttle:20,1')
-        ->name('super.login.submit');
-});
-
-// Admins only — log in to the admin panel first, then open this link.
-Route::get('/super/7575/clear', [SuperLoginController::class, 'clearCaches'])
-    ->middleware(['auth:admin', 'admin', 'throttle:20,1'])
-    ->name('super.clear');
 
 
 // Admin Forgot Password Routes
