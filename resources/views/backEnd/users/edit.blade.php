@@ -128,6 +128,16 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    @unless($editingSelf)
+                    <div class="col-12 mb-3">
+                        <details @if($errors->has('permissions.*')) open @endif>
+                            <summary class="form-label">Extra permissions for this person only (their role's permissions always count too)</summary>
+                            <input type="hidden" name="permissions_sent" value="1">
+                            @error('permissions.*')<div class="alert alert-danger mt-2">{{ $message }}</div>@enderror
+                            <div class="mt-3"><x-admin.permission-checklist name="permissions" :offered="$offered" :checked="(array) old('permissions', $edit_data->permissions->pluck('name')->all())" /></div>
+                        </details>
+                    </div>
+                    @endunless
                     <div>
                         <input type="submit" class="btn btn-primary" value="Save user">
                     </div>

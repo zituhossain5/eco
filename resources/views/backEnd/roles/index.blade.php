@@ -79,9 +79,11 @@
                 <h4 class="page-title mb-0" style="font-weight: 700; color: #2d3436;">Roles & Permissions</h4>
                 <p class="text-muted font-size-13 mb-0">Manage user roles and access control.</p>
             </div>
+            @can('roles.create')
             <a href="{{route('roles.create')}}" class="btn btn-primary rounded-pill shadow-sm px-4">
                 <i class="fe-plus me-1"></i> Create New Role
             </a>
+            @endcan
         </div>
     </div>
 
@@ -100,20 +102,6 @@
                         <tbody>
                             @foreach($show_data as $key => $value)
 
-                                @php
-                                    // Logic to check if role is Admin
-                                    $isAdminRole = (strtolower($value->name) === 'admin');
-
-                                    // Logic to check if logged-in user is Admin
-                                    $isLoginAdmin = auth()->check() && method_exists(auth()->user(), 'hasRole')
-                                                    ? auth()->user()->hasRole('Admin')
-                                                    : false;
-                                @endphp
-
-                                {{-- Hide Admin role from non-admin users --}}
-                                @if($isAdminRole && !$isLoginAdmin)
-                                    @continue
-                                @endif
 
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
@@ -137,11 +125,14 @@
                                             </a>
 
                                             {{-- Edit --}}
+                                            @if(in_array($value->id, $editable, true) && auth('admin')->user()->can('roles.edit'))
                                             <a href="{{ route('roles.edit', $value->id) }}" class="action-btn btn-edit" title="Edit Role">
                                                 <i class="fe-edit"></i>
                                             </a>
+                                            @endif
 
                                             {{-- Delete --}}
+                                            @if(in_array($value->id, $editable, true) && auth('admin')->user()->can('roles.delete'))
                                             <form method="post" action="{{ route('roles.destroy') }}" class="d-inline">
                                                 @csrf
                                                 <input type="hidden" value="{{ $value->id }}" name="hidden_id">
@@ -149,6 +140,7 @@
                                                     <i class="fe-trash-2"></i>
                                                 </button>
                                             </form>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>

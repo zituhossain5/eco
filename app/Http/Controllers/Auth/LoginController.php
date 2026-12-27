@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Access\AccessControl;
 use App\Http\Controllers\Controller;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
@@ -28,45 +29,21 @@ class LoginController extends Controller
      */
     protected function authenticated(\Illuminate\Http\Request $request, $user)
     {
-        // ✅ Super Admin (id=1) always allowed - fast check first
-        if ($user->id == 1) {
-            AdminOrderNotification::flagAfterLogin();
-            return redirect()->intended($this->redirectPath());
-        }
-        
-        if ($user->hasRole('Admin') || $user->hasRole('admin')) {
-            AdminOrderNotification::flagAfterLogin();
-            return redirect()->intended($this->redirectPath());
-        }
-        
-        // ✅ Get Spatie roles once (cached)
-        $spatieRoles = $user->getRoleNames()->map(fn($role) => strtolower($role))->toArray();
-        
-        // ✅ Blocklist: শুধু vendor এবং reseller
-        $blockedSpatieRoles = ['vendor', 'reseller'];
-        $hasBlockedRole = !empty(array_intersect($spatieRoles, $blockedSpatieRoles));
-        
-        if ($hasBlockedRole) {
-            Auth::guard('admin')->logout();
-            return redirect()->back()->with('error', 'You do not have permission to access this system.');
-        }
-        
-        // ✅ If user has any Spatie role (not blocked), allow access
-        if (count($spatieRoles) > 0) {
-            AdminOrderNotification::flagAfterLogin();
-            return redirect()->intended($this->redirectPath());
-        }
-        
-        // ✅ Check role column - শুধু vendor এবং reseller block
-        $roleColumn = isset($user->role) ? strtolower($user->role) : null;
-        if ($roleColumn && in_array($roleColumn, ['vendor', 'reseller'])) {
+        // Deactivated accounts and the old vendor/reseller accounts stay out.
+        if (! $this->mayUseDashboard($user)) {
             Auth::guard('admin')->logout();
             return redirect()->back()->with('error', 'You do not have permission to access this system.');
         }
 
-        // ✅ Allowed - proceed to admin dashboard
         AdminOrderNotification::flagAfterLogin();
         return redirect()->intended($this->redirectPath());
+    }
+
+    private function mayUseDashboard($user): bool
+    {
+        $access = app(AccessControl::class);
+
+        return $access->isActive($user) && ! $access->isRemovedAccount($user);
     }
 
     /**
@@ -76,47 +53,27 @@ class LoginController extends Controller
      */
     public function __construct()
     {
-        // Allow access to login page if not authenticated OR if the current user is an old vendor/reseller account (so an admin can log in)
+        // Somebody already logged in goes to the dashboard. An account that may not use it
+        // sees the login page, so another person can log in.
         $this->middleware(function ($request, $next) {
-            if (Auth::guard('admin')->check()) {
-                $user = Auth::guard('admin')->user();
-                
-                // ✅ Super Admin (id=1) or Admin role - redirect to dashboard
-                if ($user->id == 1 || $user->hasRole('Admin') || $user->hasRole('admin')) {
-                    return redirect()->route('admin.dashboard');
-                }
-                
-                // Old vendor/reseller accounts (panels removed): show the login page; attemptLogin logs them out
-                if ($user->hasRole('vendor') || $user->hasRole('reseller') || $user->role === 'reseller') {
-                    return $next($request);
-                }
-                
-                // ✅ If user has any other Spatie role (Staff, Salesman, etc.), redirect to dashboard
-                $spatieRoles = $user->getRoleNames()->map(function($role) {
-                    return strtolower($role);
-                })->toArray();
-                
-                if (count($spatieRoles) > 0 && !in_array('vendor', $spatieRoles) && !in_array('reseller', $spatieRoles)) {
-                    return redirect()->route('admin.dashboard');
-                }
+            $user = Auth::guard('admin')->user();
+            if ($user && $this->mayUseDashboard($user)) {
+                return redirect()->route('admin.dashboard');
             }
             return $next($request);
         })->except('logout');
     }
-    
-    /**
+
+        /**
      * Attempt to log the user into the application.
      */
     protected function attemptLogin(\Illuminate\Http\Request $request)
     {
-        // If vendor or reseller is logged in, logout first to allow admin login
+        // An account that may not use the dashboard is logged out first
         if (Auth::guard('admin')->check()) {
-            $user = Auth::guard('admin')->user();
-            if ($user->hasRole('vendor') || $user->hasRole('reseller') || $user->role === 'reseller') {
-                Auth::guard('admin')->logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-            }
+            Auth::guard('admin')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
         }
         
         // Call parent attemptLogin method
@@ -194,14 +151,11 @@ class LoginController extends Controller
      */
     public function showLoginForm()
     {
-        // If vendor or reseller is logged in, logout first to allow admin login
+        // An account that may not use the dashboard is logged out first
         if (Auth::guard('admin')->check()) {
-            $user = Auth::guard('admin')->user();
-            if ($user->hasRole('vendor') || $user->hasRole('reseller') || $user->role === 'reseller') {
-                Auth::guard('admin')->logout();
-                request()->session()->invalidate();
-                request()->session()->regenerateToken();
-            }
+            Auth::guard('admin')->logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
         }
         
         // Check which login view exists

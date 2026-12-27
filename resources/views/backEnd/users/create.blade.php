@@ -52,7 +52,7 @@
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="password" class="form-label">Password *</label>
-                            <input type="password" class="form-control @error('password') is-invalid @enderror" name="password" value="{{ old('password') }}" id="password" required="">
+                            <input type="password" class="form-control @error('password') is-invalid @enderror" name="password" value="" id="password" required="">
                             @error('password')
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
@@ -64,7 +64,7 @@
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="confirm-password" class="form-label">Confirm Password *</label>
-                            <input type="password" class="form-control @error('confirm-password') is-invalid @enderror" name="confirm-password" value="{{ old('confirm-password') }}"  id="confirm-password" required="">
+                            <input type="password" class="form-control @error('confirm-password') is-invalid @enderror" name="confirm-password" value=""  id="confirm-password" required="">
                             @error('confirm-password')
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
@@ -79,15 +79,17 @@
                              <select class="form-control select2-multiple" name="roles[]" data-toggle="select2" multiple="multiple" data-placeholder="Choose ..." required>
                                 <optgroup label="Select Role">
                                     @foreach($roles as $role)
-                                    <option value="{{$role->name}}">{{$role->name}}</option>
+                                    <option value="{{$role->name}}" @selected(in_array($role->name, (array) old('roles', [])))>{{$role->name}}</option>
                                     @endforeach
                                 </optgroup>
                             </select>
-                            @error('roles')
+                            @foreach(['roles', 'roles.*'] as $field)
+                            @error($field)
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
                                 </span>
                             @enderror
+                            @endforeach
                         </div>
                     </div>
                     <!-- col end -->
@@ -118,6 +120,14 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    <div class="col-12 mb-3">
+                        <details @if($errors->has('permissions.*')) open @endif>
+                            <summary class="form-label">Extra permissions for this person only (their role's permissions always count too)</summary>
+                            <input type="hidden" name="permissions_sent" value="1">
+                            @error('permissions.*')<div class="alert alert-danger mt-2">{{ $message }}</div>@enderror
+                            <div class="mt-3"><x-admin.permission-checklist name="permissions" :offered="$offered" :checked="(array) old('permissions', [])" /></div>
+                        </details>
+                    </div>
                     <div>
                         <input type="submit" class="btn btn-success" value="Submit">
                     </div>

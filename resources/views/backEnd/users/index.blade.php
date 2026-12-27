@@ -101,17 +101,9 @@
                     @foreach($data as $key => $value)
                         
                         @php
-                            // Role Check Logic
-                            $isAdminUser  = method_exists($value, 'hasRole') ? $value->hasRole('Admin') : false;
-                            $isLoginAdmin = auth()->check() && method_exists(auth()->user(), 'hasRole')
-                                            ? auth()->user()->hasRole('Admin')
-                                            : false;
+                            $self = auth('admin')->id() === $value->id;
+                            $changeable = in_array($value->id, $editable, true);
                         @endphp
-
-                        {{-- Hide Admin Rows from Non-Admins --}}
-                        @if($isAdminUser && !$isLoginAdmin)
-                            @continue
-                        @endif
 
                         <tr>
                             <td class="text-muted">{{ $loop->iteration }}</td>
@@ -141,6 +133,7 @@
                                 <div class="d-flex justify-content-end gap-1">
                                     
                                     {{-- Status Toggle --}}
+                                    @if($changeable && auth('admin')->user()->can('staff.deactivate'))
                                     <form method="post" action="{{ $value->status == 1 ? route('users.inactive') : route('users.active') }}" class="d-inline">
                                         @csrf
                                         <input type="hidden" value="{{ $value->id }}" name="hidden_id">
@@ -149,13 +142,17 @@
                                             <i data-feather="{{ $value->status == 1 ? 'thumbs-down' : 'thumbs-up' }}" style="width:14px;"></i>
                                         </button>
                                     </form>
+                                    @endif
 
                                     {{-- Edit --}}
+                                    @if(($changeable || $self) && auth('admin')->user()->can('staff.edit'))
                                     <a href="{{ route('users.edit', $value->id) }}" class="btn-icon btn-edit" title="Edit">
                                         <i data-feather="edit-2" style="width:14px;"></i>
                                     </a>
+                                    @endif
 
                                     {{-- Delete --}}
+                                    @if($changeable && auth('admin')->user()->can('staff.delete'))
                                     <form method="post" action="{{ route('users.destroy') }}" class="d-inline">
                                         @csrf
                                         <input type="hidden" value="{{ $value->id }}" name="hidden_id">
@@ -163,6 +160,7 @@
                                             <i data-feather="trash-2" style="width:14px;"></i>
                                         </button>
                                     </form>
+                                    @endif
 
                                 </div>
                             </td>

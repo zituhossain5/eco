@@ -1,10 +1,11 @@
 <?php
 
 namespace App\Http\Controllers\Admin;
+use App\Access\AccessControl;
+use App\Access\StaffRules;
 use App\Http\Controllers\Controller;
 use App\Support\ImageUpload;
 use Illuminate\Http\Request;
-use Spatie\Permission\Models\Role;
 use Illuminate\Validation\Rule;
 use App\Support\UserProfileImage;
 use App\Models\User;
@@ -14,62 +15,85 @@ use DB;
 use Hash;
 class UserController extends Controller
 {
+    public function __construct(private readonly AccessControl $access, private readonly StaffRules $rules)
+    {
+    }
+
     public function index(Request $request)
     {
-        // ✅ Filter out Vendor and Reseller users - only show Admin/Staff users
-        $data = User::whereNull('vendor_id') // Exclude vendor users
-            ->where(function($query) {
-                $query->where('role', '!=', 'reseller')
-                      ->orWhereNull('role');
-            })
-            ->whereDoesntHave('roles', function($q) {
-                $q->whereIn('name', ['vendor', 'reseller']);
-            })
-            ->orderBy('id','DESC')
-            ->get();
-        
-        return view('backEnd.users.index',compact('data'));
+        // Old vendor/reseller accounts are not staff; owners are listed only for an owner.
+        $actor = $request->user('admin');
+        $data = User::with('roles.permissions', 'permissions')->orderBy('id', 'DESC')->get()
+            ->reject(fn (User $user) => $this->access->isRemovedAccount($user))
+            ->filter(fn (User $user) => $this->access->isOwner($actor) || ! $this->access->isOwner($user))
+            ->values();
+        $editable = $data->filter(fn (User $user) => $this->rules->canChangeUser($actor, $user))->modelKeys();
+
+        return view('backEnd.users.index', compact('data', 'editable'));
     }
-    
-    public function create()
+
+    public function create(Request $request)
     {
-        $roles = Role::select('name')->get();
-        return view('backEnd.users.create',compact('roles'));
+        $roles = $this->rules->assignableRoles($request->user('admin'));
+        $offered = $this->access->grantableBy($request->user('admin'));
+
+        return view('backEnd.users.create', compact('roles', 'offered'));
     }
-    
+
     public function store(Request $request)
     {
-        $this->validate($request, [
-            'name' => 'required',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|same:confirm-password',
-            'roles' => 'required',
-            'image' => ImageUpload::rules('profile', true)
-        ]);
-        $imageUrl = UserProfileImage::store($request->file('image'));
+        $actor = $request->user('admin');
+        $input = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:8|max:72|same:confirm-password',
+            'status' => 'nullable|boolean',
+            'image' => ImageUpload::rules('profile', true),
+            ...$this->accessRules($actor, 'required'),
+        ], $this->accessMessages());
 
-        $input = $request->all();
-        $input['password'] = Hash::make($input['password']);
-        $input['image'] = $imageUrl;
-        
-        $user = User::create($input);
-        $user->assignRole($request->input('roles'));
+        $image = UserProfileImage::store($request->file('image'));
+
+        try {
+            DB::transaction(function () use ($actor, $input, $image, $request) {
+                $user = User::create([
+                    'name' => $input['name'],
+                    'email' => $input['email'],
+                    'password' => Hash::make($input['password']),
+                    'status' => $request->boolean('status') ? 1 : 0,
+                    'image' => $image,
+                ]);
+                $user->syncRoles($input['roles']);
+                $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
+            });
+        } catch (\Throwable $exception) {
+            UserProfileImage::discard($image);
+            throw $exception;
+        }
+
         Toastr::success('Success','Data insert successfully');
         return redirect()->route('users.index');
     }
-    
-    public function edit($id)
+
+    public function edit(Request $request, $id)
     {
+        $actor = $request->user('admin');
         $edit_data = User::findOrFail($id);
-        $roles = Role::where('guard_name', 'admin')->get();
-        return view('backEnd.users.edit',compact('edit_data','roles'));
+        abort_unless($actor->is($edit_data) || $this->rules->canChangeUser($actor, $edit_data), 403);
+
+        $roles = $actor->is($edit_data) ? $edit_data->roles : $this->rules->assignableRoles($actor);
+        $offered = $this->access->grantableBy($actor);
+
+        return view('backEnd.users.edit', compact('edit_data', 'roles', 'offered'));
     }
-    
+
     public function update(Request $request)
     {
         $id = $request->validate(['hidden_id' => 'required|integer'])['hidden_id'];
         $user = User::findOrFail($id);
-        $editingSelf = (int) $request->user('admin')?->id === (int) $user->id;
+        $actor = $request->user('admin');
+        $editingSelf = $actor->is($user);
+        abort_unless($editingSelf || $this->rules->canChangeUser($actor, $user), 403);
 
         if ($request->exists('confirm-password')) {
             if (! $request->exists('password_confirmation')) {
@@ -87,13 +111,13 @@ class UserController extends Controller
         ];
         if (! $editingSelf) {
             $rules['status'] = 'sometimes|required|boolean';
-            $rules['roles'] = 'sometimes|required|array';
-            $rules['roles.*'] = ['required', 'string', 'distinct', Rule::exists('roles', 'name')->where('guard_name', 'admin')];
+            $rules += $this->accessRules($actor, 'sometimes|required') + ['permissions_sent' => 'sometimes|boolean'];
         }
 
         $input = $request->validate($rules, [
             'password_confirmation.required_with' => 'Confirm the new password.',
             'password_confirmation.same' => 'The new passwords do not match.',
+            ...$this->accessMessages(),
         ]);
 
         $attributes = collect($input)->only(['name', 'email', 'status'])->all();
@@ -104,7 +128,7 @@ class UserController extends Controller
         $image = $request->hasFile('image') ? UserProfileImage::store($request->file('image')) : null;
 
         try {
-            DB::transaction(function () use ($user, $input, $attributes, $image) {
+            DB::transaction(function () use ($actor, $user, $input, $attributes, $image) {
                 $user = User::lockForUpdate()->findOrFail($user->id);
                 $previousImage = $user->image;
 
@@ -114,6 +138,9 @@ class UserController extends Controller
 
                 if (isset($input['roles'])) {
                     $user->syncRoles($input['roles']);
+                }
+                if (! empty($input['permissions_sent'])) {
+                    $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
                 }
 
                 if ($image !== null && $previousImage !== null) {
@@ -139,7 +166,7 @@ class UserController extends Controller
 
     public function inactive(Request $request)
     {
-        $inactive = User::find($request->hidden_id);
+        $inactive = $this->changeableUser($request);
         $inactive->status = 0;
         $inactive->save();
         Toastr::success('Success','Data inactive successfully');
@@ -147,7 +174,7 @@ class UserController extends Controller
     }
     public function active(Request $request)
     {
-        $active = User::find($request->hidden_id);
+        $active = $this->changeableUser($request);
         $active->status = 1;
         $active->save();
         Toastr::success('Success','Data active successfully');
@@ -155,8 +182,7 @@ class UserController extends Controller
     }
     public function destroy(Request $request)
     {
-
-        $delete_data = User::find($request->hidden_id);
+        $delete_data = $this->changeableUser($request);
         if($delete_data->id!=1){
            File::delete($delete_data->image);
             $delete_data->delete();
@@ -166,5 +192,33 @@ class UserController extends Controller
         }
         
         return redirect()->back();
+    }
+
+    /** The account a list button points at, if this person may change it. */
+    private function changeableUser(Request $request): User
+    {
+        $user = User::findOrFail($request->hidden_id);
+        abort_unless($this->rules->canChangeUser($request->user('admin'), $user), 403);
+
+        return $user;
+    }
+
+    /** Roles and personal permissions: only what the person saving the form may give. */
+    private function accessRules(User $actor, string $presence): array
+    {
+        return [
+            'roles' => $presence.'|array',
+            'roles.*' => ['required', 'string', 'distinct', Rule::in($this->rules->assignableRoles($actor)->pluck('name')->all())],
+            'permissions' => 'sometimes|array',
+            'permissions.*' => ['string', Rule::in($this->access->grantableBy($actor))],
+        ];
+    }
+
+    private function accessMessages(): array
+    {
+        return [
+            'roles.*.in' => 'You cannot give this role.',
+            'permissions.*.in' => 'You cannot give a permission you do not have yourself.',
+        ];
     }
 }
