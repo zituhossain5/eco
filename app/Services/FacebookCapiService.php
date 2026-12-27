@@ -59,6 +59,11 @@ class FacebookCapiService
      */
     public function sendEvent($eventName, $data = [], $userData = [], $options = [])
     {
+        // Marketing events pause while the store is locked (a late payment can still arrive).
+        if (app(\App\Subscriptions\CurrentStore::class)->isLocked()) {
+            return false;
+        }
+
         // Lazy initialize credentials
         $this->initialize();
 

@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Multi-store platform: pick the store by domain before anything reads the
             // database, cache or session (no-op while config platform.enabled is false)
             \App\Http\Middleware\IdentifyMerchant::class,
+            // Closes the shop of a store whose subscription ended or that is suspended
+            \App\Http\Middleware\LockStore::class,
             // 301s for retired URLs (config/seo_redirects.php), before routing
             \App\Http\Middleware\SeoRedirects::class,
             \Illuminate\Http\Middleware\HandleCors::class,
