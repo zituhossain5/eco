@@ -25,6 +25,7 @@ use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -479,11 +480,10 @@ class ManualOrderController extends Controller
      */
     private function keepWhatNeedsAnotherPermission(Request $request, Order $order): void
     {
-        $user = Auth::guard('admin')->user();
-        if (! $user->can('orders.change_status')) {
+        if (! Gate::allows('orders.change_status')) {
             $request->merge(['order_status' => $order->order_status]);
         }
-        if (! $user->can('orders.edit_payment')) {
+        if (! Gate::allows('orders.edit_payment')) {
             $payment = OrderPaymentService::state($order);
             $request->merge([
                 'paid_amount' => $payment['paid'],
@@ -492,7 +492,7 @@ class ManualOrderController extends Controller
             ]);
         }
         // An old order without an area still needs one before it can be saved.
-        if (! $user->can('orders.edit_delivery') && ($saved = $order->shipping) && $saved->district_id && $saved->thana_id) {
+        if (! Gate::allows('orders.edit_delivery') && ($saved = $order->shipping) && $saved->district_id && $saved->thana_id) {
             $request->merge($saved->only(['district_id', 'thana_id', 'post_code']));
         }
     }
