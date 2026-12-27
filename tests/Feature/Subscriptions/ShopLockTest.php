@@ -3,6 +3,7 @@
 namespace Tests\Feature\Subscriptions;
 
 use App\Http\Middleware\AdminMiddleware;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Models\Payment;
@@ -124,23 +125,31 @@ class ShopLockTest extends TestCase
     public function test_a_customer_payment_is_still_checked_and_saved(): void
     {
         $order = $this->onStore('a', function () {
-            DB::table('payment_gateways')->where('type', 'uddoktapay')->delete();
-            \App\Models\PaymentGateway::forceCreate(['type' => 'uddoktapay', 'status' => 1, 'app_key' => 'up-key', 'base_url' => 'https://sandbox.uddoktapay.com/api']);
+            DB::table('payment_gateways')->where('type', 'aamarpay')->delete();
+            \App\Models\PaymentGateway::forceCreate(['type' => 'aamarpay', 'status' => 1, 'app_key' => 'shop', 'app_secret' => 'sig', 'base_url' => 'https://sandbox.aamarpay.com/jsonpost.php']);
             $order = $this->order();
-            Payment::forceCreate(['order_id' => $order->id, 'payment_method' => 'uddoktapay', 'amount' => 400, 'payment_status' => 'pending']);
+            Payment::forceCreate(['order_id' => $order->id, 'payment_method' => 'aamarpay', 'amount' => 400, 'payment_status' => 'pending']);
 
             return $order;
         });
-        $message = ['status' => 'COMPLETED', 'invoice_id' => 'UP-1', 'amount' => '400', 'metadata' => ['order_id' => $order->id]];
-        Http::fake(['sandbox.uddoktapay.com/*' => Http::response($message)]);
+        $transaction = "ORD{$order->id}_abc";
+        $answer = ['pay_status' => 'Failed', 'mer_txnid' => $transaction, 'amount' => 400, 'pg_txnid' => 'PG1'];
+        Http::fake(['sandbox.aamarpay.com/*' => Http::sequence()->push($answer)->push(['pay_status' => 'Successful'] + $answer)]);
+        // Stops the controller before it queues its Facebook event for the end of the PHP process, where the test app is gone.
+        Customer::addGlobalScope('no-facebook-event', fn () => throw new \Exception('no Facebook event in this test'));
 
-        $this->postJson('http://a.saas.test/uddoktapay/ipn', $message, ['RT-UDDOKTAPAY-API-KEY' => 'wrong']);
-        $this->assertSame('unpaid', $this->onStore('a', fn () => Order::find($order->id)->payment_status), 'a payment message with a wrong key is still refused');
+        try {
+            $this->post('http://a.saas.test/aamarpay/success', ['opt_a' => $order->id, 'mer_txnid' => $transaction])->assertRedirect();
+            $this->assertSame('unpaid', $this->onStore('a', fn () => Order::find($order->id)->payment_status), 'still checked with aamarPay first');
 
-        $this->postJson('http://a.saas.test/uddoktapay/ipn', $message, ['RT-UDDOKTAPAY-API-KEY' => 'up-key'])->assertOk();
+            $this->post('http://a.saas.test/aamarpay/success', ['opt_a' => $order->id, 'mer_txnid' => $transaction])->assertRedirect();
+        } finally {
+            Customer::clearBootedModels();
+        }
+
         $this->onStore('a', function () use ($order) {
             $this->assertSame('paid', Order::find($order->id)->payment_status);
-            $this->assertSame('paid', Payment::where('order_id', $order->id)->value('payment_status'));
+            $this->assertSame('PG1', Payment::where('order_id', $order->id)->value('trx_id'));
         });
     }
 
