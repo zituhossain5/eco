@@ -106,8 +106,9 @@ class RemindSubscriptions extends Command
     /** @param list<string> $emails */
     private function send(StoreStatus $status, array $emails): void
     {
-        // A log or array mailer would mark the reminder as sent although nobody got it.
-        if (app()->isProduction() && in_array(config('mail.mailers.platform.transport'), ['log', 'array'], true)) {
+        // Without its own account, or with a log mailer on the live site, nobody would get the mail.
+        $mailer = config('mail.mailers.platform');
+        if (($mailer['transport'] === 'smtp' && blank($mailer['host'])) || (app()->isProduction() && in_array($mailer['transport'], ['log', 'array'], true))) {
             throw new RuntimeException('no mail account is set for the platform (PLATFORM_MAIL_* in .env)');
         }
 

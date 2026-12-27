@@ -85,7 +85,8 @@ class DashboardLockTest extends TestCase
         $this->post(self::HOST.'/login', ['email' => $owner->email, 'password' => 'secret-pass'])->assertRedirect(self::HOST.'/admin/dashboard');
         $this->get(self::HOST.'/admin/dashboard')->assertRedirect(self::HOST.'/admin/subscription');
         $this->get(self::HOST.'/admin/subscription')->assertOk();
-        $this->post(self::HOST.'/logout')->assertRedirect();
+        // The shop's home page is closed, so logging out goes to the login page.
+        $this->post(self::HOST.'/logout')->assertRedirect(self::HOST.'/login');
     }
 
     public function test_scheduled_and_suspended_stores_are_closed_even_with_view_only(): void
@@ -113,6 +114,12 @@ class DashboardLockTest extends TestCase
         foreach (['/admin/coupon/create', "/admin/coupon/{$coupon->id}/edit", '/admin/clear-cache', '/admin/change-password'] as $page) {
             $this->get(self::HOST.$page)->assertStatus(403)->assertSee('view only');
         }
+        foreach (['orders', 'purchases', 'expenses', 'stock', 'profit-loss'] as $report) {
+            $this->get(self::HOST."/admin/reports/{$report}")->assertOk();
+            $this->get(self::HOST."/admin/reports/{$report}?export=csv")->assertStatus(403);
+        }
+        // Its "seen" button saves something, so the new-order popup would come back on every page.
+        $this->get(self::HOST.'/admin/dashboard')->assertOk()->assertDontSee('dismissUrl');
         $this->post(self::HOST.'/admin/coupon/save', ['code' => 'NEW', 'value' => 5])->assertStatus(403);
         $this->delete(self::HOST."/admin/coupon/destroy/{$coupon->id}")->assertStatus(403);
         $this->assertSame(['OLD'], $this->onStore('a', fn () => Coupon::pluck('code')->all()));
@@ -129,6 +136,22 @@ class DashboardLockTest extends TestCase
         $owner = $this->onStore('a', fn () => $this->owner());
         $product = $this->onStore('a', fn () => $this->makeProduct('Tea'));
         $customer = $this->onStore('a', fn () => \App\Models\Customer::create(['name' => 'Rahim', 'phone' => '01711000000', 'status' => 1]));
+        $order = $this->onStore('a', function () use ($product, $customer) {
+            $order = \App\Models\Order::create([
+                'invoice_id' => 'VIEW-1', 'amount' => 20, 'paid_amount' => 0, 'due_amount' => 20, 'discount' => 0, 'shipping_charge' => 0,
+                'customer_id' => $customer->id, 'order_status' => 1, 'payment_status' => 'unpaid',
+            ]);
+            (new \App\Models\Shipping)->forceFill(['order_id' => $order->id, 'customer_id' => $customer->id, 'name' => 'Rahim', 'phone' => '01711000000', 'address' => 'Dhaka'])->save();
+            (new \App\Models\OrderDetails)->forceFill(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => 'Tea', 'purchase_price' => 10, 'sale_price' => 20, 'qty' => 1])->save();
+
+            return $order;
+        });
+        $ids = ['admin.order.quick_view' => $order->id];
+        // Detail pages without a record in this test; their controllers only read (checked by hand, December 2026).
+        $noRecord = [
+            'backEnd.complaints.attachment', 'purchases.invoice', 'admin.employees.show', 'admin.salaries.show', 'admin.salary_payments.show',
+            'roles.show', 'admin.manual_orders.show', 'admin.refunds.show', 'admin.delivery-boys.wallet',
+        ];
         $this->actingAsAt('a', $owner);
 
         $writes = $failed = [];
@@ -138,14 +161,18 @@ class DashboardLockTest extends TestCase
             }
         });
         $visited = 0;
+        $missing = [];
         foreach ($this->dashboardRoutes() as $route) {
             if (! in_array('GET', $route->methods(), true)) {
                 continue;
             }
-            $page = '/'.str_replace(['{slug}', '{id}'], ['all', $product->id], $route->uri()).($route->getName() === 'customers.profile' ? "?id={$customer->id}" : '');
+            $page = '/'.str_replace(['{slug}', '{id}', '{order}', '{invoice_id}'], ['all', $ids[$route->getName()] ?? $product->id, $order->id, $order->invoice_id], $route->uri()).($route->getName() === 'customers.profile' ? "?id={$customer->id}" : '');
             $status = $this->get(self::HOST.$page)->getStatusCode();
             $allowed = app(AccessControl::class)->allowsRoute($owner, $route->getName());
             $visited += $allowed ? 1 : 0;
+            if ($allowed && $status === 404) {
+                $missing[] = $route->getName();
+            }
             if ($allowed ? $status >= 500 : ! in_array($status, [403, 404], true)) {
                 $failed[] = "{$page}: {$status}";
             }
@@ -154,6 +181,7 @@ class DashboardLockTest extends TestCase
 
         $this->assertSame([], $writes);
         $this->assertSame([], $failed);
+        $this->assertEqualsCanonicalizing($noRecord, $missing);
         $this->assertGreaterThan(60, $visited);
     }
 

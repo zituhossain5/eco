@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Support\Facades\Auth;
+use App\Subscriptions\CurrentStore;
 use App\Support\AdminOrderNotification;
 
 class LoginController extends Controller
@@ -37,6 +38,12 @@ class LoginController extends Controller
 
         AdminOrderNotification::flagAfterLogin();
         return redirect()->intended($this->redirectPath());
+    }
+
+    /** The home page of a locked store is closed, so logging out goes to the login page. */
+    protected function loggedOut(\Illuminate\Http\Request $request)
+    {
+        return app(CurrentStore::class)->isLocked() ? redirect()->route('login') : null;
     }
 
     private function mayUseDashboard($user): bool

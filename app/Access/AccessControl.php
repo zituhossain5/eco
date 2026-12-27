@@ -107,7 +107,7 @@ class AccessControl
     /**
      * A route with no entry in the catalog is refused for everyone.
      *
-     * @param  bool  $reading  the request only asks for a page; a locked store never saves anything
+     * @param  bool  $reading  the request only asks for a page; a locked store never saves or exports anything
      */
     public function allowsRoute(User $user, ?string $routeName, bool $reading = true): bool
     {

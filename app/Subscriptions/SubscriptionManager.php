@@ -53,9 +53,9 @@ class SubscriptionManager
      */
     public function renew(
         Merchant $merchant, ?Plan $plan = null, ?string $startsOn = null, Length|string|null $length = null,
-        float|string|null $price = null, ?string $reason = null, ?PlatformUser $by = null,
+        float|string|null $price = null, ?string $reason = null, ?PlatformUser $by = null, string $kind = 'paid',
     ): Subscription {
-        return $this->locked($merchant, function () use ($merchant, $plan, $startsOn, $length, $price, $reason, $by) {
+        return $this->locked($merchant, function () use ($merchant, $plan, $startsOn, $length, $price, $reason, $by, $kind) {
             $last = Subscription::with('plan')->where('merchant_id', $merchant->getKey())->inForce()
                 ->orderByRaw('ends_on IS NULL DESC')->orderByDesc('ends_on')->first();
             if ($last && $last->ends_on === null) {
@@ -76,7 +76,7 @@ class SubscriptionManager
                 'ends_on' => $length instanceof Length ? $length->after(self::day($from)) : $length,
                 'grace_days' => $last?->grace_days ?? 0,
                 'price' => $price ?? $plan?->price ?? $last?->price ?? 0,
-                'kind' => 'paid',
+                'kind' => $kind,
                 'reason' => $reason,
                 'created_by' => $by?->getKey(),
             ]);
@@ -138,10 +138,20 @@ class SubscriptionManager
         return Subscription::create($row);
     }
 
+    /**
+     * Makes other changes to this store wait. Must be the first query of a transaction: MySQL
+     * fixes what a transaction can see at its first normal read, so a read before the lock would
+     * miss a period that somebody else just added.
+     */
+    public static function lock(int $merchantId): void
+    {
+        Merchant::whereKey($merchantId)->lockForUpdate()->firstOrFail();
+    }
+
     private function locked(Merchant $merchant, Closure $change): Subscription
     {
         return DB::connection('platform')->transaction(function () use ($merchant, $change) {
-            Merchant::whereKey($merchant->getKey())->lockForUpdate()->firstOrFail();
+            self::lock($merchant->getKey());
 
             return $change();
         });

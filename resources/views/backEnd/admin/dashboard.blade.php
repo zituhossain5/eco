@@ -635,7 +635,10 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
 </div>
 
 @can('orders.view')
+{{-- Closing the popup saves something, which a view-only store cannot do. --}}
+@unless(app(\App\Subscriptions\CurrentStore::class)->isLocked())
 @include('backEnd.admin.partials.new_orders_popup')
+@endunless
 @endcan
 @endsection
 
@@ -962,5 +965,7 @@ function fetchBdCourierPlan() {
 @keyframes spin { to { transform: rotate(360deg); } }
 #sms-bal-ico, #bd-plan-ico { display:inline-block; }
 </style>
+@unless(app(\App\Subscriptions\CurrentStore::class)->isLocked())
 @include('backEnd.admin.partials.new_orders_popup_script')
+@endunless
 @endsection

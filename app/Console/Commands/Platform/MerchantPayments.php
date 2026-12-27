@@ -31,7 +31,7 @@ class MerchantPayments extends Command
         {--note= : Note kept with the payment}
         {--start= : First day of the new period, instead of continuing}
         {--length= : Length of the new period, instead of the plan\'s}
-        {--plan= : Move the store to this plan}';
+        {--plan= : Plan of the new period; it counts from the first day of that period}';
 
     protected $description = 'Show, approve, reject or record subscription payments';
 

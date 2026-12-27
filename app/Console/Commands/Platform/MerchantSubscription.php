@@ -59,6 +59,7 @@ class MerchantSubscription extends Command
             }
 
             $change = function () use ($merchant, $subscriptions, $changesPeriod, $access) {
+                SubscriptionManager::lock($merchant->id);
                 if ($changesPeriod) {
                     $this->changePeriod($merchant, $subscriptions);
                 }
@@ -101,7 +102,7 @@ class MerchantSubscription extends Command
             if (trim($reason) === '') {
                 throw new SubscriptionProblem('Write a reason with --reason. (A store that paid: use merchant:payments --record.)');
             }
-            $subscriptions->renew($merchant, $plan, $this->dateOption('start'), $this->dateOption('end') ?? $this->lengthOption(), $this->option('price') ?? 0, $reason);
+            $subscriptions->renew($merchant, $plan, $this->dateOption('start'), $this->dateOption('end') ?? $this->lengthOption(), $this->option('price') ?? 0, $reason, kind: 'manual');
 
             return;
         }

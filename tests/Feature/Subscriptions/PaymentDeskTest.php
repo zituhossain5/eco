@@ -10,6 +10,7 @@ use App\Subscriptions\StoreState;
 use App\Subscriptions\StoreStatus;
 use App\Subscriptions\SubscriptionManager;
 use App\Subscriptions\SubscriptionProblem;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MakesSubscriptions;
 use Tests\Concerns\UsesPlatformDatabase;
 use Tests\TestCase;
@@ -156,6 +157,51 @@ class PaymentDeskTest extends TestCase
         }
         $this->assertSame(['pending', null], [$payment->fresh()->status, $payment->fresh()->decided_at]);
         $this->assertSame(1, Subscription::count());
+    }
+
+    /** Another approval is saved by a second connection just before this one gets its turn. */
+    public function test_two_payments_approved_at_the_same_moment_give_two_periods(): void
+    {
+        $this->dhaka('2026-06-01 10:00');
+        $payment = $this->desk->submit($this->merchant, 'bkash', 12000, 'TX1', 'owner@shop.test');
+        config(['database.connections.platform_other' => config('database.connections.platform')]);
+
+        foreach (['approve' => ['2026-07-01', '2027-06-30'], 'record' => ['2027-07-01', '2028-06-30']] as $way => [$start, $end]) {
+            unset($waiting);
+            $waiting = true;
+            DB::connection('platform')->beforeExecuting(function ($sql) use (&$waiting, $start, $end) {
+                if ($waiting && str_contains($sql, '`merchants`') && str_contains($sql, 'for update')) {
+                    $waiting = false;
+                    DB::connection('platform_other')->table('subscriptions')->insert([
+                        'merchant_id' => $this->merchant->id, 'starts_on' => $start, 'ends_on' => $end, 'price' => 1, 'kind' => 'paid',
+                    ]);
+                }
+            });
+
+            $approved = $way === 'approve' ? $this->desk->approve($payment) : $this->desk->record($this->merchant, 'cash', 12000, null);
+
+            $this->assertFalse($waiting);
+            $this->assertSame(StoreStatus::addDays($end, 1), $approved->subscription->starts_on, $way);
+            SubscriptionPayment::query()->update(['subscription_id' => null]);
+            Subscription::where('starts_on', '>', $end)->delete();
+        }
+        DB::purge('platform_other');
+    }
+
+    public function test_a_rejected_payment_can_be_sent_again_with_the_right_amount(): void
+    {
+        $sent = $this->desk->submit($this->merchant, 'bkash', 1200, 'TX1', 'owner@shop.test');
+        $this->desk->reject($sent, 'Wrong amount');
+
+        $again = $this->desk->submit($this->merchant, 'bkash', 12000, 'tx1', 'second@shop.test');
+
+        $this->assertSame([$sent->id, 'pending', '12000.00', 'second@shop.test', null, null], [$again->id, $again->status, $again->amount, $again->submitted_by, $again->decided_at, $again->decision_note]);
+
+        // Only by the store that sent it.
+        $this->desk->reject($again, 'Not received');
+        $other = Merchant::create(['name' => 'Other', 'slug' => 'other', 'db_database' => 'other_testing']);
+        $this->expectException(SubscriptionProblem::class);
+        $this->desk->submit($other, 'bkash', 12000, 'TX1', 'thief@other.test');
     }
 
     private function state(): StoreState

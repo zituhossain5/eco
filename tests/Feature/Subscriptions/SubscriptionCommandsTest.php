@@ -111,6 +111,15 @@ class SubscriptionCommandsTest extends TestCase
         $this->assertNull(StoreStatus::of($this->merchant)->period->ends_on);
     }
 
+    public function test_a_free_renewal_is_not_called_paid(): void
+    {
+        $this->period($this->merchant, '2026-01-01', '2026-12-31');
+        $this->artisan('merchant:subscription', ['slug' => 'shop', '--renew' => true, '--reason' => 'Free year'])->assertSuccessful();
+
+        $new = Subscription::latest('id')->first();
+        $this->assertSame(['manual', '0.00', '2027-01-01', '2027-12-31'], [$new->kind, $new->price, $new->starts_on, $new->ends_on]);
+    }
+
     public function test_the_status_and_history_are_shown(): void
     {
         $this->period($this->merchant, '2026-01-01', '2026-12-31', ['reason' => 'First year']);

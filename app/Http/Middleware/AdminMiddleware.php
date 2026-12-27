@@ -36,7 +36,9 @@ class AdminMiddleware
         }
 
         $route = $request->route()?->getName();
-        if ($this->access->allowsRoute($user, $route, $request->isMethodSafe())) {
+        // ?export=csv on a report page is a download, not looking at a page.
+        $reading = $request->isMethodSafe() && ! $request->has('export');
+        if ($this->access->allowsRoute($user, $route, $reading)) {
             return $next($request);
         }
         if ($this->store->isLocked()) {

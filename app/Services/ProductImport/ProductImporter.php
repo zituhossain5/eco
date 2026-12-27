@@ -10,6 +10,7 @@ use App\Services\InventoryService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
@@ -44,7 +45,7 @@ class ProductImporter
             }
             report($e);
 
-            return ['status' => 'failed', 'text' => 'Not saved: ' . ($e instanceof RuntimeException ? $e->getMessage() : 'unexpected error, see the error log'), 'product_id' => null];
+            return ['status' => 'failed', 'text' => 'Not saved: ' . ($e instanceof RuntimeException || $e instanceof ValidationException ? $e->getMessage() : 'unexpected error, see the error log'), 'product_id' => null];
         }
     }
 

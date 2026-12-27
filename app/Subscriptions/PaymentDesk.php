@@ -40,8 +40,25 @@ class PaymentDesk
                 'transaction_id' => $transactionId, 'submitted_by' => $by,
             ]);
         } catch (UniqueConstraintViolationException) {
+            // Rejected, for example for a wrong amount: the same store may send it again.
+            $payment = SubscriptionPayment::where(['method' => $method, 'transaction_id' => $transactionId])->first();
+            if ($payment?->merchant_id === $merchant->getKey() && $payment->status === 'rejected') {
+                return $this->sendAgain($payment, $amount, $by);
+            }
             throw new SubscriptionProblem('This transaction ID has already been used with this payment method.');
         }
+    }
+
+    private function sendAgain(SubscriptionPayment $payment, float|string $amount, ?string $by): SubscriptionPayment
+    {
+        return $this->locked($payment, function (SubscriptionPayment $payment) use ($amount, $by) {
+            if ($payment->status === 'rejected') {
+                $payment->update([
+                    'status' => 'pending', 'amount' => $amount, 'submitted_by' => $by,
+                    'decided_by' => null, 'decided_at' => null, 'decision_note' => null,
+                ]);
+            }
+        });
     }
 
     /** Extends the store once. Approving the same payment again returns it unchanged. */
@@ -83,15 +100,18 @@ class PaymentDesk
         Merchant $merchant, string $method, float|string $amount, ?string $transactionId, ?PlatformUser $by = null, ?string $note = null,
         ?string $startsOn = null, Length|string|null $length = null, ?Plan $plan = null,
     ): SubscriptionPayment {
-        return DB::connection('platform')->transaction(fn () => $this->approve(
-            $this->submit($merchant, $method, $amount, $transactionId, null), $by, $note, $startsOn, $length, $plan,
-        ));
+        return DB::connection('platform')->transaction(function () use ($merchant, $method, $amount, $transactionId, $by, $note, $startsOn, $length, $plan) {
+            SubscriptionManager::lock($merchant->getKey());
+
+            return $this->approve($this->submit($merchant, $method, $amount, $transactionId, null), $by, $note, $startsOn, $length, $plan);
+        });
     }
 
     /** Works on a fresh, locked copy of the row, so a second click waits and then sees the first one's result. */
     private function locked(SubscriptionPayment $payment, Closure $change): SubscriptionPayment
     {
         return DB::connection('platform')->transaction(function () use ($payment, $change) {
+            SubscriptionManager::lock($payment->merchant_id);
             $fresh = SubscriptionPayment::whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
             $change($fresh);
 

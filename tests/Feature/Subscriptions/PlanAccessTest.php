@@ -148,6 +148,17 @@ class PlanAccessTest extends TestCase
         });
     }
 
+    public function test_product_import_says_why_a_new_product_is_refused(): void
+    {
+        $this->period($this->storeA, '2026-01-01', null, ['plan_id' => $this->plan(PermissionCatalog::storeNames(), ['max_products' => 0])->id]);
+
+        $result = $this->onStore('a', fn () => (new \App\Services\ProductImport\ProductImporter(new \App\Services\ProductImport\ImportImages(sys_get_temp_dir()), [], null))
+            ->import(['action' => 'create', 'sku' => 'IMP-1', 'fields' => ['name' => 'Tea'], 'auto' => [], 'lookups' => []]));
+
+        $this->assertSame('failed', $result['status']);
+        $this->assertStringContainsString('Your plan allows 0 products', $result['text']);
+    }
+
     public function test_the_other_store_has_no_limit(): void
     {
         $this->period($this->storeA, '2026-01-01', null, ['plan_id' => $this->plan([], ['max_products' => 0, 'max_staff' => 0])->id]);

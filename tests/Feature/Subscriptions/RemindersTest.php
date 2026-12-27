@@ -24,6 +24,7 @@ class RemindersTest extends TestCase
         parent::setUp();
         $this->setUpTwoStores();
         Mail::fake();
+        config(['mail.mailers.platform.transport' => 'smtp', 'mail.mailers.platform.host' => 'mail.platform.test']);
         $this->ownerEmail = $this->onStore('a', function () {
             $this->staffWith('orders.view');
             $this->account(['status' => 0])->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Admin', 'admin'));
@@ -111,6 +112,18 @@ class RemindersTest extends TestCase
         $this->remind();
         $this->assertSame(1, $fake->sent(SubscriptionReminderMail::class)->count());
         $this->assertSame([7], SubscriptionReminder::pluck('days_before')->all());
+    }
+
+    /** Never through the .env MAIL_* account: that one belongs to a store. */
+    public function test_without_a_platform_mail_account_nothing_is_sent_or_marked(): void
+    {
+        $this->dhaka('2026-12-24 09:00');
+        config(['mail.mailers.platform.host' => null]);
+        $this->artisan('subscriptions:remind')->expectsOutputToContain('PLATFORM_MAIL_')->assertFailed();
+
+        Mail::assertNothingSent();
+        $this->assertSame(0, SubscriptionReminder::count());
+        $this->assertStringNotContainsString("env('MAIL_", str(file_get_contents(config_path('mail.php')))->after("'platform' => [")->before("'failover'"));
     }
 
     public function test_the_mail_names_the_store_the_date_and_the_page(): void
