@@ -39,13 +39,19 @@ try {
     $courierCron = null;
 }
 
-// Multi-store platform: per-store jobs run once for each active store (merchants:run), on that
-// store's database and settings. The courier frequency below still comes from the .env database's
+// Multi-store platform: per-store jobs run once for each store (merchants:run), on that store's
+// database and settings; "--open" leaves out locked stores (their shop is closed). The courier frequency below still comes from the .env database's
 // cron_job_settings for every store; backups stay on the .env database (Eco Earth BD) for now.
-$perStore = fn (string $command): string => config('platform.enabled') ? 'merchants:run "'.$command.'"' : $command;
+$perStore = fn (string $command, string $options = ''): string => config('platform.enabled') ? 'merchants:run "'.$command.'"'.$options : $command;
 
 // Daily sitemap rebuild; model saves also rebuild it (App\Observers\SitemapObserver).
-Schedule::command($perStore('sitemap:generate'))->dailyAt('03:15')->withoutOverlapping();
+Schedule::command($perStore('sitemap:generate', ' --open'))->dailyAt('03:15')->withoutOverlapping();
+
+// Subscription reminders to store owners; each one is sent once, so running hourly only retries.
+if (config('platform.enabled')) {
+    Schedule::command('subscriptions:remind')->hourly()->between('9:00', '21:00')
+        ->timezone(config('platform.timezone'))->withoutOverlapping(30);
+}
 
 if (config('backups.drive.enabled')) {
     Schedule::command('backup:database-to-drive')

@@ -50,8 +50,12 @@ class CreateMerchantTest extends TestCase
             '--domain' => ['Shop-B.saas.test', 'shopb.example.test'],
             '--admin-email' => 'owner@shop-b.test',
             '--admin-name' => 'Owner B',
+            '--start' => '2027-01-10',
         ])->expectsQuestion('Password for the store admin (not shown)', 'Secret-Pass-123')
             ->assertExitCode(0);
+
+        $period = Merchant::where('slug', 'shop-b')->sole()->subscriptions()->sole();
+        $this->assertSame(['2027-01-10', '2028-01-10'], [$period->starts_on, $period->ends_on], 'one year unless told otherwise');
 
         $schemaTables = preg_match_all('/^CREATE TABLE /m', file_get_contents(database_path('schema/store-schema.sql')));
         $this->assertSame($schemaTables, $this->tableCount(self::NEW_DB));
@@ -97,6 +101,34 @@ class CreateMerchantTest extends TestCase
         $this->assertSame('shop-b.saas.test', $merchant->primaryHost());
         $this->assertSame(['shop-b.saas.test' => 'subdomain', 'shopb.example.test' => 'custom'],
             $merchant->domains()->orderBy('id')->pluck('type', 'host')->all());
+    }
+
+    public function test_wrong_subscription_options_stop_before_anything_is_made(): void
+    {
+        foreach ([['--start' => '10/01/2027'], ['--length' => 'soon'], ['--plan' => 'Nope'], ['--trial' => 'x'], ['--end' => '2020-01-01'], ['--no-end' => true, '--length' => '1 year']] as $bad) {
+            $this->artisan('merchant:create', $bad + [
+                'slug' => 'shop-e', 'name' => 'Shop E', '--database' => self::NEW_DB,
+                '--domain' => ['shop-e.saas.test'], '--admin-email' => 'owner@shop-e.test',
+            ])->assertExitCode(1);
+        }
+        $this->assertSame(0, Merchant::count());
+        $this->assertSame(0, $this->tableCount(self::NEW_DB));
+    }
+
+    public function test_a_trial_store_and_one_without_an_end_date(): void
+    {
+        $existing = config('database.connections.mysql.database');
+        foreach ([['--trial' => '14 days'], ['--no-end' => true]] as $i => $options) {
+            $this->artisan('merchant:create', $options + [
+                'slug' => "shop-{$i}", 'name' => 'Shop', '--database' => $existing, '--domain' => ["shop{$i}.example.test"], '--existing' => true,
+            ])->assertExitCode(0);
+            $periods[] = Merchant::sole()->subscriptions()->sole();
+            $this->emptyPlatformTables();
+        }
+
+        $this->assertSame('trial', $periods[0]->kind);
+        $this->assertSame(now('Asia/Dhaka')->addDays(14)->toDateString(), $periods[0]->ends_on);
+        $this->assertNull($periods[1]->ends_on);
     }
 
     public function test_existing_database_is_registered_without_changes(): void

@@ -6,6 +6,9 @@ use App\Models\Platform\Merchant;
 use App\Models\Platform\MerchantDomain;
 use App\Platform\MerchantContext;
 use App\Platform\StoreProvisioner;
+use App\Subscriptions\StoreStatus;
+use App\Subscriptions\SubscriptionManager;
+use App\Subscriptions\SubscriptionProblem;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -18,11 +21,16 @@ use Throwable;
  *  Existing store: merchant:create ecoearth "Eco Earth BD" --database=sass_eco --domain=ecoearthbd.com --existing
  *                  Registers a database that already holds a store. Nothing in it is changed.
  *
+ * The subscription starts today for one year unless --start, --length, --end, --no-end, --trial
+ * or --plan say otherwise; it can be changed later with merchant:subscription.
+ *
  * The platform rows are written only after the store database is ready, so a failure
  * leaves neither a half-made database nor a merchant without one.
  */
 class CreateMerchant extends Command
 {
+    use ReadsSubscriptionOptions;
+
     protected $signature = 'merchant:create
         {slug : Short name, a-z 0-9 and dashes}
         {name : Store name}
@@ -30,11 +38,17 @@ class CreateMerchant extends Command
         {--domain=* : Domains of the store; the first is the main one}
         {--existing : Register a database that already holds a store, without changing it}
         {--admin-email= : First staff account (new stores)}
-        {--admin-name= : Name of that account (default: Store admin)}';
+        {--admin-name= : Name of that account (default: Store admin)}
+        {--plan= : Plan name (default: none = everything, no limits)}
+        {--start= : First day, e.g. 2026-12-27 (default: today)}
+        {--length= : How long, e.g. "1 year" (default: one year, or as long as the plan)}
+        {--end= : Last day, instead of --length}
+        {--no-end : No end date}
+        {--trial= : Free trial of this length, e.g. "14 days"}';
 
     protected $description = 'Add a store to the platform (new empty database, or an existing store database)';
 
-    public function handle(MerchantContext $context, StoreProvisioner $provisioner): int
+    public function handle(MerchantContext $context, StoreProvisioner $provisioner, SubscriptionManager $subscriptions): int
     {
         $slug = (string) $this->argument('slug');
         $name = trim((string) $this->argument('name'));
@@ -44,6 +58,13 @@ class CreateMerchant extends Command
 
         if ($error = $this->validationError($slug, $name, $database, $hosts, $existing)) {
             $this->error($error);
+
+            return self::FAILURE;
+        }
+        try {
+            $period = $this->newPeriod();
+        } catch (SubscriptionProblem $e) {
+            $this->error($e->getMessage());
 
             return self::FAILURE;
         }
@@ -88,8 +109,9 @@ class CreateMerchant extends Command
                 $provisioner->createOwner($connection, $this->option('admin-name') ?: 'Store admin', (string) $this->option('admin-email'), $password);
             }
 
-            DB::connection('platform')->transaction(function () use ($merchant, $hosts) {
+            DB::connection('platform')->transaction(function () use ($merchant, $hosts, $subscriptions, $period) {
                 $merchant->save();
+                $subscriptions->start($merchant, ...$period, reason: 'Store added');
                 $platformDomain = (string) config('platform.domain');
                 foreach ($hosts as $i => $host) {
                     $merchant->domains()->create([
@@ -111,6 +133,7 @@ class CreateMerchant extends Command
         }
 
         $this->info("Store \"{$name}\" ({$slug}) added with domain(s): ".implode(', ', $hosts));
+        $this->line($this->describe(StoreStatus::of($merchant)));
 
         return self::SUCCESS;
     }

@@ -71,6 +71,22 @@ return [
             'transport' => 'array',
         ],
 
+        // Mail from the platform to store owners (subscription reminders). The stores' own mail
+        // settings (StoreSetting::applyMailConfig) never touch this one.
+        'platform' => [
+            'transport' => env('PLATFORM_MAIL_MAILER', env('MAIL_MAILER', 'smtp')),
+            'host' => env('PLATFORM_MAIL_HOST', env('MAIL_HOST')),
+            'port' => env('PLATFORM_MAIL_PORT', env('MAIL_PORT', 587)),
+            'encryption' => env('PLATFORM_MAIL_ENCRYPTION', env('MAIL_ENCRYPTION', 'tls')),
+            'username' => env('PLATFORM_MAIL_USERNAME', env('MAIL_USERNAME')),
+            'password' => env('PLATFORM_MAIL_PASSWORD', env('MAIL_PASSWORD')),
+            'timeout' => 15,
+            'from' => [
+                'address' => env('PLATFORM_MAIL_FROM_ADDRESS', env('MAIL_FROM_ADDRESS')),
+                'name' => env('PLATFORM_MAIL_FROM_NAME', env('MAIL_FROM_NAME')),
+            ],
+        ],
+
         'failover' => [
             'transport' => 'failover',
             'mailers' => [

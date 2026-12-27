@@ -52,10 +52,22 @@ class RunForMerchantsTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_runs_command_once_per_active_merchant_on_its_own_database(): void
+    /** Database updates and courier statuses must reach locked stores too; other jobs pause there (--open). */
+    public function test_open_leaves_out_locked_stores_and_without_it_every_store_runs(): void
     {
-        Merchant::create(['name' => 'Store C', 'slug' => 'store-c', 'db_database' => 'bilaigho_store_c_testing', 'status' => 'suspended']);
+        $this->storeB->update(['status' => 'suspended']);
+        $this->storeA->subscriptions()->delete();
+        $this->storeA->subscriptions()->create(['starts_on' => '2020-01-01', 'ends_on' => '2020-12-31']);
 
+        $this->artisan('merchants:run', ['cmd' => 'test:record-db', '--open' => true])->assertExitCode(0);
+        $this->assertSame([], self::$seen);
+
+        $this->artisan('merchants:run', ['cmd' => 'test:record-db'])->assertExitCode(0);
+        $this->assertCount(2, self::$seen);
+    }
+
+    public function test_runs_command_once_per_merchant_on_its_own_database(): void
+    {
         $this->artisan('merchants:run', ['cmd' => 'test:record-db'])->assertExitCode(0);
 
         $this->assertSame([config('database.connections.mysql.database'), self::STORE_B_DB], self::$seen);
