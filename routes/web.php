@@ -256,12 +256,11 @@ Route::post('/blog/{slug}/comments', [BlogController::class, 'storeComment'])
 
 
 Route::prefix('admin')
-    ->middleware(['auth', 'demo_mode'])
+    ->middleware(['auth:admin', 'admin', 'demo_mode'])
     ->name('admin.')
     ->group(function () {
 
-        // Blog Management — same protection as the main admin panel (the outer group's plain
-        // `auth` also lets logged-in vendors/resellers through).
+        // Blog Management — same protection as the main admin panel.
         Route::middleware(['auth:admin', 'admin', 'lock', 'check_refer'])->group(function () {
             Route::get('/blogs', [AdminBlogController::class, 'index'])
                 ->name('blog.index');

@@ -106,7 +106,15 @@ class RemovedFeaturesTest extends TestCase
 
             $this->actingAs($user, 'admin')->get('/admin/dashboard')->assertRedirect(route('login'));
             $this->assertGuest('admin');
+
+            // Admin screens in the blog/testimonial group must use the same gate.
+            foreach (['/admin/testimonials', '/admin/kitten-packs'] as $path) {
+                $this->actingAs($user, 'admin')->get($path)->assertRedirect(route('login'));
+                $this->assertGuest('admin');
+            }
         }
+
+        $this->actingAs($this->admin(), 'admin')->get('/admin/testimonials')->assertOk();
     }
 
     public function test_courier_status_change_on_an_old_reseller_order_still_works(): void

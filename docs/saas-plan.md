@@ -327,7 +327,7 @@ Branch `saas/phase-1b`, made from `saas/phase-1`, so Phase 1 must go live first 
 - **Hidden `/super/7575` login removed**, with `/super/7575/clear`. Admins clear caches from the admin panel's Clear Cache link (`/admin/clear-cache`).
 - **Vendor marketplace removed:** vendor panel, vendor registration, vendor shop pages (`/shop/{slug}`, `/sellers`), vendor cards and the Sellers link on the shop, admin Vendors / Verifications / Withdrawals, vendor earnings on delivered orders, the `vendor:wallets:init` command. The admin "vendor products" list (`products/manage`) now opens the normal product list; the product list shows every product. The admin "wholesale products" screens were vendor submissions and never had pages (they gave an error), so they are removed; wholesale price tiers on normal products stay.
 - **Reseller programme removed:** reseller panel, reseller registration, reseller landing pages (`/r/{slug}`) and their custom domains, admin Resellers / Verifications / Withdrawals / Deposits / Reseller Orders, reseller wallet credit on delivered orders and the delivery-charge deduction on cancelled ones, UddoktaPay wallet deposits. Old orders that were reseller orders still show their customer total on the invoice, print and process pages.
-- **Login:** the customer login takes a customer phone or email, or an admin email. Any account that still has a vendor or reseller role (from before) is logged out at the admin gate and cannot log in. Payment returns always go to the normal order-success page.
+- **Login:** the customer login takes a customer phone or email, or an admin email. Any account that still has a vendor or reseller role (from before) is logged out at the admin gate and cannot log in. The Testimonials and Kitten Pack admin screens now go through the same admin gate (before, any logged-in account could open them). Payment returns always go to the normal order-success page.
 - **Shop default text** no longer talks about cats: home page title and description (when no SEO title is set), brands page, blog page heading. A commented-out "How is Your Cat Doing?" block on the home page is deleted.
 - **Where the courier webhooks live:** §10 said they are in `routes/api.php`; they are in `routes/web.php` (`/api/redx/webhook`, `/api/steadfast/webhook`, `/api/pathao/webhook`) and keep working.
 
@@ -335,7 +335,7 @@ Branch `saas/phase-1b`, made from `saas/phase-1`, so Phase 1 must go live first 
 
 New: `tests/Feature/RemovedFeaturesTest.php` (10 tests): mobile API gone, super login gone, vendor/reseller pages 404 even with the old switches on, no code points at removed features, old vendor/reseller accounts refused at the admin gate, courier status change on an old reseller order works, admin product pages work, deleting a customer clears app tokens, webhooks and payment callbacks stay, no cat-shop default text.
 
-Full suite (2026-12-27): 324 tests, 1618 assertions, 57 errors, 17 failures. The 74 failing tests are exactly the 74 that already failed before Phase 1 (listed in the Phase 1 workspace); no new failures, none fixed. `RemovedFeaturesTest`: 10/10 pass.
+Full suite (2026-12-27): 324 tests, 1618 assertions, 57 errors, 17 failures. The 74 failing tests are exactly the 74 that already failed before Phase 1, test for test; no new failures, none fixed. `RemovedFeaturesTest`: 10/10 pass. The count leaves out `tests/Feature/ExampleTest.php` (2 tests), which the test script skips because it fails on any test database without a general settings row; it failed the same way before Phase 1. With it, the suite is 326 tests and 75 failing.
 
 ### Hand-check (done locally through Laragon, 2026-12-27)
 
@@ -347,7 +347,7 @@ To check it yourself: open the shop, put a product in the cart and go to checkou
 
 1. **Backup.** In cPanel File Manager, select `public_html/eco` → Compress → Zip, and download the zip. The database does not change in this phase, but take the usual phpMyAdmin export anyway if Phase 1 goes live at the same time.
 2. Merge `saas/phase-1` and then `saas/phase-1b` into `master` on your computer and push (you do this; I do not push).
-3. cPanel → Git Version Control → Manage → Pull or Deploy → Update from Remote → Deploy HEAD Commit.
+3. cPanel → Git Version Control → Manage → Pull or Deploy → Update from Remote → Deploy HEAD Commit. Straight after, log in to the admin and click Clear Cache (or open `/admin/clear-cache`), so the server stops using the old saved route list before you delete files in step 4.
 4. **Delete the removed files by hand.** The cPanel deploy copies files but never deletes them, so the removed files stay on the server until you delete them. In File Manager, inside `public_html/eco`, delete:
    - `user.apk` (it can be downloaded from the site until deleted)
    - `routes/api.php`
@@ -360,7 +360,7 @@ To check it yourself: open the shop, put a product in the cart and go to checkou
    - in `resources/views/vendor`: everything **except** the folders `mail`, `notifications` and `pagination` (those are Laravel's own email and page-number templates and must stay)
    - `resources/views/frontEnd/layouts/pages/vendor-shop.blade.php`, `resources/views/frontEnd/layouts/pages/sellers.blade.php`, `resources/views/backEnd/product/index.blade.php`, `resources/views/backEnd/auth/super-login.blade.php`
    Leaving one of these behind does not break the site (nothing loads them any more), except `user.apk`, which stays downloadable.
-5. Log in to the admin and click Clear Cache (or open `/admin/clear-cache`).
+5. Click Clear Cache once more.
 6. Check: home page, a product page, checkout with a product in the cart, admin dashboard, Products, Orders; `/vendor/dashboard`, `/super/7575`, `/api/v1/app-config` and `/user.apk` show "not found".
 
 ### Rollback
