@@ -196,6 +196,7 @@
                             <small class="text-muted d-block mt-1">If the employee already has a login account.</small>
                         </div>
 
+                        @can('staff.create')
                         <div class="text-center text-muted my-3 position-relative">
                             <hr>
                             <span class="position-absolute top-50 start-50 translate-middle bg-white px-2 small">OR</span>
@@ -217,13 +218,15 @@
                                             <option value="{{ $role->id }}">{{ $role->name }}</option>
                                         @endforeach
                                     </select>
+                                    @error('user_role')<div class="text-danger small">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="alert alert-soft-primary bg-light border p-2 rounded small text-muted">
-                                    <i data-feather="info" style="width: 12px;"></i> A temporary password will be generated or sent to their email.
+                                    <i data-feather="info" style="width: 12px;"></i> The login has no password until you set one under Users → Edit.
                                 </div>
                             </div>
                         </div>
 
+                        @endcan
                         <div class="mt-5 d-grid gap-2">
                             <button type="submit" class="btn btn-primary py-2 fw-bold shadow-sm">
                                 <i data-feather="save" class="me-1" style="width: 16px;"></i> Save Employee

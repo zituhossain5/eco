@@ -186,4 +186,30 @@ class StaffScreensTest extends TestCase
         $this->assertAuthenticatedAs($active, 'admin');
         $this->get(route('admin.dashboard'))->assertRedirect(route('admin.orders.index'));
     }
+
+    public function test_employee_form_follows_the_same_rules_and_sets_no_known_password(): void
+    {
+        $small = $this->roleWith('orders.view');
+        $bigger = $this->roleWith('orders.view', 'funds.view');
+        $admin = Role::findOrCreate('Admin', 'admin');
+        $form = fn (Role $role) => ['name' => 'Employee', 'email' => Str::uuid().'@example.test', 'joining_date' => '2026-12-01',
+            'basic_salary' => 1000, 'create_user' => 1, 'user_role' => $role->id];
+
+        // Without permission to add staff the form cannot make a login at all.
+        $hr = $this->staffWith('hr_employees.edit', 'hr_employees.view', 'orders.view');
+        $this->actingAs($hr, 'admin')->get(route('admin.employees.create'))->assertOk()->assertDontSee('name="user_role"', false);
+        $this->post(route('admin.employees.store'), $data = $form($small))->assertSessionHasErrors('user_role');
+        $this->assertFalse(User::where('email', $data['email'])->exists());
+
+        $this->actingAs($this->staffWith('hr_employees.edit', 'hr_employees.view', 'staff.create', 'orders.view'), 'admin');
+        foreach ([$bigger, $admin] as $role) {
+            $this->post(route('admin.employees.store'), $data = $form($role))->assertSessionHasErrors('user_role');
+            $this->assertFalse(User::where('email', $data['email'])->exists());
+        }
+
+        $this->post(route('admin.employees.store'), $data = $form($small))->assertSessionHasNoErrors();
+        $user = User::where('email', $data['email'])->firstOrFail();
+        $this->assertTrue($user->hasRole($small->name));
+        $this->assertFalse(Hash::check('password123', $user->password));
+    }
 }
