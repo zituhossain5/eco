@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Access\AccessControl;
 use App\Access\PermissionCatalog;
 use App\Auth\CustomerUserProvider;
+use App\Models\Platform\PlatformUser;
 use App\Models\User;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;
@@ -41,6 +42,10 @@ class AuthServiceProvider extends ServiceProvider
         Gate::before(function ($user, string $ability): ?bool {
             if ($user instanceof User) {
                 return PermissionCatalog::has($ability) && app(AccessControl::class)->allows($user, $ability);
+            }
+
+            if ($user instanceof PlatformUser) {
+                return $user->allows($ability);
             }
 
             return method_exists($user, 'checkPermissionTo') ? ($user->checkPermissionTo($ability) ?: null) : null;

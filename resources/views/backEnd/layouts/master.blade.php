@@ -473,6 +473,18 @@
       })();
     </script>
     <script src="{{asset('public/backEnd/')}}/assets/js/admin-sidebar.js"></script>
+    {{-- Hides buttons and links this person cannot use. The server refuses them anyway. --}}
+    @php
+        $accessUser = auth('admin')->user();
+        $accessControl = app(\App\Access\AccessControl::class);
+    @endphp
+    @if($accessUser && ! $accessControl->isOwner($accessUser))
+    @php
+        $accessData = ['base' => rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/'), 'list' => $accessControl->routeList($accessUser)];
+    @endphp
+    <script type="application/json" id="admin-access">@json($accessData)</script>
+    <script src="{{ asset_v('public/backEnd/assets/js/admin-access.js') }}"></script>
+    @endif
     <script src="{{asset('public/backEnd/')}}/assets/libs/flatpickr/flatpickr.min.js"></script>
     <script src="{{asset('public/backEnd/')}}/assets/js/admin-date-format.js"></script>
     

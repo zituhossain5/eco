@@ -193,20 +193,24 @@
             <div class="oqv-section oqv-note-section">
                 <h6 class="oqv-section-title"><i class="fas fa-sticky-note"></i> অর্ডার নোট</h6>
                 <p class="oqv-note-text">{{ $orderNote ?: '— কোনো নোট নেই —' }}</p>
+                @can('orders.edit')
                 <button type="button" class="btn btn-sm btn-outline-info note-modal-btn"
                     data-type="order" data-id="{{ $order->id }}" data-note="{{ $orderNote }}">
                     <i class="fas fa-edit"></i> {{ $orderNote ? 'সম্পাদনা' : 'যোগ করুন' }}
                 </button>
+                @endcan
             </div>
         </div>
         <div class="col-md-6">
             <div class="oqv-section oqv-note-section">
                 <h6 class="oqv-section-title"><i class="fas fa-user-shield"></i> অ্যাডমিন নোট</h6>
                 <p class="oqv-note-text">{{ $adminNote ?: '— কোনো নোট নেই —' }}</p>
+                @can('orders.edit')
                 <button type="button" class="btn btn-sm btn-outline-warning note-modal-btn"
                     data-type="admin" data-id="{{ $order->id }}" data-note="{{ $adminNote }}">
                     <i class="fas fa-edit"></i> {{ $adminNote ? 'সম্পাদনা' : 'যোগ করুন' }}
                 </button>
+                @endcan
             </div>
         </div>
     </div>

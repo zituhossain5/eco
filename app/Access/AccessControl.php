@@ -5,6 +5,7 @@ namespace App\Access;
 use App\Models\Platform\MerchantPermissionOverride;
 use App\Models\User;
 use App\Platform\MerchantContext;
+use Illuminate\Support\Facades\Route;
 
 /**
  * Decides whether a store's staff account may do something. In order:
@@ -94,6 +95,25 @@ class AccessControl
         }
 
         return false;
+    }
+
+    /**
+     * Every dashboard route in matching order, for admin-access.js, which hides the buttons and
+     * links this person cannot use. Only for show: the server checks every request again.
+     *
+     * @return list<array{0: list<string>, 1: string, 2: int}> [methods, uri, 1 open / 0 closed]
+     */
+    public function routeList(User $user): array
+    {
+        $list = [];
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $name = $route->getName();
+            if (PermissionCatalog::forRoute($name) !== null || in_array($name, PermissionCatalog::ANY_STAFF, true)) {
+                $list[] = [array_values(array_diff($route->methods(), ['HEAD'])), $route->uri(), (int) $this->allowsRoute($user, $name)];
+            }
+        }
+
+        return $list;
     }
 
     /** The first page this account can open, for staff without the dashboard. */

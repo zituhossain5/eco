@@ -20,9 +20,12 @@ class RoleSeeder extends Seeder
         // Create roles for different guards
         // Admin role (uses 'admin' guard)
         Role::firstOrCreate(
-            ['name' => 'admin', 'guard_name' => 'admin'],
-            ['name' => 'admin', 'guard_name' => 'admin']
+            ['name' => 'Admin', 'guard_name' => 'admin'],
+            ['name' => 'Admin', 'guard_name' => 'admin']
         );
+
+        // Ready-made staff roles (Manager, Order Processor, ...)
+        \App\Access\StoreRoles::install(\Illuminate\Support\Facades\DB::connection());
 
         // Customer role (uses 'customer' guard)
         Role::firstOrCreate(
