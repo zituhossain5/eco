@@ -9,14 +9,6 @@ use Toastr;
 
 class DeliveryDivisionController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('permission:shipping-list|shipping-create|shipping-edit|shipping-delete', ['only' => ['index']]);
-        $this->middleware('permission:shipping-create', ['only' => ['create', 'store']]);
-        $this->middleware('permission:shipping-edit', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:shipping-delete', ['only' => ['destroy']]);
-    }
-
     public function index()
     {
         $show_data = DeliveryDivision::query()->orderBy('sort_order')->orderBy('name')->get();

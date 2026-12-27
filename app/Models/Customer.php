@@ -143,6 +143,12 @@ class Customer extends Authenticatable
         return $this->hasMany(CustomerAddress::class, 'customer_id');
     }
 
+    /** Their own number, or the one on their default saved address. */
+    public function contactPhone(): ?string
+    {
+        return $this->phone ?: $this->addresses->sortByDesc(fn ($a) => [(int) $a->is_default, $a->id])->first()?->phone;
+    }
+
     /**
      * Get the customer's profile image URL with default fallback
      * 

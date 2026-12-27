@@ -67,7 +67,7 @@
                          onerror="if(this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
                     <div class="oqv-customer-meta">
                         <div class="oqv-customer-name">{{ $ship->name ?? $customer->name ?? '—' }}</div>
-                        <div class="oqv-customer-phone"><i class="fas fa-phone text-muted me-1"></i>{{ $ship->phone ?? $customer->phone ?? '—' }}</div>
+                        <div class="oqv-customer-phone"><i class="fas fa-phone text-muted me-1"></i>{{ \App\Access\CustomerPhone::show($ship->phone ?? $customer->phone ?? null) ?? '—' }}</div>
                         @if($customer && $customer->email)
                         <div class="oqv-customer-email"><i class="fas fa-envelope text-muted me-1"></i>{{ $customer->email }}</div>
                         @endif
@@ -171,7 +171,9 @@
                     <span class="badge bg-danger oqv-fraud-badge">{{ $fraudRate }}% ঝুঁকি</span>
                 @endif
             </div>
-            @if($ship && $ship->phone)
+            @if($ship && $ship->phone && !(\App\Access\CustomerPhone::visible() && auth('admin')->user()->can('fraud.check')))
+            {{-- The check sends the number from the page, so it needs both permissions. --}}
+            @elseif($ship && $ship->phone)
             <button type="button"
                     class="btn btn-sm oqv-fraud-btn fraud-check-oqv {{ $fraudNull ? 'btn-warning' : ($fraudRate >= 80 ? 'btn-success' : 'btn-danger') }}"
                     data-mobile="{{ $ship->phone }}"
@@ -317,7 +319,7 @@
 
     {{-- অ্যাকশন --}}
     <div class="oqv-actions">
-        @can('order-list')
+        @can('orders.view')
             @if($order->is_manual_order || $order->supportsWebsiteReceipt())
                 <a href="{{ route($order->is_manual_order ? 'admin.manual_orders.show' : 'admin.orders.invoice', $order) }}" class="btn btn-sm oqv-act-invoice" target="_blank" rel="noopener">
                     <i class="fas fa-file-invoice"></i> ইনভয়েস

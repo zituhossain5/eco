@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,6 +71,7 @@ class CustomerManageController extends Controller
 
     public function update(Request $request){
         $update_data = Customer::findOrFail($request->hidden_id);
+        CustomerPhone::keepSaved($request, 'phone', $update_data->phone);
         $validated = $this->validateCustomer($request, $update_data);
 
         $input = $this->details($validated);
@@ -371,7 +373,7 @@ class CustomerManageController extends Controller
             return [
                 'id'          => $c->id,
                 'name'        => $c->name ?: ($saved->name ?? null),
-                'phone'       => $c->phone ?: ($saved->phone ?? null),
+                'phone'       => CustomerPhone::show($c->contactPhone()),
                 'email'       => $c->email ?: ($saved->email ?? null),
                 'address'     => $c->address ?: ($saved->address ?? null),
                 'district_id' => $c->district_id ?: ($saved->district_id ?? null),

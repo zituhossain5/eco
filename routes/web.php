@@ -20,7 +20,6 @@ use App\Http\Controllers\Admin\OrderPaymentController;
 use App\Http\Controllers\Admin\InlineOrderStatusController;
 use App\Http\Controllers\Admin\ManualOrderController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\EmailSettingController;
 use App\Http\Controllers\Admin\DashboardController;
 use Illuminate\Support\Facades\Response;
@@ -58,6 +57,7 @@ use App\Http\Controllers\Admin\IncompleteOrderController;
 use App\Http\Controllers\Frontend\UddoktaPayController;
 use App\Http\Controllers\Frontend\AamarPayController;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Brian2694\Toastr\Facades\Toastr; // যদি না থাকে তাহলে যোগ করো
 use App\Http\Controllers\Admin\SitemapController;
 use App\Http\Controllers\Admin\CouponController;
@@ -93,7 +93,8 @@ use App\Http\Controllers\DeliveryBoy\WalletController as DeliveryBoyWalletContro
 
 
 Route::get('admin/clear-cache', function () {
-    Artisan::call('optimize:clear');
+    // On the platform a store clears only its own cache; one store keeps the full clear.
+    config('platform.enabled') ? Cache::flush() : Artisan::call('optimize:clear');
     return redirect()->back()->with('success', '✅ Cache cleared successfully!');
 })->middleware(['auth:admin', 'admin', 'demo_mode'])->name('admin.clear.cache');
 
@@ -127,7 +128,7 @@ Route::get('/cc', function() {
     Artisan::call('route:clear');
     Artisan::call('view:clear');
     return "Cleared!";
-})->middleware(['auth:admin', 'admin', 'throttle:20,1']);
+})->middleware(['auth:admin', 'admin', 'throttle:20,1'])->name('admin.server_cache.clear');
 
 
 // Admin-only: these routes were once public, which let anyone upload files through the popup form.
@@ -348,19 +349,19 @@ Route::post('cart/apply-coupon', [ShoppingController::class, 'applyCoupon'])->na
 Route::get('cart/remove-coupon', [ShoppingController::class, 'removeCoupon'])->name('coupon.remove');
 Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(function () {
     Route::get('/backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])
-        ->middleware('permission:database-backup-download')->name('admin.backups.index');
+        ->name('admin.backups.index');
     Route::post('/backups/database', [\App\Http\Controllers\Admin\BackupController::class, 'download'])
-        ->middleware(['permission:database-backup-download', 'throttle:3,10'])->name('admin.backups.database');
+        ->middleware('throttle:3,10')->name('admin.backups.database');
     Route::post('/backups/google-drive', [\App\Http\Controllers\Admin\BackupController::class, 'backupNow'])
-        ->middleware(['permission:database-backup-download', 'throttle:3,10'])->name('admin.backups.google-drive');
+        ->middleware('throttle:3,10')->name('admin.backups.google-drive');
     Route::get('/backups/google/connect', [\App\Http\Controllers\Admin\BackupController::class, 'connect'])
-        ->middleware(['permission:database-backup-download', 'throttle:5,10'])->name('admin.backups.google.connect');
+        ->middleware('throttle:5,10')->name('admin.backups.google.connect');
     Route::get('/backups/google/callback', [\App\Http\Controllers\Admin\BackupController::class, 'callback'])
-        ->middleware(['permission:database-backup-download', 'throttle:10,10'])->name('admin.backups.google.callback');
+        ->middleware('throttle:10,10')->name('admin.backups.google.callback');
     Route::post('/backups/google/test', [\App\Http\Controllers\Admin\BackupController::class, 'testConnection'])
-        ->middleware(['permission:database-backup-download', 'throttle:5,10'])->name('admin.backups.google.test');
+        ->middleware('throttle:5,10')->name('admin.backups.google.test');
     Route::post('/backups/google/disconnect', [\App\Http\Controllers\Admin\BackupController::class, 'disconnect'])
-        ->middleware(['permission:database-backup-download', 'throttle:5,10'])->name('admin.backups.google.disconnect');
+        ->middleware('throttle:5,10')->name('admin.backups.google.disconnect');
 
     // Fund Routes
     Route::get('/fund', [FundController::class, 'index'])->name('admin.fund.index');
@@ -433,7 +434,7 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
 // Manual Fraud Check Routes
 Route::get('admin/manual-fraud-check', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'index'])->middleware(['auth:admin', 'admin'])->name('manualFraud.page');
 Route::post('admin/manual-fraud-check', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'check'])->middleware(['auth:admin', 'admin', 'demo_mode'])->name('manualFraud.check');
-Route::post('admin/manual-fraud-check/settings', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'updateSettings'])->middleware(['auth:admin', 'admin', 'demo_mode', 'permission:fraud-setting-edit'])->name('manualFraud.settings');
+Route::post('admin/manual-fraud-check/settings', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'updateSettings'])->middleware(['auth:admin', 'admin', 'demo_mode'])->name('manualFraud.settings');
 
 // Duplicate Order Check Routes
 Route::post('/admin/duplicate-order-check', [App\Http\Controllers\Admin\OrderController::class, 'duplicateOrderCheck'])
@@ -785,14 +786,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('roles/update', [RoleController::class,'update'])->name('roles.update');
     Route::post('roles/destroy', [RoleController::class,'destroy'])->name('roles.destroy');
 
-    // permissions
-    Route::get('permissions/manage', [PermissionController::class,'index'])->name('permissions.index');
-    Route::get('permissions/create', [PermissionController::class,'create'])->name('permissions.create');
-    Route::post('permissions/save', [PermissionController::class,'store'])->name('permissions.store');
-    Route::get('permissions/{id}/edit', [PermissionController::class,'edit'])->name('permissions.edit');
-    Route::post('permissions/update', [PermissionController::class,'update'])->name('permissions.update');
-    Route::post('permissions/destroy', [PermissionController::class,'destroy'])->name('permissions.destroy');
-
     // categories
     Route::get('categories/manage', [CategoryController::class,'index'])->name('categories.index');
     Route::get('categories/create', [CategoryController::class,'create'])->name('categories.create');
@@ -1124,12 +1117,10 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 	Route::get('order/{slug}/ajax', [OrderController::class, 'ajaxIndex'])->name('admin.orders.ajax');
 
     Route::get('order/{slug}', [OrderController::class,'index'])->name('admin.orders');
-    Route::middleware('can:order-list')->group(function () {
-        Route::get('orders', [OrderController::class, 'index'])->defaults('slug', 'all')->name('admin.orders.index');
-        Route::get('orders/{order}/invoice', [OrderController::class, 'receipt'])->name('admin.orders.invoice');
-        Route::get('orders/{order}/print', [OrderController::class, 'printReceipt'])->name('admin.orders.print');
-        Route::get('orders/{order}/download', [OrderController::class, 'downloadReceipt'])->name('admin.orders.download');
-    });
+    Route::get('orders', [OrderController::class, 'index'])->defaults('slug', 'all')->name('admin.orders.index');
+    Route::get('orders/{order}/invoice', [OrderController::class, 'receipt'])->name('admin.orders.invoice');
+    Route::get('orders/{order}/print', [OrderController::class, 'printReceipt'])->name('admin.orders.print');
+    Route::get('orders/{order}/download', [OrderController::class, 'downloadReceipt'])->name('admin.orders.download');
     Route::get('order/edit/{invoice_id}', [OrderController::class,'order_edit'])->name('admin.order.edit')
         ->middleware(\App\Http\Middleware\PreventKittenPackOrderEdit::class);
     Route::post('order/update', [OrderController::class,'order_update'])->name('admin.order.update');
@@ -1141,20 +1132,16 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
         ->middleware(\App\Http\Middleware\PreventManualOrderDeletion::class)
         ->name('admin.order.destroy');
     // Courier parcel tracking (light): link a parcel made in the courier portal, refresh its status
-    Route::middleware('can:order-list')->group(function () {
-        Route::get('courier-parcels/link-preview', [\App\Http\Controllers\Admin\CourierParcelController::class, 'preview'])->name('admin.courier_parcels.preview');
-        Route::post('courier-parcels/link', [\App\Http\Controllers\Admin\CourierParcelController::class, 'link'])->name('admin.courier_parcels.link');
-        Route::post('courier-parcels/{parcel}/refresh', [\App\Http\Controllers\Admin\CourierParcelController::class, 'refresh'])->name('admin.courier_parcels.refresh');
-        // Steadfast send dialog (preview only, nothing is sent), parcel weight, pickup reminder tick
-        Route::get('courier-send/preview', [\App\Http\Controllers\Admin\CourierSendController::class, 'preview'])->name('admin.courier_send.preview');
-        Route::post('order/{order}/parcel-weight', [\App\Http\Controllers\Admin\CourierSendController::class, 'saveWeight'])->name('admin.order.parcel_weight');
-        Route::post('steadfast/pickup-done', [\App\Http\Controllers\Admin\CourierSendController::class, 'pickupDone'])->name('admin.steadfast.pickup_done');
-    });
+    Route::get('courier-parcels/link-preview', [\App\Http\Controllers\Admin\CourierParcelController::class, 'preview'])->name('admin.courier_parcels.preview');
+    Route::post('courier-parcels/link', [\App\Http\Controllers\Admin\CourierParcelController::class, 'link'])->name('admin.courier_parcels.link');
+    Route::post('courier-parcels/{parcel}/refresh', [\App\Http\Controllers\Admin\CourierParcelController::class, 'refresh'])->name('admin.courier_parcels.refresh');
+    // Steadfast send dialog (preview only, nothing is sent), parcel weight, pickup reminder tick
+    Route::get('courier-send/preview', [\App\Http\Controllers\Admin\CourierSendController::class, 'preview'])->name('admin.courier_send.preview');
+    Route::post('order/{order}/parcel-weight', [\App\Http\Controllers\Admin\CourierSendController::class, 'saveWeight'])->name('admin.order.parcel_weight');
+    Route::post('steadfast/pickup-done', [\App\Http\Controllers\Admin\CourierSendController::class, 'pickupDone'])->name('admin.steadfast.pickup_done');
     // Steadfast sending settings
-    Route::middleware('can:api-manage')->group(function () {
-        Route::get('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'index'])->name('admin.steadfast.settings');
-        Route::post('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'update'])->name('admin.steadfast.settings.update');
-    });
+    Route::get('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'index'])->name('admin.steadfast.settings');
+    Route::post('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'update'])->name('admin.steadfast.settings.update');
     Route::get('order-assign', [OrderController::class,'order_assign'])->name('admin.order.assign');
     Route::get('order-status', [OrderController::class,'order_status'])->name('admin.order.status');
     Route::get('order-bulk-destroy', [OrderController::class,'bulk_destroy'])

@@ -21,14 +21,6 @@ class ChildcategoryController extends Controller
         return response()->json($category);
     }        
 
-    function __construct()
-    {
-        $this->middleware('permission:childcategory-list|childcategory-create|childcategory-edit|childcategory-delete', ['only' => ['index','store']]);
-        $this->middleware('permission:childcategory-create', ['only' => ['create','store']]);
-        $this->middleware('permission:childcategory-edit', ['only' => ['edit','update']]);
-        $this->middleware('permission:childcategory-delete', ['only' => ['destroy']]);
-    }
-
     public function index(Request $request)
     {
         $data = Childcategory::orderBy('id','DESC')->with('subcategory')->get();

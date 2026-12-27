@@ -54,7 +54,7 @@
                                 <span class="io-meta-name">{{ $order->name ?? 'অতিথি' }}</span><br>
                                 <span class="io-meta-sub">#{{ $order->id }}</span>
                             </td>
-                            <td>{{ $order->phone ?? '—' }}</td>
+                            <td>{{ \App\Access\CustomerPhone::show($order->phone) ?? '—' }}</td>
                             <td>
                                 {{ optional($order->created_at)->format('d M, Y') }}<br>
                                 <span class="io-meta-sub">{{ optional($order->created_at)->format('h:i A') }}</span>

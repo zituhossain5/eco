@@ -184,7 +184,7 @@
                             </div>
                         </div>
 
-                        @if(Auth::guard('admin')->id() == 1 || Auth::guard('admin')->user()?->getRoleNames()->map(fn ($role) => strtolower($role))->contains('admin'))
+                        @if(auth('admin')->user()->can('purchases.edit'))
                         <div class="mb-3">
                             <label class="form-label" for="purchase-mode">Inventory Effect</label>
                             <select id="purchase-mode" name="purchase_mode" class="form-control form-select">
@@ -334,20 +334,6 @@
                     </thead>
                     <tbody>
                     @forelse($purchases as $p)
-                        @php
-                            $user = Auth::guard('admin')->user();
-                            $isAdmin = false;
-                            if ($user) {
-                                if ($user->id == 1) {
-                                    $isAdmin = true;
-                                } else {
-                                    $spatieRoles = $user->getRoleNames()->map(function($role) {
-                                        return strtolower($role);
-                                    })->toArray();
-                                    $isAdmin = in_array('admin', $spatieRoles);
-                                }
-                            }
-                        @endphp
                         <tr>
                             <td class="text-center">{{ $loop->iteration + ($purchases->currentPage()-1)*$purchases->perPage() }}</td>
                             <td>
@@ -390,11 +376,12 @@
                                         <span class="badge bg-success bg-soft-success text-success border border-success px-2">Paid</span>
                                     @endif
 
-                                    @if($isAdmin)
+                                    @can('purchases.edit')
                                         <a href="{{ route('purchases.edit', $p->id) }}" class="btn btn-action btn-outline-primary ms-1" title="Edit">
                                             <i class="fe-edit"></i>
                                         </a>
-                                        @if($p->purchase_mode !== 'historical')
+                                    @endcan
+                                    @if($p->purchase_mode !== 'historical' && auth('admin')->user()->can('purchases.delete'))
                                         <form method="POST" action="{{ route('purchases.destroy', $p->id) }}" class="d-inline delete-form">
                                             @csrf
                                             @method('DELETE')
@@ -402,7 +389,6 @@
                                                 <i class="fe-trash-2"></i>
                                             </button>
                                         </form>
-                                        @endif
                                     @endif
                                 </div>
                             </td>

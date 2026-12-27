@@ -6,7 +6,7 @@
     $savedThanaName = $admEdDist === (int) $shippinginfo->district_id
         && $admEdThana === (int) ($shippinginfo->thana_id ?? $shippinginfo->upazila_id)
         ? ($shippinginfo->thana?->name ?? 'Saved Thana') : null;
-    $canEditLocation = auth('admin')->user()->can('shipping-edit');
+    $canEditLocation = auth('admin')->user()->can('orders.edit_delivery');
     $rewardDiscount = (float) $order->reward_discount_amount;
     $orderDiscountInput = old('order_discount', $orderDiscount);
     $posPay = $order->payment;
@@ -279,7 +279,7 @@
             <a href="{{ route('admin.order.process', $order->invoice_id) }}" class="btn btn-sm btn-light btn-oe-outline">
                 <i class="fas fa-arrow-left me-1"></i> প্রসেস পেজ
             </a>
-            <a href="{{ $order->supportsWebsiteReceipt() && auth('admin')->user()->can('order-list') ? route('admin.orders.invoice', $order) : route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm btn-outline-primary btn-oe-outline" target="_blank" rel="noopener">
+            <a href="{{ $order->supportsWebsiteReceipt() && auth('admin')->user()->can('orders.view') ? route('admin.orders.invoice', $order) : route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm btn-outline-primary btn-oe-outline" target="_blank" rel="noopener">
                 <i class="fas fa-file-invoice me-1"></i> ইনভয়েস
             </a>
             <form method="get" action="{{ route('admin.order.cart_clear') }}" class="d-inline">
@@ -388,7 +388,11 @@
                             </div>
                             <div class="oe-input-group mb-3">
                                 <label class="oe-form-label" for="phone"><i class="fas fa-phone"></i> মোবাইল</label>
+                                @if(\App\Access\CustomerPhone::visible() || blank($shippinginfo->phone))
                                 <input type="number" id="phone" class="form-control" placeholder="01XXXXXXXXX" name="phone" value="{{ old('phone', $shippinginfo->phone) }}" required>
+                                @else
+                                <input type="text" id="phone" class="form-control" name="phone" value="{{ \App\Access\CustomerPhone::mask($shippinginfo->phone) }}" readonly>
+                                @endif
                             </div>
                             <div class="oe-section-label mt-2">ডেলিভারি লোকেশন</div>
                             <div class="row g-2">

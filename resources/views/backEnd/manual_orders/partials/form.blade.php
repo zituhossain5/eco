@@ -1,7 +1,13 @@
 @php
     $selectedCustomerId = old('customer_id', $isEdit ? $order->customer_id : null);
     $customerName = old('customer_name', $isEdit ? $order->manual_customer_name : '');
+    $savedPhone = $isEdit ? $order->manual_customer_phone : $selectedCustomer?->phone;
+    $phoneHidden = ! \App\Access\CustomerPhone::visible();
     $customerPhone = old('customer_phone', $isEdit ? $order->manual_customer_phone : '');
+    // The saved number is hidden from staff who may not see it, also after a failed save.
+    if ($phoneHidden && filled($savedPhone) && ($isEdit || $customerPhone === $savedPhone)) {
+        $customerPhone = \App\Access\CustomerPhone::mask($savedPhone);
+    }
     $customerEmail = old('customer_email', $isEdit ? $order->manual_customer_email : '');
     $customerAddress = old('customer_address', $isEdit ? $order->manual_customer_address : '');
     $paymentMethod = old('payment_method', $isEdit ? ($paymentState['method'] ?? $order->payment_method) : 'cash');
@@ -50,7 +56,7 @@
                                         $selectedPlace = collect([optional($selectedCustomer->district)->name, optional($selectedCustomer->thana)->name_bn ?: optional($selectedCustomer->thana)->name])->filter()->implode(' / ');
                                     @endphp
                                     <option value="{{ $selectedCustomer->id }}" selected data-manual="{{ $selectedCustomer->isManual() ? 1 : 0 }}">
-                                        {{ collect([$selectedCustomer->name ?: 'Unnamed', $selectedCustomer->phone, $selectedPlace])->filter()->implode(' — ') }}
+                                        {{ collect([$selectedCustomer->name ?: 'Unnamed', \App\Access\CustomerPhone::show($selectedCustomer->phone), $selectedPlace])->filter()->implode(' — ') }}
                                     </option>
                                 @endif
                             </select>
@@ -90,7 +96,7 @@
                         <div class="col-md-6">
                             <label for="customer_phone">Mobile Number *</label>
                             <div class="mo-phone-wrap">
-                                <input type="text" name="customer_phone" id="customer_phone" value="{{ $customerPhone }}" class="form-control" required
+                                <input type="text" name="customer_phone" id="customer_phone" value="{{ $customerPhone }}" class="form-control" required @readonly($isEdit && $phoneHidden && filled($savedPhone))
                                        autocomplete="off" inputmode="tel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="phone-suggest">
                                 <ul id="phone-suggest" class="mo-suggest" role="listbox" hidden></ul>
                             </div>

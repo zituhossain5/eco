@@ -34,7 +34,7 @@
                     <tr>
                         <td>{{ $messages->firstItem() + $key }}</td>
                         <td>{{ $row->full_name }}</td>
-                        <td>{{ $row->mobile }}</td>
+                        <td>{{ \App\Access\CustomerPhone::show($row->mobile) }}</td>
                         <td>{{ $row->email }}</td>
                         <td>{{ $row->subject }}</td>
                         <td>{{ Str::limit($row->details, 50) }}</td>

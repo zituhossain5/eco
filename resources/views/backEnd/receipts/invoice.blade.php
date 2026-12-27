@@ -32,7 +32,7 @@ body { background: #f4f6f9; }
         @if($manual && !$cancelled)
             <a href="{{ route('admin.manual_orders.edit', $order) }}" class="btn btn-outline-dark">Edit</a>
         @elseif(!$manual && !$cancelled && !$order->orderdetails->contains('kitten_pack_id', '>', 0))
-            @can('order-edit')
+            @can('orders.edit')
                 <a href="{{ route('admin.order.edit', $order->invoice_id) }}" class="btn btn-outline-dark">Edit</a>
             @endcan
         @endif

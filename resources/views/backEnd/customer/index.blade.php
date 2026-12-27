@@ -213,7 +213,7 @@
 
                                         <td>
                                             @if($value->phone)
-                                                <span class="text-dark"><i class="fe-phone me-1 text-muted"></i> {{ $value->phone }}</span>
+                                                <span class="text-dark"><i class="fe-phone me-1 text-muted"></i> {{ \App\Access\CustomerPhone::show($value->phone) }}</span>
                                             @else
                                                 <span class="text-muted">—</span>
                                             @endif

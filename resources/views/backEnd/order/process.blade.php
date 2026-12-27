@@ -371,7 +371,7 @@
                             </div>
                             <div class="col-md-6 op-input-group">
                                 <label class="op-form-label" for="phone"><i class="fas fa-phone"></i> মোবাইল</label>
-                                <input type="text" id="phone" class="form-control" name="phone" value="{{ $shipRow->phone ?? '' }}" placeholder="01XXXXXXXXX" required>
+                                <input type="text" id="phone" class="form-control" name="phone" value="{{ \App\Access\CustomerPhone::show($shipRow->phone ?? '') }}" placeholder="01XXXXXXXXX" required @readonly(!\App\Access\CustomerPhone::visible() && filled($shipRow->phone ?? null))>
                             </div>
                             <div class="col-12 op-input-group">
                                 <label class="op-form-label" for="address"><i class="fas fa-map-marker-alt"></i> ঠিকানা</label>

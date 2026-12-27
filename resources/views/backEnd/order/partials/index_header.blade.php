@@ -2,7 +2,7 @@
 
     <div class="oi-page-header">
         <h4>All Orders</h4>
-        @can('order-list')
+        @can('orders.create')
         <div class="oi-header-actions">
             <a href="{{ route('admin.manual_orders.create') }}" class="btn btn-sm oi-btn-primary">
                 <i class="fas fa-plus me-1" aria-hidden="true"></i> Add Manual Order

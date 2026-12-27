@@ -9,11 +9,6 @@ use Illuminate\Http\Request;
 /** Storefront searches that found nothing — review them to fix product names and keywords. */
 class SearchMissController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('permission:report-view');
-    }
-
     public function index(Request $request)
     {
         $sort = $request->get('sort') === 'count' ? 'count' : 'recent';

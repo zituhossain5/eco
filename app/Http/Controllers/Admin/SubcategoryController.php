@@ -22,14 +22,6 @@ class SubcategoryController extends Controller
         return response()->json($category);
     }        
 
-    function __construct()
-    {
-        $this->middleware('permission:subcategory-list|subcategory-create|subcategory-edit|subcategory-delete', ['only' => ['index','store']]);
-        $this->middleware('permission:subcategory-create', ['only' => ['create','store']]);
-        $this->middleware('permission:subcategory-edit', ['only' => ['edit','update']]);
-        $this->middleware('permission:subcategory-delete', ['only' => ['destroy']]);
-    }
-
     public function index(Request $request)
     {
         $data = Subcategory::displayOrdered()->with('category')->get();

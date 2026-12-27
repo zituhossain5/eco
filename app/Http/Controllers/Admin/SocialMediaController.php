@@ -9,15 +9,6 @@ use Toastr;
 use Illuminate\Support\Facades\Auth;
 class SocialMediaController extends Controller
 {
-    function __construct()
-    {
-         // Super Admin (id=1) bypass permission check via AppServiceProvider Gate::before
-         $this->middleware('permission:social-list|social-create|social-edit|social-delete', ['only' => ['index','store']]);
-         $this->middleware('permission:social-create', ['only' => ['create','store']]);
-         $this->middleware('permission:social-edit', ['only' => ['edit','update']]);
-         $this->middleware('permission:social-delete', ['only' => ['destroy']]);
-    }
-
     public function index(Request $request)
     {
         $show_data = SocialMedia::orderBy('id','DESC')->get();

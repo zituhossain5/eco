@@ -115,9 +115,11 @@
                     <p class="profile-meta"><i class="fe-map-pin me-1"></i> {{ $profile->area ?? 'Area' }}, {{ $profile->district ?? 'District' }}</p>
 
                     <div class="mt-3 mb-4">
+                        @can('customers.view_phone')
                         <a href="tel:{{$profile->phone}}" class="btn-contact btn-contact-call" title="Call Now">
                             <i class="fe-phone"></i>
                         </a>
+                        @endcan
                         <a href="mailto:{{$profile->email}}" class="btn-contact btn-contact-email" title="Send Email">
                             <i class="fe-mail"></i>
                         </a>
@@ -128,7 +130,7 @@
                         
                         <div class="info-list-item">
                             <span class="info-label">Mobile</span>
-                            <span class="info-value">{{$profile->phone}}</span>
+                            <span class="info-value">{{ \App\Access\CustomerPhone::show($profile->phone) }}</span>
                         </div>
                         <div class="info-list-item">
                             <span class="info-label">Email</span>

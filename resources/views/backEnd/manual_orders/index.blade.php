@@ -17,7 +17,7 @@
 <div class="container-fluid mo-page">
     <div class="page-title-box d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h4 class="page-title">Manual Orders</h4>
-        @can('order-list')
+        @can('orders.create')
         <a href="{{ route('admin.manual_orders.create') }}" class="btn btn-primary">
             <i class="fe-plus" aria-hidden="true"></i> Add Manual Order
         </a>
@@ -101,7 +101,7 @@
                                 <td><strong>{{ $order->invoice_number ?: $order->invoice_id }}</strong>@if(($order->order_purpose ?: 'sale') !== 'sale')<br><span class="badge bg-warning text-dark">{{ \App\Support\OrderPurpose::label($order->order_purpose) }}</span>@endif</td>
                                 <td>{{ $order->created_at?->format('d M Y') }}</td>
                                 <td>{{ $order->manual_customer_name ?: optional($order->shipping)->name }}</td>
-                                <td>{{ $order->manual_customer_phone ?: optional($order->shipping)->phone }}</td>
+                                <td>{{ \App\Access\CustomerPhone::show($order->manual_customer_phone ?: optional($order->shipping)->phone) }}</td>
                                 <td>{{ ucwords(str_replace('_', ' ', $order->order_source ?: 'manual')) }}</td>
                                 <td class="text-end">৳{{ number_format($order->amount, 2) }}</td>
                                 <td class="text-end">৳{{ number_format($paymentState['paid'], 2) }}</td>

@@ -9,13 +9,6 @@ use Toastr;
 
 class ColorController extends Controller
 {
-    function __construct()
-    {
-         $this->middleware('permission:color-list|color-create|color-edit|color-delete', ['only' => ['index','show']]);
-         $this->middleware('permission:color-create', ['only' => ['create','store']]);
-         $this->middleware('permission:color-edit', ['only' => ['edit','update']]);
-         $this->middleware('permission:color-delete', ['only' => ['destroy']]);
-    }
     public function index(Request $request)
     {
         $show_data = Color::orderBy('colorName','ASC')->get();

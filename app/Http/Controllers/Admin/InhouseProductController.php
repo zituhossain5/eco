@@ -10,11 +10,6 @@ use Toastr;
 
 class InhouseProductController extends Controller
 {
-    function __construct()
-    {
-        $this->middleware('permission:product-list|product-create|product-edit|product-delete', ['only' => ['index','show']]);
-    }
-
     /**
      * Display all products (the vendor marketplace was removed, so every product is in-house)
      */

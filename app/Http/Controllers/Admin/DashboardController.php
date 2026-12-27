@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -253,7 +254,7 @@ class DashboardController extends Controller
             'id'            => $order->id,
             'invoice_id'    => $order->invoice_id,
             'customer_name' => $name,
-            'phone'         => $phone,
+            'phone'         => CustomerPhone::show($phone),
             'amount'        => number_format((float) ($order->amount ?? 0), 0),
             'status_name'   => $order->status->name ?? '—',
             'created_at'    => optional($order->created_at)->format('d M, Y h:i A'),

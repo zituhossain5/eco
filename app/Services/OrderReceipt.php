@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Access\CustomerPhone;
 use App\Models\Contact;
 use App\Models\GeneralSetting;
 use App\Models\ManualPaymentGateway;
@@ -59,7 +60,7 @@ class OrderReceipt
             'customerName' => $manual
                 ? ($order->manual_customer_name ?: $shipping?->name)
                 : ($shipping?->name ?: $order->customer?->name),
-            'customerPhone' => $phone,
+            'customerPhone' => CustomerPhone::show($phone),
             'customerAddress' => $manual
                 ? ($order->manual_customer_address ?: $shipping?->address)
                 : $this->shippingAddress($shipping),
@@ -70,7 +71,7 @@ class OrderReceipt
             'receipt' => $layout,
             'brandName' => $settings?->name ?: config('app.name'),
             'facebook' => $this->facebookHandle(),
-            'whatsapp' => $contact?->phone ?: ($manual ? $phone : null),
+            'whatsapp' => $contact?->phone ?: ($manual ? CustomerPhone::show($phone) : null),
             'qrDestination' => $qrDestination,
             'qrCaption' => $manual && $order->public_token ? 'Scan to verify' : 'Scan to track',
             'qrUrl' => 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=2&data=' . urlencode($qrDestination),

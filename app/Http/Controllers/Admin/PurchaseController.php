@@ -24,29 +24,6 @@ use Illuminate\Validation\ValidationException;
 class PurchaseController extends Controller
 {
     /**
-     * Check if current user is Admin (Super Admin or has Admin role)
-     */
-    private function isAdmin()
-    {
-        $user = Auth::guard('admin')->user();
-        if (!$user) {
-            return false;
-        }
-
-        // Super Admin (id=1) is always admin
-        if ($user->id == 1) {
-            return true;
-        }
-
-        // Check if user has Admin role
-        $spatieRoles = $user->getRoleNames()->map(function($role) {
-            return strtolower($role);
-        })->toArray();
-
-        return in_array('admin', $spatieRoles);
-    }
-
-    /**
      * Calculate current fund balance
      */
     private function calculateFundBalance()
@@ -97,7 +74,7 @@ class PurchaseController extends Controller
         $suppliers = Supplier::orderBy('name')->get();
         $products  = Product::orderBy('name')->get();
 
-        $reclassifiableExpenses = $this->isAdmin()
+        $reclassifiableExpenses = Auth::guard('admin')->user()->can('purchases.edit')
             ? Expense::includedInAccounting()->whereNull('reclassified_at')->orderByDesc('expense_date')->get()
             : collect();
 
@@ -130,8 +107,8 @@ class PurchaseController extends Controller
             ]]]);
         }
         $mode = $request->input('purchase_mode', 'normal');
-        if ($mode === 'historical' && ! $this->isAdmin()) {
-            abort(403, 'Only Admin can enter historical purchases.');
+        if ($mode === 'historical' && ! Auth::guard('admin')->user()->can('purchases.edit')) {
+            abort(403, 'You do not have access to historical purchases.');
         }
         $validated = $request->validate([
             'supplier_id'   => 'required|exists:suppliers,id',
@@ -425,10 +402,6 @@ class PurchaseController extends Controller
      */
     public function edit($id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can edit purchases.');
-        }
-
         $purchase = Purchase::with(['supplier', 'items.product', 'items.variant', 'payments'])->findOrFail($id);
         if ($purchase->purchase_mode === 'historical') {
             return view('backEnd.purchases.historical_edit', compact('purchase'));
@@ -444,10 +417,6 @@ class PurchaseController extends Controller
      */
     public function update(Request $request, $id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can update purchases.');
-        }
-
         $existing = Purchase::findOrFail($id);
         if ($existing->purchase_mode === 'historical') {
             $data = $request->validate([
@@ -637,10 +606,6 @@ class PurchaseController extends Controller
      */
     public function destroy($id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can delete purchases.');
-        }
-
         if (Purchase::findOrFail($id)->purchase_mode === 'historical') {
             throw ValidationException::withMessages(['purchase' => 'Historical purchases require a controlled reversal; ordinary deletion is disabled.']);
         }
@@ -729,9 +694,6 @@ class PurchaseController extends Controller
 
     public function reverseHistorical(Request $request, $id)
     {
-        if (! $this->isAdmin()) {
-            abort(403);
-        }
         $request->validate(['confirmation' => 'required|in:REVERSE HISTORICAL PURCHASE']);
         (new HistoricalPurchaseService())->reverse(Purchase::findOrFail($id), (int) Auth::guard('admin')->id());
         return redirect()->route('purchases.index')->with('success', 'Historical purchase reversed with no stock change.');

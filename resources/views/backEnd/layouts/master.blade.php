@@ -78,6 +78,7 @@
             </li>
             @endif
 
+            @can('orders.view')
             <li class="dropdown notification-list topbar-dropdown">
               <a class="nav-link dropdown-toggle waves-effect waves-light" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
                 <i class="fe-bell noti-icon"></i>
@@ -120,6 +121,7 @@
                 </a>
               </div>
             </li>
+            @endcan
 
             <li class="dropdown notification-list topbar-dropdown">
               <a class="nav-link dropdown-toggle nav-user me-0 waves-effect waves-light" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
@@ -743,7 +745,9 @@
         })();
     </script>
     @auth('admin')
+        @can('orders.view')
         @include('backEnd.layouts.partials.admin_order_live_notify')
+        @endcan
     @endauth
     <script src="{{ asset_v('public/backEnd/assets/js/admin-order-inline-status.js') }}"></script>
     @yield('script')

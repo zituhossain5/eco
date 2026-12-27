@@ -33,13 +33,9 @@ use Illuminate\Support\Facades\Cache;
 
 class ProductController extends Controller
 {
-    function __construct()
-    {
-        $this->middleware('permission:product-list|product-create|product-edit|product-delete', ['only' => ['index','show']]);
-        $this->middleware('permission:product-create', ['only' => ['create','store']]);
-        $this->middleware('permission:product-edit', ['only' => ['edit','update']]);
-        $this->middleware('permission:product-delete', ['only' => ['destroy']]);
-    }
+    /** Columns only staff with "products.edit_price" may change. */
+    private const PRICE_COLUMNS = ['new_price', 'old_price', 'purchase_price', 'advance_amount', 'reseller_price',
+        'is_wholesale', 'wholesale_price', 'min_wholesale_quantity'];
 
     // ================================
     // AJAX: SUBCATEGORY
@@ -403,6 +399,7 @@ class ProductController extends Controller
             'selectcolors'  => Productcolor::where('product_id', $id)->get(),
             'selectsizes'   => Productsize::where('product_id', $id)->get(),
             'wholesalePrices' => \App\Models\ProductWholesalePrice::where('product_id', $id)->get(),
+            'canEditPrice'  => Auth::guard('admin')->user()->can('products.edit_price'),
         ]);
     }
 
@@ -559,6 +556,12 @@ class ProductController extends Controller
         $targetStock = (int) ($input['stock'] ?? 0);
         unset($input['stock']);
 
+        // Staff without the price permission save everything except the prices.
+        $canEditPrice = Auth::guard('admin')->user()->can('products.edit_price');
+        if (! $canEditPrice) {
+            $input = array_diff_key($input, array_flip(self::PRICE_COLUMNS));
+        }
+
         // PRODUCT UPDATE
         $oldVideoPath = $product->pro_video_path;
         $oldPosterPath = $product->video_poster;
@@ -623,26 +626,36 @@ class ProductController extends Controller
         }
 
         // VARIANTS UPDATE
+        $savedVariantPrices = ProductVariantPrice::where('product_id', $product->id)->get()
+            ->keyBy(fn ($v) => (int) $v->color_id . '_' . (int) $v->size_id);
         ProductVariantPrice::where('product_id', $product->id)->delete();
 
         if ($request->variant_price && is_array($request->variant_price)) {
             foreach ($request->variant_price as $variant) {
                 if (empty($variant['color_id']) && empty($variant['size_id'])) continue;
 
+                $price = $variant['price'] ?? 0;
+                if (! $canEditPrice) {
+                    $saved = $savedVariantPrices->get((int) ($variant['color_id'] ?? 0) . '_' . (int) ($variant['size_id'] ?? 0));
+                    $price = $saved->price ?? $product->new_price;
+                }
+
                 ProductVariantPrice::create([
                     'product_id' => $product->id,
                     'color_id'   => $variant['color_id'] ?? null,
                     'size_id'    => $variant['size_id'] ?? null,
-                    'price'      => $variant['price'] ?? 0,
+                    'price'      => $price,
                     'stock'      => $variant['stock'] ?? 0,
                 ]);
             }
         }
 
         // WHOLESALE PRICING TIERS UPDATE
-        ProductWholesalePrice::where('product_id', $product->id)->delete();
+        if ($canEditPrice) {
+            ProductWholesalePrice::where('product_id', $product->id)->delete();
+        }
 
-        if ($input['is_wholesale'] && $request->wholesale_price && is_array($request->wholesale_price)) {
+        if ($canEditPrice && $input['is_wholesale'] && $request->wholesale_price && is_array($request->wholesale_price)) {
             foreach ($request->wholesale_price as $tier) {
                 if (!empty($tier['min_quantity']) && !empty($tier['wholesale_price'])) {
                     ProductWholesalePrice::create([

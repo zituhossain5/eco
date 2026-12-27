@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Access;
+
+use App\Models\Platform\MerchantPermissionOverride;
+use App\Models\User;
+use App\Platform\MerchantContext;
+
+/**
+ * Decides whether a store's staff account may do something. In order:
+ *  1. the account is active;
+ *  2. the store has the permission (system admin can remove one from a store);
+ *  3. the account is the store owner, or its role or personal permissions include it.
+ *
+ * Every can(), @can and permission: check for a catalog permission ends here
+ * (AuthServiceProvider), so nothing can skip a step. Store limits are read once per
+ * request and never cached longer, so a change works on the next click.
+ */
+class AccessControl
+{
+    private const REQUEST_KEY = 'access.removed_from_store';
+
+    public function __construct(private readonly MerchantContext $merchants)
+    {
+    }
+
+    public function allows(User $user, string $permission): bool
+    {
+        if (! $this->isActive($user) || $this->isRemovedAccount($user) || ! $this->storeAllows($permission)) {
+            return false;
+        }
+
+        // Server tools stay with the owner: no role can carry them.
+        return $this->isOwner($user)
+            || (! PermissionCatalog::isSystem($permission) && $user->checkPermissionTo($permission, 'admin'));
+    }
+
+    /** Whether the store may use a permission at all, whoever is asking. */
+    public function storeAllows(string $permission): bool
+    {
+        if (! PermissionCatalog::has($permission)) {
+            return false;
+        }
+        if (PermissionCatalog::isSystem($permission)) {
+            return ! config('platform.enabled');
+        }
+
+        return ! in_array($permission, $this->removedFromStore(), true);
+    }
+
+    /** The store's own admin: the "Admin" role (user #1 has always had full access). */
+    public function isOwner(User $user): bool
+    {
+        return (int) $user->getKey() === 1
+            || $user->roles->contains(fn ($role) => $role->guard_name === 'admin' && strcasecmp($role->name, 'admin') === 0);
+    }
+
+    public function isActive(User $user): bool
+    {
+        return (int) $user->status === 1;
+    }
+
+    /** Old vendor and reseller accounts: those panels were removed and they are not staff. */
+    public function isRemovedAccount(User $user): bool
+    {
+        if ($this->isOwner($user)) {
+            return false;
+        }
+
+        return $user->roles->contains(fn ($role) => in_array(strtolower($role->name), self::REMOVED_ROLES, true))
+            || ($user->roles->isEmpty() && in_array(strtolower((string) $user->role), self::REMOVED_ROLES, true));
+    }
+
+    public const REMOVED_ROLES = ['vendor', 'reseller'];
+
+    /** @return list<string> what this account may hand to others: never more than it has itself */
+    public function grantableBy(User $user): array
+    {
+        return array_values(array_filter(PermissionCatalog::names(),
+            fn (string $permission) => ! PermissionCatalog::isSystem($permission) && $this->allows($user, $permission)));
+    }
+
+    /** Null when the route has no entry in the catalog: nobody may open it. */
+    public function allowsRoute(User $user, ?string $routeName): bool
+    {
+        if ($routeName !== null && in_array($routeName, PermissionCatalog::ANY_STAFF, true)) {
+            return $this->isActive($user) && ! $this->isRemovedAccount($user);
+        }
+
+        foreach (PermissionCatalog::forRoute($routeName) ?? [] as $permission) {
+            if ($this->allows($user, $permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The first page this account can open, for staff without the dashboard. */
+    public function homeRoute(User $user): ?string
+    {
+        $pages = ['admin.dashboard', 'admin.orders.index', 'inhouse.products.index', 'admin.inventory.dashboard', 'purchases.index',
+            'customers.index', 'admin.expenses.index', 'admin.fund.index', 'admin.blog.index', 'banners.index', 'change_password'];
+
+        foreach ($pages as $page) {
+            if ($this->allowsRoute($user, $page)) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function removedFromStore(): array
+    {
+        $merchant = $this->merchants->current();
+        if (! config('platform.enabled') || $merchant === null) {
+            return [];
+        }
+
+        $loaded = request()->attributes->get(self::REQUEST_KEY, []);
+        if (! array_key_exists($merchant->getKey(), $loaded)) {
+            $loaded[$merchant->getKey()] = MerchantPermissionOverride::query()
+                ->where('merchant_id', $merchant->getKey())->where('allowed', false)->pluck('permission')->all();
+            request()->attributes->set(self::REQUEST_KEY, $loaded);
+        }
+
+        return $loaded[$merchant->getKey()];
+    }
+}

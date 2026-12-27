@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -77,6 +78,12 @@ class ManualOrderController extends Controller
 
     public function store(Request $request)
     {
+        // Picking a customer fills the form with their number; staff who may not see it send the stars back.
+        $customerPhone = Customer::whereKey((int) $request->input('customer_id'))->first()?->contactPhone();
+        if ($customerPhone !== null && $request->input('customer_phone') === CustomerPhone::mask($customerPhone)) {
+            CustomerPhone::keepSaved($request, 'customer_phone', $customerPhone);
+        }
+
         $validated = $request->validate([
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
             'customer_name' => ['required', 'string', 'max:155'],
@@ -230,6 +237,7 @@ class ManualOrderController extends Controller
     public function update(Request $request, Order $order)
     {
         $this->ensureManual($order);
+        CustomerPhone::keepSaved($request, 'customer_phone', $order->manual_customer_phone);
         $validated = $this->validateOrder($request, true);
         $this->validateThana($validated);
 

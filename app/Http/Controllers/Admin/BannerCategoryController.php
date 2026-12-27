@@ -8,14 +8,6 @@ use App\Models\BannerCategory;
 use Toastr;
 class BannerCategoryController extends Controller
 {
-    function __construct()
-    {
-         $this->middleware('permission:banner-category-list|banner-category-create|banner-category-edit|banner-category-delete', ['only' => ['index','store']]);
-         $this->middleware('permission:banner-category-create', ['only' => ['create','store']]);
-         $this->middleware('permission:banner-category-edit', ['only' => ['edit','update']]);
-         $this->middleware('permission:banner-category-delete', ['only' => ['destroy']]);
-    }
-
     public function index(Request $request)
     {
         $data = BannerCategory::orderBy('id','DESC')->get();

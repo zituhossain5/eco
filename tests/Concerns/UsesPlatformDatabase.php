@@ -23,6 +23,7 @@ trait UsesPlatformDatabase
 
     protected function emptyPlatformTables(): void
     {
+        DB::connection('platform')->table('merchant_permission_overrides')->delete();
         DB::connection('platform')->table('merchant_domains')->delete();
         DB::connection('platform')->table('merchants')->delete();
     }

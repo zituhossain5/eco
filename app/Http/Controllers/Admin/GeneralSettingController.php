@@ -21,14 +21,6 @@ class GeneralSettingController extends Controller
 {
     private const IMAGES = ['white_logo' => 'logo', 'dark_logo' => 'logo', 'footer_logo' => 'logo', 'favicon' => 'favicon', 'og_baner' => 'social'];
 
-    public function __construct()
-    {
-        $this->middleware('permission:setting-list|setting-create|setting-edit|setting-delete', ['only' => ['index', 'store']]);
-        $this->middleware('permission:setting-create', ['only' => ['create', 'store']]);
-        $this->middleware('permission:setting-edit', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:setting-delete', ['only' => ['destroy']]);
-    }
-
     public function index(Request $request)
     {
         // ✅ Single record pattern: redirect directly to edit/create without listing/loop

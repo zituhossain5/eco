@@ -173,9 +173,6 @@ class BackupController extends Controller
 
     private function authorizeBackup(): void
     {
-        $user = Auth::guard('admin')->user();
-        abort_unless($user && (
-            (int) $user->id === 1 || $user->hasRole('Admin') || $user->hasRole('admin')
-        ) && $user->can('database-backup-download'), 403);
+        abort_unless(Auth::guard('admin')->user()?->can('system.backups'), 403);
     }
 }

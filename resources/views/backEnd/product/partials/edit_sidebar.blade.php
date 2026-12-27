@@ -6,19 +6,19 @@
                 <div class="col-6">
                     <label for="purchase_price" class="form-label">Purchase <small class="text-muted">(Opt.)</small></label>
                     <input type="text" class="form-control border-primary @error('purchase_price') is-invalid @enderror"
-                           name="purchase_price" value="{{ $edit_data->purchase_price}}" id="purchase_price" placeholder="0" />
+                           name="purchase_price" value="{{ $edit_data->purchase_price}}" id="purchase_price" placeholder="0" @readonly(!$canEditPrice) />
                     @error('purchase_price')<span class="invalid-feedback"><strong>{{ $message }}</strong></span>@enderror
                 </div>
                 <div class="col-6">
                     <label for="old_price" class="form-label">Old Price</label>
                     <input type="text" class="form-control @error('old_price') is-invalid @enderror"
-                           name="old_price" value="{{ $edit_data->old_price }}" id="old_price" />
+                           name="old_price" value="{{ $edit_data->old_price }}" id="old_price" @readonly(!$canEditPrice) />
                     @error('old_price')<span class="invalid-feedback"><strong>{{ $message }}</strong></span>@enderror
                 </div>
                 <div class="col-6">
                     <label for="new_price" class="form-label">New <small class="text-muted">(Opt.)</small></label>
                     <input type="text" class="form-control font-weight-bold @error('new_price') is-invalid @enderror"
-                           name="new_price" value="{{ $edit_data->new_price }}" id="new_price" placeholder="0" />
+                           name="new_price" value="{{ $edit_data->new_price }}" id="new_price" placeholder="0" @readonly(!$canEditPrice) />
                     @error('new_price')<span class="invalid-feedback"><strong>{{ $message }}</strong></span>@enderror
                 </div>
                 <div class="col-6">
@@ -234,7 +234,7 @@
                 <div id="advance_area" class="col-6" style="{{ $isDigital ? 'display:none;' : '' }}">
                     <label for="advance_amount" class="form-label">Advance</label>
                     <input type="text" class="form-control form-control-sm @error('advance_amount') is-invalid @enderror"
-                           name="advance_amount" id="advance_amount" value="{{ old('advance_amount', $edit_data->advance_amount) }}" />
+                           name="advance_amount" id="advance_amount" value="{{ old('advance_amount', $edit_data->advance_amount) }}" @readonly(!$canEditPrice) />
                 </div>
                 <div class="col-6">
                     <label for="sold" class="form-label">Sold</label>
