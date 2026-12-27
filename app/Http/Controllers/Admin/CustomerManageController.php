@@ -249,7 +249,11 @@ class CustomerManageController extends Controller
         Payment::where('customer_id', $customer->id)->delete();
         Shipping::where('customer_id', $customer->id)->delete();
 
-        $customer->tokens()->delete();
+        // Tokens left over from the removed mobile app.
+        DB::table('personal_access_tokens')
+            ->where('tokenable_type', Customer::class)
+            ->where('tokenable_id', $customer->id)
+            ->delete();
         $customer->roles()->detach();
         $customer->permissions()->detach();
 
