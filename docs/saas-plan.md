@@ -9,8 +9,9 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 0 Inspect and plan | done | — | this file |
 | 1 Merchant separation | done, waiting for the owner's check (§12) | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
 | 1b Remove vendor, reseller and mobile app | done, waiting for the owner's check (§13) | `saas/phase-1b` (from `saas/phase-1`) | `docs/superpowers/plans/2026-12-27-saas-phase-1b-remove-vendor-reseller-app.md` |
-| 2 Roles and permissions | done, waiting for the owner's check (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
-| 3–6 | not started | — | — |
+| 2 Roles and permissions | done, checked by the owner (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
+| 3 Subscription and lock | done, waiting for the owner's check (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
+| 4–6 | not started | — | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
 
@@ -460,3 +461,120 @@ Needs SSH, in `~/public_html/eco`, after the steps of §12 and §13.
    It undoes only this step, also when Phases 1, 1b and 2 went live together; the saved secrets and settings stay. (Tried on the local demo store, also twice in a row.) It removes the new names and any of the five new role names that nobody has, so if a store already had an unused role called, for example, Manager, make it again. Staff keep their old permissions.
 3. In `~/repositories/eco`: `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again.
 4. The two platform tables can stay; the older code does not use them. If something is still wrong, import the step 1 database backups. This loses orders placed since then.
+
+## 15. Phase 3 result (2026-12-28)
+
+Branch `saas/phase-3`, made from `saas/phase-2`, so Phases 1, 1b and 2 must go live first (or together). The stores' own databases are not changed at all. The platform database gets five new tables (`plans`, `plan_permissions`, `subscriptions`, `subscription_payments`, `subscription_reminders`) and three new columns on `merchants` (`suspended_at`, `suspend_reason`, `expired_access`).
+
+With `PLATFORM_ENABLED=false` nothing of this phase is active.
+
+### What changed
+
+- **Subscription dates.** Each store has periods with a start date, an end date, extra days, plan and price. Dates are whole days in Bangladesh time. The end date is the last day the store works; it locks at 00:00 the next day (or after the extra days). The state is worked out on every click from the dates, so the lock needs no cron job.
+- **States:** Not started, Active, Extra days, Expired, Suspended.
+- **When a store is locked,** the shop shows "This store is temporarily unavailable" (code 503, so Google keeps the pages). Courier and payment gateway updates still arrive and parcel status checks keep running, so no paid order is lost. Nothing is deleted.
+- **Dashboard of a locked store,** a setting per store:
+  - `closed` (normal): the owner sees only My Subscription.
+  - `view_only` (Eco Earth BD, as you asked): the owner can open every page that only shows something, but cannot save, export or change settings.
+  - Staff see a page that says to contact the store owner. A suspended or not-started store always has only My Subscription.
+- **My Subscription page** for the store owner: plan, dates, days left, amount, where to pay, a form to send the payment details, and earlier payments with their result. From 30 days before the end, a banner shows on every dashboard page.
+- **Payments** wait until the system admin approves them. Approving adds the next period once, even when clicked twice. The same transaction ID cannot be used twice, but the store can send a rejected payment again, for example with the right amount. A renewal continues from the end date, so no paid day is lost; after the store has expired it starts today.
+- **History:** a period is never changed. A correction adds a new row with a reason and the old one stays.
+- **Plans** decide which menu items a store has, the price, the length, and how many staff accounts and products are allowed. A store without a plan has everything. A smaller plan never deletes anything; it only stops adding more. `merchant:access` (Phase 2) still adds or removes items for one store on top of its plan.
+- **Reminder emails** to the store owner 30, 15, 7, 3 and 1 days before the end, each one once. They use the platform's own mail account (`PLATFORM_MAIL_*`), never a store's. Without that account no reminder is sent and an error is logged.
+- **`merchants:run`** now includes suspended and expired stores, so they also get database updates (this replaces the note in §14). `--open` leaves them out.
+- **New stores** get their first period when they are made: from today for one year unless you say otherwise.
+
+### Commands until the system admin panel exists (Phase 4)
+
+```
+php artisan merchant:subscription ecoearth                                    show state and history
+php artisan merchant:subscription ecoearth --start=2026-12-27 --length="1 year" --reason="Launch date"
+php artisan merchant:subscription shop --end=2028-01-15 --grace=5 --reason="Agreed by phone"
+php artisan merchant:subscription shop --trial="14 days" --reason="Free trial"
+php artisan merchant:suspend shop --reason="..."          and  --lift
+php artisan merchant:payments                             then --approve=12  or  --reject=12 --note="Not received"
+php artisan merchant:payments --record=shop --method=cash --amount=12000
+php artisan platform:plan Basic --price=5000 --length="1 year" --max-staff=3 --allow="orders.*" --allow="products.*"
+```
+
+A change that would close a store right now asks first.
+
+### Decisions I made (tell me if you want another)
+
+1. The first year is 27 Dec 2026 to 27 Dec 2027, both days included. A renewal ends exactly one year later (27 Dec 2028).
+2. Renewing during the extra days counts from the end date, not from the payment day.
+3. A store with no period at all is locked. Stores that exist when this goes live get one period without an end date, so nothing closes by surprise.
+4. The rider panel is closed too while a store is locked. The sitemap job and Facebook events pause.
+5. Staff limits count active staff accounts, not owners. Product limits count all products.
+6. Reminders go by email only. SMS would need an SMS account for the platform itself.
+7. Payment numbers and support contact come from `.env` until Phase 4 has a screen.
+8. The activity log table from §7 is left for Phase 4, where the screens that fill it are made. The subscription history is already kept.
+
+### Tests
+
+New: `tests/Feature/Subscriptions/` (87 tests: tables, states and date edges, renewals and corrections, payments, two approvals at the same moment, shop lock, dashboard lock, view only, My Subscription, plan limits, commands, reminders) and new cases for `merchant:create` and `merchants:run`. All pass.
+
+Full suite (2026-12-28): 471 tests, 3244 assertions, 57 errors, 17 failures. The 74 failing tests are exactly the 74 that already failed before Phase 1; no new failures, none fixed. As in §13, the count leaves out `ExampleTest.php`. A separate reviewer then checked the whole phase and found nothing critical and five important points. All five are fixed, each with a test where code changed, and so are the small ones that would bother a user.
+
+### Hand-check (done locally through Laragon and Chrome, 2026-12-28)
+
+On the demo store: active, 13 days left, expired (closed), expired (view only) and suspended; also on phone width and in dark mode. The shop answered 503 when expired. The local Eco Earth BD copy is set to 27 Dec 2026 – 27 Dec 2027, view only.
+
+To check it yourself, start Laragon, open a terminal in the project folder and log in at `http://demo.saas.localhost/login`:
+
+1. `php artisan merchant:subscription demo --start=2026-01-10 --end=2027-01-10 --price=12000 --reason=Test` → reload the dashboard: a yellow bar shows the days left. Open **My Subscription** in the menu.
+2. `php artisan merchant:subscription demo --start=2025-12-20 --end=2026-12-20 --reason=Test` (answer `yes`) → the shop `http://demo.saas.localhost` is closed and the dashboard shows only My Subscription.
+3. `php artisan merchant:subscription demo --expired-access=view_only` → reload: you can open the pages, but nothing can be saved.
+4. In My Subscription, send a payment with any transaction ID. `php artisan merchant:payments` shows its number; `php artisan merchant:payments --approve=<number>` → reload: everything is open again, for one more year.
+5. To finish: `php artisan merchant:subscription demo --no-end --expired-access=closed --reason="Test done"`.
+
+### Known limits
+
+- Every change is a command until Phase 4, so it needs SSH on the live server.
+- A customer who comes back from the payment page while the store is locked sees "temporarily unavailable", although the payment is saved.
+- Staff who are logged in when the store locks are not logged out; they see the "contact your store owner" page on the next click.
+- Reminder emails need `PLATFORM_MAIL_*` in `.env` and the cron line for `schedule:run`. The lock itself needs neither.
+- The staff limit does not count accounts with the "Admin" role, and changing somebody from Admin to a staff role is not checked. A store that is at its staff limit has to turn one account off before it can add a second owner.
+- If a store pays early for a bigger plan, that plan starts with the new period. To give it at once, also run `merchant:subscription <store> --plan=<name> --reason="Upgrade"`.
+- A plan's price is used for the next amount, also when the store once had a special price. Approve or record the payment with the agreed amount.
+- Found, old, not changed: UddoktaPay's payment notification fails with an error (its code library calls itself wrongly), so UddoktaPay orders are confirmed only when the customer returns to the shop. The Steadfast webhook accepts messages without a token while no token is set.
+
+### Production steps
+
+Needs SSH, in `~/public_html/eco`, after the steps of §12 to §14 (or together with them).
+
+1. **Back up:** export the store database and the platform database in phpMyAdmin (Export → Quick → SQL), and zip `public_html/eco`. Write down the live commit.
+2. `php artisan down`
+3. Merge `saas/phase-3` into `master` on your computer and push. Then cPanel → Git Version Control → Update from Remote → Deploy HEAD Commit.
+4. Add to `.env` (leave out what you do not use; without the mail account no reminders are sent):
+   ```
+   PLATFORM_PAY_BKASH="01XXX-XXXXXX (Merchant)"
+   PLATFORM_PAY_NAGAD=
+   PLATFORM_PAY_BANK=
+   PLATFORM_SUPPORT_PHONE=
+   PLATFORM_SUPPORT_EMAIL=
+   PLATFORM_MAIL_HOST=
+   PLATFORM_MAIL_PORT=587
+   PLATFORM_MAIL_USERNAME=
+   PLATFORM_MAIL_PASSWORD=
+   PLATFORM_MAIL_ENCRYPTION=tls
+   PLATFORM_MAIL_FROM_ADDRESS=
+   PLATFORM_MAIL_FROM_NAME=
+   ```
+5. Over SSH:
+   ```
+   php artisan migrate --database=platform --path=database/migrations/platform --force
+   php artisan optimize:clear
+   php artisan merchant:subscription ecoearth --start=2026-12-27 --length="1 year" --expired-access=view_only --reason="Launch date"
+   php artisan up
+   ```
+   Use the real launch date. **Do not use a date in the future for Eco Earth BD:** the live shop would be closed until that day ("Not started"). The command asks before it does that.
+   If Eco Earth BD is registered in the same go (§12 step 6), `merchant:create` already gives it one year from today; the command above then corrects the date.
+6. **Check:** the shop opens; log in as the owner and open My Subscription: the dates are right. `php artisan merchant:subscription ecoearth` says Active.
+
+### Rollback
+
+1. If only the dates are wrong and the store is closed: `php artisan merchant:subscription ecoearth --no-end --reason="Open again"` opens it at once.
+2. To go back to the Phase 2 code: `php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. The new platform tables can stay; the older code does not use them. Later `git checkout master` there again.
+3. Only if the new tables must go too, before going back to the old code: `php artisan migrate:rollback --database=platform --path=database/migrations/platform/2026_12_28_000001_create_subscription_tables.php --force`. **This deletes all subscription dates and payments**, so export the platform database first.

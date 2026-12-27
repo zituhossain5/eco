@@ -42,45 +42,45 @@
 
 ### Task 1: Tables and models
 Files: `database/migrations/platform/2026_12_28_000001_create_subscription_tables.php`, `app/Models/Platform/{Plan,PlanPermission,Subscription,SubscriptionPayment,SubscriptionReminder}.php`, `Merchant.php`, `tests/Concerns/UsesPlatformDatabase.php`, `UsesTwoStores.php`; test `tests/Feature/Subscriptions/SubscriptionTablesTest.php`.
-- [ ] Test: existing merchants get one open-ended period; same method + transaction ID refused, same ID with another method allowed, no ID allowed twice; one replacement per row.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: existing merchants get one open-ended period; same method + transaction ID refused, same ID with another method allowed, no ID allowed twice; one replacement per row.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 2: State from dates
 Files: `app/Subscriptions/{StoreState,StoreStatus}.php`; test `StoreStatusTest.php`.
 Produces `StoreStatus::of(Merchant, ?CarbonInterface $now = null)` with `state`, `period`, `coveredUntil`, `isLocked()`, `isViewOnly()`, `daysLeft()`, `isExpiringSoon()`.
-- [ ] Test: open at 23:59:59 on the end date, locked at 00:00:00, also with the app in UTC; grace; scheduled; suspended wins; no rows = locked; no end date; replaced rows ignored; joined periods count as one end date.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: open at 23:59:59 on the end date, locked at 00:00:00, also with the app in UTC; grace; scheduled; suspended wins; no rows = locked; no end date; replaced rows ignored; joined periods count as one end date.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 3: Changing periods and suspension
 Files: `app/Subscriptions/{SubscriptionManager,Length,SubscriptionProblem}.php`; test `SubscriptionManagerTest.php`.
-- [ ] Test: start, early / grace / late renewal, leap year, no overlap, correction keeps the old row and needs a reason, suspend / reactivate do not touch dates.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: start, early / grace / late renewal, leap year, no overlap, correction keeps the old row and needs a reason, suspend / reactivate do not touch dates.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 4: Payments
 Files: `app/Subscriptions/PaymentDesk.php`; test `PaymentDeskTest.php`.
-- [ ] Test: submit does not unlock; approve unlocks; approve twice extends once; suspended stays locked; used transaction ID refused (other case and spaces too); reject then approve; record = submit + approve.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: submit does not unlock; approve unlocks; approve twice extends once; suspended stays locked; used transaction ID refused (other case and spaces too); reject then approve; record = submit + approve.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 5: Lock the shop front
 Files: `app/Subscriptions/CurrentStore.php`, `app/Http/Middleware/LockStore.php`, `resources/views/store/unavailable.blade.php`, `bootstrap/app.php`, `FacebookCapiService.php`; test `ShopLockTest.php`.
-- [ ] Test: every non-dashboard route is 503 except a written list; JSON answer; no word about payment; a Steadfast webhook and an aamarPay return are still saved; store B unaffected; platform off unaffected.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: every non-dashboard route is 503 except a written list; JSON answer; no word about payment; a Steadfast webhook and an aamarPay return are still saved; store B unaffected; platform off unaffected.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 6: Lock the dashboard, view-only, My Subscription
 Files: `AccessControl.php`, `PermissionCatalog.php`, `AdminMiddleware.php`, `SubscriptionController.php`, `resources/views/backEnd/subscription/{show,locked-staff}.blade.php`, `resources/views/backEnd/layouts/partials/subscription-banner.blade.php`, `master`, `sidebar`, `routes/web.php`, `config/platform.php`, `.env.example`; test `DashboardLockTest.php`, `MySubscriptionTest.php`.
-- [ ] Test: logged-in owner and staff blocked at midnight; owner sent to the subscription page and can submit; JSON 403; view-only owner opens every view page with no write query and no other route; suspended = no view-only; staff never open the page; banner.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: logged-in owner and staff blocked at midnight; owner sent to the subscription page and can submit; JSON 403; view-only owner opens every view page with no write query and no other route; suspended = no view-only; staff never open the page; banner.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 7: Plans decide access and limits
 Files: `AccessControl.php`, `app/Subscriptions/PlanLimits.php`, `AppServiceProvider.php`, `MerchantAccess.php`; test `PlanAccessTest.php`.
-- [ ] Test: plan without coupons blocks owner and staff on the next request and gives it back; single items added and removed; limits on staff, reactivation, products; smaller plan keeps data.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: plan without coupons blocks owner and staff on the next request and gives it back; single items added and removed; limits on staff, reactivation, products; smaller plan keeps data.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 8: Commands, store creation, reminders, schedule
 Files: `app/Console/Commands/Platform/{PlatformPlan,MerchantSubscription,SuspendMerchant,MerchantPayments,SendSubscriptionReminders}.php`, `CreateMerchant.php`, `RunForMerchants.php`, `app/Mail/SubscriptionReminderMail.php`, `routes/console.php`; tests `SubscriptionCommandsTest.php`, `RemindersTest.php`, `RunForMerchantsTest.php`, `CreateMerchantTest.php`.
-- [ ] Test: each command; a change that locks the store now asks first; reminders 30/15/7/3/1 once each, a missed day is caught up with one mail, none after renewal or while suspended, a failed mail is tried again.
-- [ ] RED, implement, GREEN, commit.
+- [x] Test: each command; a change that locks the store now asks first; reminders 30/15/7/3/1 once each, a missed day is caught up with one mail, none after renewal or while suspended, a failed mail is tried again.
+- [x] RED, implement, GREEN, commit.
 
 ### Task 9: Whole check
-- [ ] Full suite, no new failures. Migrate the local platform database (backup first). Browser check on the demo store: active, ending soon, expired (closed and view-only), suspended, dark mode, phone width.
-- [ ] Fresh review, fix important points with tests, docs §15 (changes, tests, hand-check, production, rollback), commit.
+- [x] Full suite, no new failures. Migrate the local platform database (backup first). Browser check on the demo store: active, ending soon, expired (closed and view-only), suspended, dark mode, phone width.
+- [x] Fresh review, fix important points with tests, docs §15 (changes, tests, hand-check, production, rollback), commit.
