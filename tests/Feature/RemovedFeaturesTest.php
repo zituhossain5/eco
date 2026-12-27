@@ -34,6 +34,58 @@ class RemovedFeaturesTest extends TestCase
         $this->assertFalse(Route::has('super.clear'));
     }
 
+    public function test_vendor_and_reseller_pages_are_gone_even_when_switched_on(): void
+    {
+        config(['business.vendor_enabled' => true, 'business.reseller_enabled' => true]);
+
+        foreach (['/vendor/dashboard', '/vendor/products', '/reseller/dashboard', '/reseller/products', '/r/any-shop', '/r/any-shop/order', '/shop/any-shop', '/sellers'] as $url) {
+            $this->get($url)->assertNotFound();
+        }
+
+        $admin = $this->admin();
+        foreach (['/admin/vendors', '/admin/vendor-verifications', '/admin/vendor-withdrawals', '/admin/resellers', '/admin/reseller-verifications', '/admin/reseller-withdrawals', '/admin/reseller-deposits', '/admin/reseller-orders'] as $url) {
+            $this->actingAs($admin, 'admin')->get($url)->assertNotFound();
+        }
+
+        $left = collect(Route::getRoutes()->getRoutesByName())->keys()
+            ->filter(fn (string $name) => preg_match('/^(vendor\.|reseller\.|admin\.vendor|admin\.reseller)/', $name))
+            ->values()->all();
+        $this->assertSame([], $left, 'Vendor/reseller routes still registered');
+    }
+
+    public function test_no_code_points_at_removed_features(): void
+    {
+        $patterns = [
+            "route('vendor.", 'route("vendor.', "route('reseller.", 'route("reseller.',
+            "route('admin.vendor", "route('admin.reseller", "'reseller.order.success'", "'reseller.dashboard'", "'vendor.dashboard'",
+            'Models\\Vendor', 'Models\\Reseller', 'ResellerOrderHelper', 'landing_url(',
+            'business.vendor_enabled', 'business.reseller_enabled',
+        ];
+        $roots = ['app', 'routes', 'bootstrap/app.php', 'config', 'database/seeders', 'resources/views'];
+        $skip = ['resources/views/vendor/mail', 'resources/views/vendor/notifications', 'resources/views/vendor/pagination'];
+
+        $hits = [];
+        foreach ($roots as $root) {
+            $path = base_path($root);
+            $files = is_file($path) ? [$path] : iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS)));
+            foreach ($files as $file) {
+                $file = (string) $file;
+                $relative = str_replace('\\', '/', substr($file, strlen(base_path()) + 1));
+                if (! str_ends_with($file, '.php') || collect($skip)->contains(fn ($s) => str_starts_with($relative, $s))) {
+                    continue;
+                }
+                $text = file_get_contents($file);
+                foreach ($patterns as $pattern) {
+                    if (str_contains($text, $pattern)) {
+                        $hits[] = "{$relative}: {$pattern}";
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $hits, "Code still points at removed features:\n" . implode("\n", $hits));
+    }
+
     public function test_admin_can_still_delete_a_customer_and_old_app_tokens_go_with_it(): void
     {
         $customer = Customer::create(['name' => 'App User', 'phone' => '0171' . random_int(1000000, 9999999), 'password' => bcrypt('x'), 'status' => 'active']);

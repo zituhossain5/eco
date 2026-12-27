@@ -53,7 +53,7 @@ class AdminSidebarTest extends TestCase
         $this->assertSectionHas($menu, 'Tools', ['POS System', 'Delivery']);
         $this->assertSame(1, substr_count($menu, 'href="#sidebar-delivery-module"'));
 
-        foreach (['admin.reseller-orders.index', 'admin.manual_orders.create', 'admin.products.wholesale', 'colors.index', 'sizes.index'] as $route) {
+        foreach (['admin.manual_orders.create', 'admin.products.wholesale', 'colors.index', 'sizes.index'] as $route) {
             $this->assertStringNotContainsString('href="' . route($route) . '"', $menu);
         }
 

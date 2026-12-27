@@ -33,10 +33,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // =================================================================
         // 🌐 Web Middleware Group
         // =================================================================
-        $middleware->web(prepend: [
-            \App\Http\Middleware\ResellerCustomDomain::class,
-        ]);
-
         // One CSRF check only: App\Http\Middleware\VerifyCsrfToken (appended below) carries the
         // exception list for courier webhooks and payment callbacks. Laravel's default copy knew
         // nothing of that list and answered those requests with 419.
@@ -53,7 +49,6 @@ return Application::configure(basePath: dirname(__DIR__))
             // প্রোডাক্ট লিঙ্ক শেয়ার থেকে ট্রাফিক সোর্স (referrer / fbclid — utm লাগে না)
             \App\Http\Middleware\TrackTrafficSource::class,
             \App\Http\Middleware\NormalizeAdminDateInputs::class,
-            \App\Http\Middleware\DisableLegacyCommerceFeatures::class,
         ]);
 
         // =================================================================
@@ -88,8 +83,6 @@ return Application::configure(basePath: dirname(__DIR__))
             // Custom Middleware
             'lock' => \App\Http\Middleware\LockAccount::class,
             'customer' => \App\Http\Middleware\Customer::class,
-            'vendor' => \App\Http\Middleware\VendorMiddleware::class,
-            'reseller' => \App\Http\Middleware\ResellerMiddleware::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'ipcheck' => \App\Http\Middleware\IpFilter::class,
             'check_refer' => \App\Http\Middleware\CheckReffer::class,
