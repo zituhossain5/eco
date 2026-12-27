@@ -2,10 +2,10 @@
 
 @php
     $siteName = filled(optional($generalsetting)->name) ? $generalsetting->name : config('app.name');
-    $homeTitle = filled($seo->meta_title ?? null) ? trim($seo->meta_title) : $siteName . ' | Cat Food, Litter & Accessories in Bangladesh';
+    $homeTitle = filled($seo->meta_title ?? null) ? trim($seo->meta_title) : $siteName . ' | Online Shopping in Bangladesh';
     $homeDescription = filled($seo->meta_description ?? null)
         ? trim($seo->meta_description)
-        : 'Buy cat food, cat litter, accessories and care products online in Bangladesh from ' . $siteName . '.';
+        : 'Shop online from ' . $siteName . ', with delivery all over Bangladesh.';
     $homeUrl = rtrim(route('home'), '/') . '/';
 
     // Phone as +880 international format, from the contact settings; left out when none is set.
@@ -597,58 +597,6 @@
     </div>
 </section>
 @endif
-
-{{-- HOW IS YOUR CAT DOING SECTION --}}
-<!-- <section class="bilai-cat-situation-section">
-    <div class="container">
-        <div class="bilai-cat-situation-header">
-            <h2 class="bilai-deal-title">How is Your Cat Doing?</h2>
-            <p class="bilai-cat-situation-subtitle">Tell us your cat's situation, we will find you the right product.</p>
-        </div>
-        <div class="bilai-cat-situation-grid">
-            <a href="{{ route('kitten.packs') }}" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon1.svg') }}" alt="New Kitten" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">I Just Got New Kitten</h3>
-                    <p class="bilai-situation-desc">Bringing home a new kitten? You'll get a starter kit, food, and litter box — all in one package.</p>
-                    <span class="bilai-situation-btn">View Starter Kit &rarr;</span>
-                </div>
-            </a>
-            <a href="#" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon2.svg') }}" alt="Cat Not Eating" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">My Cat is Not Eating</h3>
-                    <p class="bilai-situation-desc">Is your cat not eating? Check out wet food and appetite-boosting treats.</p>
-                    <span class="bilai-situation-btn">Find the Solution &rarr;</span>
-                </div>
-            </a> -->
-            <!-- <a href="#" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon3.svg') }}" alt="Bored Cat" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">My Bilai is Getting Bored</h3>
-                    <p class="bilai-situation-desc">Does you bilai stay alone and do nothing? Check out interactive toys and enrichment packs.</p>
-                    <span class="bilai-situation-btn">See Toys &rarr;</span>
-                </div>
-            </a>
-            <a href="#" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon4.svg') }}" alt="Grooming" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">I Want to Keep the House Clean</h3>
-                    <p class="bilai-situation-desc">Grooming brushes, shampoo, everything you need to keep your bilai clean.</p>
-                    <span class="bilai-situation-btn">See Grooming Kits &rarr;</span>
-                </div>
-            </a> -->
-        </div>
-    </div>
-</section>
 
 {{-- CATEGORY WISE HOME PRODUCTS --}}
 @if($homeproducts && $homeproducts->count() > 0)

@@ -8,7 +8,7 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 |---|---|---|---|
 | 0 Inspect and plan | done | — | this file |
 | 1 Merchant separation | done, waiting for the owner's check (§12) | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
-| 1b Remove vendor, reseller and mobile app | not started | — | — |
+| 1b Remove vendor, reseller and mobile app | done, waiting for the owner's check (§13) | `saas/phase-1b` (from `saas/phase-1`) | `docs/superpowers/plans/2026-12-27-saas-phase-1b-remove-vendor-reseller-app.md` |
 | 2–6 | not started | — | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
@@ -218,10 +218,10 @@ Choose one database instead if you expect hundreds of stores soon or your host c
 2. **Hosting: get SSH and wildcard subdomains on the cPanel account before going live.** Platform domain: **mamunshaque.com**. Stores get `<store>.mamunshaque.com`. The system admin panel gets its own address on the same domain, fixed in Phase 4 (proposed: `admin.mamunshaque.com`). ecoearthbd.com stays as Eco Earth BD's own domain.
 3. **Vendor, reseller and mobile app: remove them from the site completely.** This changes the recommendation. It is done as its own step, Phase 1b, after Phase 1. Their code, routes, menus and screens are removed. Their tables and data stay until decided separately, because dropping tables is a schema change that needs the owner's yes. The courier webhooks and payment callbacks in `routes/api.php` stay.
 4. **Eco Earth BD gets an end date** (not "no end date"). Answered in plain words on 2026-12-27:
-   - **End date: 1 year from the launch date.** Launch date = the day the live site is switched to the platform (`PLATFORM_ENABLED=true` on production). The subscription row is `starts_on` = launch date, `ends_on` = launch date + 1 year.
+   - **End date: 1 year from the launch date.** The owner will name the launch date (2026-12-27: "a different date", not the switch-over day). The subscription row is `starts_on` = launch date, `ends_on` = launch date + 1 year. Needed before Phase 2.
    - **When it ends: admins can only view** (read-only store admin, no saving), **and they get a reminder** before the end date. The shop front behaviour and the reminder days follow the Phase 2 store-lock rules.
    - **Today's main admin login (user #1) becomes Eco Earth BD's store owner.**
-   - **The company gets its own separate system admin logins**, kept in the platform database and used on the system admin panel, not inside any store. Proposed with it: remove the hidden `/super/7575` login; to be confirmed by the owner before Phase 2.
+   - **The company gets its own separate system admin logins**, kept in the platform database and used on the system admin panel, not inside any store. The hidden `/super/7575` login is removed (owner confirmed 2026-12-27; done in Phase 1b).
 
 ## 11. Order of work
 
@@ -255,7 +255,7 @@ Checked by hand on this PC through Apache: `eco.localhost` and `ecoearth.saas.lo
 - Every user is logged out once after the switch (sessions move to per-store folders and cookies).
 - A secret cannot be cleared by emptying its field (empty means "keep"). Type a new value instead.
 - `courierapis`, `payment_gateways`, `sms_gateways` and `google_tag_managers` use the old MyISAM engine, which ignores transactions. Converting them to InnoDB is a schema change; not done without your yes.
-- The home page still has cat-shop default text from the old theme ("Cat Food, Litter & Accessories", "How is Your Cat Doing?") when a store has no SEO title. Eco Earth BD has its own title, so it is not affected; new stores are. Proposed for Phase 1b.
+- The home page still has cat-shop default text from the old theme ("Cat Food, Litter & Accessories", "How is Your Cat Doing?") when a store has no SEO title. Eco Earth BD has its own title, so it is not affected; new stores are. Fixed in Phase 1b (§13).
 - `config/mail.php` still has a third-party default mail server (`mail.digitaltoolsbd.com`); unchanged. The Pathao integration header in `config/courier_tracking.php` is Pathao's fixed value (the same for every merchant), so every store sends it back unless it has its own setting.
 - **Before a second real store (blockers, planned for Phase 2):** the Error Log page shows the one shared server log, which includes courier webhook payloads with customer names, phones and addresses, to every store's admin. It must become system-admin only. (Courier webhook secrets are already per store: new stores get their own RedX token and Pathao signature; Eco Earth BD keeps the ones already registered.)
 - Upload folders, the Clear Cache button and Google/Facebook login are shared on purpose for now (see "Not in Phase 1" in the detailed plan).

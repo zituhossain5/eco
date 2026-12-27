@@ -145,6 +145,20 @@ class RemovedFeaturesTest extends TestCase
         $this->assertFalse(Route::has('admin.wholesale_products.index'));
     }
 
+    public function test_store_pages_have_no_cat_shop_default_text(): void
+    {
+        DB::table('seo_settings')->update(['meta_title' => null, 'meta_description' => null]);
+        \App\Models\GeneralSetting::create(['name' => 'Neutral Shop', 'white_logo' => 'logo.png', 'dark_logo' => 'logo.png', 'favicon' => 'favicon.ico', 'status' => 1]);
+        \App\Models\Contact::firstOrCreate(['status' => 1], ['id' => (\App\Models\Contact::max('id') ?? 0) + 1, 'phone' => '01900000000', 'email' => 'info@example.test', 'address' => 'Dhaka']);
+
+        foreach (['/', '/brands', '/blogs'] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            foreach (['Cat Food', 'cat food', 'Cat Parent', 'cat parent', 'How is Your Cat'] as $text) {
+                $this->assertStringNotContainsString($text, $html, "{$url} still says '{$text}'");
+            }
+        }
+    }
+
     public function test_admin_can_still_delete_a_customer_and_old_app_tokens_go_with_it(): void
     {
         $customer = Customer::create(['name' => 'App User', 'phone' => '0171' . random_int(1000000, 9999999), 'password' => bcrypt('x'), 'status' => 'active']);

@@ -1,7 +1,7 @@
 @extends('frontEnd.layouts.master')
 @php
-    $seoTitle = 'Cat Food & Accessory Brands in Bangladesh | ' . (optional($generalsetting)->name ?: config('app.name'));
-    $seoDescription = 'Shop original cat food, litter and accessory brands in Bangladesh: '
+    $seoTitle = 'Shop by Brand | ' . (optional($generalsetting)->name ?: config('app.name'));
+    $seoDescription = 'Shop original products by brand in Bangladesh: '
         . $brands->take(6)->pluck('name')->implode(', ') . ' and more. Cash on delivery all over BD.';
     $canonicalUrl = route('brands');
 
@@ -77,7 +77,7 @@
 
         <section class="bilai-listing-seo-header">
             <h1>Shop by Brand</h1>
-            <p>Original cat food, litter and accessories from the brands cat parents trust, delivered all over Bangladesh.</p>
+            <p>Original products from the brands our customers trust, delivered all over Bangladesh.</p>
         </section>
 
         @if($brands->isNotEmpty())
