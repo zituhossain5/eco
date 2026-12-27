@@ -1,0 +1,226 @@
+# SaaS plan
+
+Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-25 against branch `role` (same commit as `master`, a0030bf) and the local copy of the Eco Earth BD database (`sass_eco`). Plan approved with the owner's answers on 2026-12-26 (§10).
+
+## Status
+
+| Phase | State | Branch | Detailed plan |
+|---|---|---|---|
+| 0 Inspect and plan | done | — | this file |
+| 1 Merchant separation | planned | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
+| 1b Remove vendor, reseller and mobile app | not started | — | — |
+| 2–6 | not started | — | — |
+
+The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
+
+---
+
+## 1. Stack and login
+
+| Item | Found |
+|---|---|
+| Framework | Laravel 12.48, PHP 8.2+ (local 8.3), MySQL, Blade views, jQuery/Bootstrap admin theme |
+| Packages that matter | spatie/laravel-permission 6 (roles/permissions), laravel/sanctum (mobile API tokens), laravel/socialite (Google/Facebook customer login), hardevine/shoppingcart (session cart), spatie/laravel-sitemap, dompdf, phpspreadsheet, intervention/image 2 |
+| Login guards | `admin` (default guard, `users` table) · `web` (same table, unused) · `customer` (`customers` table) · `delivery_boy` (`delivery_boys` table) · Sanctum tokens for the mobile app (customers) |
+| Admin gate | `AdminMiddleware` lets in user #1, anyone with role "admin", and **anyone with any Spatie role at all**; it only turns away "vendor" and "reseller" |
+| Super-admin rule | `Gate::before` in `AuthServiceProvider` returns true for user **id 1** or any role named "admin" — hard-coded by id |
+| Hidden login | `/super/7575` (SuperLoginController) and `/super/7575/clear`, which runs `optimize:clear` |
+| Screen lock | `lock` middleware + `admin/locked` page — a session "lock screen", unrelated to subscriptions (name clash only) |
+| Sessions / cache / queue | file sessions, file cache, `QUEUE_CONNECTION=sync` (no queued jobs; `app/Jobs` does not exist) |
+| Tests | 35 feature test files. `phpunit.xml` forces database `bilaigho_web_testing`, which did not exist on this PC. It was created on 2026-12-26 as a schema-only copy of `sass_eco`, because the migrations cannot build a database from scratch (the 2023 Spatie permission migration uses a property removed in Spatie 6). Baseline: 272 tests, 57 errors, 18 failures before the Bilai Ghor fix; 57 errors and 17 failures after it. The failing tests expect sample data the schema-only copy does not have. Phase 1 counts as clean if this number does not grow |
+
+### Roles and permissions that already exist (Eco Earth BD database)
+
+- 146 Spatie permissions in `name-action` style (`order-list`, `product-create`, `report-view`, …), all guard `admin`. Some duplicates (`order-list`, `order-edit`, `order-create` appear twice). `user-list` is used in the sidebar but **does not exist** in the table.
+- 6 roles: Admin (73 perms, 5 assignments), Super Viser (129 perms), Salesman (60 perms), vendor, reseller, customer (guard `customer`).
+- Only **1** row in `users`; 19 rows in `model_has_roles` mostly point at deleted users.
+- The sidebar (`resources/views/backEnd/layouts/partials/sidebar.blade.php`) already uses `@can`/`@canany` per item, inside `<x-admin.menu-group>` sections that hide when empty. Kitten Packs, Inventory and Testimonials have **no** check.
+- Server side: only 23 of 96 admin controllers declare `permission:` middleware. **449 of the 578 admin-guarded routes have no permission check.** Examples with none at all: OrderController (45 routes), CustomerManageController (18), ApiIntegrationController (13, holds API keys), UserController (8), FundController, ExpenseController, ReportController, CronJobController, ErrorLogController, EmailSettingController.
+- Kitten Pack (7) and Testimonial (6) admin routes use plain `auth` instead of `auth:admin, admin` — any logged-in admin-table user (including vendor/reseller roles) can use them.
+- Dashboard revenue and finance cards (Total Revenue, Net Revenue, Finance Summary, Today Net Profit) have no check; only Products/Categories/Recent Orders blocks do.
+
+## 2. One app or several, and hosting
+
+- **One Laravel app** serves everything on one domain: storefront, admin dashboard (`/admin/...`), vendor panel (`/vendor`), reseller panel (`/reseller`, `/r/{slug}`), rider panel (`/delivery`), customer area (`/customer`), and the mobile API (`/api/v1/...`). `user.apk` in the repo root suggests a store-specific Android app.
+- Vendor (marketplace sellers) and reseller features exist but are **switched off** in `config/business.php`; `DisableLegacyCommerceFeatures` returns 404 for them.
+- There is already a small "custom domain" feature: `ResellerCustomDomain` maps a reseller's custom domain to their landing page. It is disabled, but it shows the domain-lookup pattern.
+- The codebase is a fork of **Bilai Ghor** (cat shop). A separate copy runs as `C:\laragon\www\bilaiGhor` with its own database `mystore`.
+- Production: cPanel shared hosting, LiteSpeed, ea-php82, app at `public_html/eco` with the project root as web root (`asset('public/...')`), deployed by cPanel Git Version Control. **No terminal/SSH.** PHP `fileinfo` is not loaded on the live PHP (banner uploads fail). Live domain: ecoearthbd.com.
+
+## 3. Proposed permission list, from the real sidebar and routes
+
+Naming `module.action`. "Now" = check that exists today. Counts are admin routes per controller.
+
+| Module | Sidebar item(s) | Controllers (routes) | Now | Proposed permissions |
+|---|---|---|---|---|
+| dashboard | Dashboard | DashboardController (6) | none | `dashboard.view`; cards: `dashboard.card_sms_balance`, `dashboard.card_courier`, `dashboard.card_traffic`, `dashboard.card_orders`, `reports.view_revenue` (revenue, delivery charge, net revenue, finance summary, net profit), `dashboard.card_low_stock`. Quick actions reuse the target permission (`orders.create`, `products.create`, `orders.view`, `products.view`, `inventory.view`, `purchases.create`) |
+| orders | Orders → All / Manual / Incomplete | OrderController (45), ManualOrderController (9), IncompleteOrderController (3), InlineOrderStatusController (1), OrderPaymentController (1), OrderPurposeController (1), CourierSendController (3), CourierParcelController (3) | none | `orders.view`, `orders.create`, `orders.edit`, `orders.delete`, `orders.export`, `orders.change_status`, `orders.edit_payment`, `orders.send_courier`, `orders.print_invoice`, `orders.duplicate_check` |
+| refunds | Refunds | RefundController (6) | sidebar only | `orders.refund` (view/create), `refunds.approve`, `refunds.process` |
+| products | Products → All / Add / Import | ProductController (16), InhouseProductController (2), ProductImportController (7), ProductShortNameController (3), WholesaleProductController (11) | partial | `products.view`, `products.create`, `products.edit`, `products.delete`, `products.import`, `products.export`, `products.edit_price` |
+| categories | Categories / Sub / Child | Category (8), Subcategory (8), Childcategory (8) | yes (old names) | `categories.view/create/edit/delete` |
+| attributes | Brands, Weights, Life Stages, Flavors, Colors, Sizes | Brand (8), Weight (8), LifeStage (8), Flavor (8), Color (8), Size (8) | partial | `attributes.view/create/edit/delete` (one module; brands could be split out) |
+| bundles | Kitten Packs | KittenPackController (7) | none, wrong guard | `bundles.view/create/edit/delete` |
+| inventory | Inventory → Dashboard / Stock / Movements / Low Stock / Adjustments / Reports | InventoryController (8) | none | `inventory.view`, `inventory.adjust`, `inventory.reports` |
+| purchases | Purchases | PurchaseController (11) | sidebar only | `purchases.view/create/edit/delete` |
+| suppliers | Suppliers | SupplierController (5) | sidebar only | `suppliers.view/create/edit/delete`, `suppliers.pay` |
+| customers | Customers | CustomerManageController (18) | sidebar only | `customers.view`, `customers.create`, `customers.edit`, `customers.delete`, `customers.export`, `customers.view_phone` |
+| reviews | Reviews → Pending / All | ReviewController (9) | sidebar only | `reviews.view`, `reviews.approve`, `reviews.delete` |
+| complaints | Complaints | AdminComplaintController (4) | sidebar only | `complaints.view`, `complaints.edit`, `complaints.delete` |
+| messages | Contact Messages | ContactMessageController (3) | yes | `messages.view`, `messages.delete` |
+| newsletter | Newsletter Subscribers | NewsletterSubscriberController (2) | sidebar only | `newsletter.view`, `newsletter.export` |
+| fraud | Fraud & Risk → Manual check | ManualFraudCheckController (3), duplicate-order check (OrderController) | partial | `fraud.check` |
+| funds | Fund / Account | FundController (10) | sidebar only | `funds.view/create/edit` |
+| expenses | Expenses | ExpenseController (8) | sidebar only | `expenses.view/create/edit/delete` |
+| reports | Reports → Orders / Purchases / Expenses / Stock / Profit-Loss / Search misses | ReportController (5), SearchMissController (2) | sidebar only | `reports.orders`, `reports.purchases`, `reports.expenses`, `reports.stock`, `reports.profit_loss`, `reports.search_misses`, `reports.view_revenue`, `reports.export` |
+| blog | Blog → Posts / Create / Comments | BlogController (7), BlogCommentController (4) | sidebar only | `blog.view/create/edit/delete`, `blog.comments` |
+| testimonials | Testimonials | TestimonialController (6) | none, wrong guard | `testimonials.view/create/edit/delete` |
+| banners | Banner & Sliders | BannerController (8), BannerCategoryController (8) | yes | `banners.view/create/edit/delete` |
+| popups | Popup Offer | PopupController (6) | sidebar only | `popups.view/edit` |
+| landing_pages | Landing Page → Campaign / Create | CampaignController (9) | sidebar only | `landing_pages.view/create/edit/delete` |
+| social_posting | Facebook Page Post | FacebookPageController (3) | sidebar only | `social_posting.manage` |
+| ads | Live Ads Result | AdsAnalyticsController (7) | sidebar only | `ads.view` |
+| sms | Send SMS | ApiIntegrationController sms_custom_send (2) | sidebar only | `sms.send` |
+| coupons | Coupons | CouponController (6) | sidebar only | `coupons.view/create/edit/delete` |
+| pages | Pages | CreatePageController (8) | yes | `pages.view/create/edit/delete` |
+| staff | Users → User | UserController (8) | none | becomes merchant **Staff** screen: `staff.view/invite/edit/deactivate` |
+| roles | Users → Roles | RoleController (7) | yes | `roles.view/create/edit/delete` (store roles only) |
+| (system) | Users → Permissions | PermissionController (6) | yes | **removed**: the permission list lives in code, nobody edits it from the app |
+| hr | CRM / HR → Employees / Attendance / Leaves / Salaries / Bonuses / Salary Payments | Employee (8), Attendance (7), Leave (8), Salary (4), Bonus (9), SalaryPayment (5) | sidebar only | `hr.employees`, `hr.attendance`, `hr.leaves`, `hr.salaries`, `hr.bonuses`, `hr.salary_payments` (each with view/edit), `hr.view_salary` |
+| riders | Tools → Delivery persons / Rider withdrawals | DeliveryBoyController (10) | sidebar only | `riders.view/create/edit`, `riders.withdrawals` |
+| settings.general | Site Settings → General / Social / Contact | GeneralSetting (8), SocialMedia (8), Contact (6) | yes | `settings.general`, `settings.social`, `settings.contact` |
+| settings.seo | SEO Settings, Sitemap Settings | SeoSetting (2), Sitemap (2) | sidebar only | `settings.seo`, `settings.sitemap` |
+| settings.email | Email Settings | EmailSettingController (2) | none | `settings.email` (moves out of `.env`, see §5) |
+| settings.tracking | Tracking & Pixels → Tag Manager / Pixel / TikTok | TagManager (8), Pixels (8), TiktokPixels (8) | sidebar only | `settings.tracking` |
+| settings.integrations | API Integration → Payment Gateway / Manual Payment / SMS Gateway / Courier API / Steadfast / Facebook CAPI | ApiIntegration (11), ManualPaymentGateway (4), SteadfastSettings (2), FacebookCapiSetting (2) | none | `settings.payment_gateways`, `settings.sms_gateway`, `settings.courier`, `settings.facebook_capi`; secrets shown masked |
+| settings.fraud | Fraud API Settings | FraudSettingController (2) | none | `settings.fraud_api` |
+| settings.orders | Order Restriction, Order Status | OrderRestrictionSetting (2), OrderStatus (8) | sidebar only | `settings.order_restriction`, `settings.order_status` |
+| settings.ip_block | IP Block | CustomerManageController ip_block | sidebar only | `settings.ip_block` |
+| settings.delivery | Delivery Locations, Shipping charges | DeliveryDivision (6), DeliveryDistrict (6), DeliveryThana (8), ShippingCharge (8) | yes | `settings.delivery_locations` |
+| settings.cache | Clear Cache | closure `admin.clear.cache` (runs `optimize:clear` for the whole server) | sidebar only | merchants: `settings.clear_cache`, which clears **only their store's cache keys**. The server-wide version is system-only |
+| system only | Cron Job, Error Log, Backup Management, hidden super login | CronJobController (5), ErrorLogController (3), BackupController (7), SuperLoginController, `/super/7575/clear` | partial | platform permissions only; never offered to merchants |
+| out of scope | Vendors, Resellers (switched off) | Vendor* (15), Reseller* (17) | none | not in any plan until you decide (question 3) |
+
+Not on the sidebar but needing a check: order invoice/print and PDF routes, product/customer exports, file downloads (`complaints.attachment`, digital downloads, backups), all bulk actions on the orders list, and the 2 admin closures in `routes/web.php`. Phase 2 adds a test that lists every dashboard route and fails if one has no permission.
+
+## 4. Tables — store-owned or platform-wide
+
+130 tables. Under the recommended design (§6, separate database per store), every table below except the "platform/system" group simply stays in each store's database, so no `merchant_id` is needed. Under the one-database design, every "store-owned" table needs `merchant_id`.
+
+**Store-owned (≈110 tables)**
+- Catalog: products, productimages, productcolors, productsizes, product_variant_prices, product_wholesale_prices, product_slug_redirects, product_weights, product_life_stages, product_flavors, categories, subcategories, childcategories, brands, colors, sizes, kitten_packs, kitten_pack_items, kitten_pack_addons, wholesale_products, wholesale_product_images, campaigns, campaign_product, campaign_reviews
+- Orders & delivery: orders, order_details, order_statuses, order_purpose_changes, admin_order_seen, incomplete_orders, carts, payments, shippings, refunds, coupons, courier_parcels, courier_tracking_events, courier_settings, courierapis, digital_downloads, reward_point_transactions, shipping_charges, districts\*, thanas\*, divisions\*, upazilas\*, legacy_district_areas\*, delivery_boys, delivery_boy_wallet_transactions, delivery_boy_withdrawals, delivery_boy_salary_payments, delivery_boy_password_resets
+- Customers: customers, customer_addresses, customer_password_resets, wishlists, reviews, complaints, contact_messages, newsletter_subscribers, blog_comments, ip_blocks, search_misses, personal_access_tokens (customer app tokens)
+- Stock & money: inventory_stocks, inventory_movements, purchases, purchase_items, purchase_logs, suppliers, supplier_payments, expenses, expense_logs, fund_transactions, fund_transaction_logs, fund_reconciliations, liquid_balance_snapshots, accounting_cleanup_runs
+- Content & marketing: banners, banner_categories, blogs, blog_slug_redirects, create_pages, popups, testimonials, social_media, contacts, general_settings, seo_settings, ecom_pixels, google_tag_managers, tiktok_pixels, facebook_capi_settings, facebook_page_settings, ads_analytics_settings
+- Gateways: payment_gateways, manual_payment_gateways, sms_gateways
+- Staff & HR: users (store staff), password_resets, password_reset_otps, roles, model_has_roles, model_has_permissions, role_has_permissions, employees, employee_attendances, employee_leaves, employee_salaries, employee_salary_payments, employee_bonuses
+- Vendor/reseller (disabled): vendors, vendor_wallets, vendor_wallet_transactions, vendor_withdrawals, reseller_deposits, reseller_landing_pages, reseller_landing_products, reseller_landing_contact_messages, reseller_landing_newsletter_subscribers, reseller_wallet_transactions, reseller_withdrawals
+
+\* Delivery-location tables hold a per-store `delivery_charge` and `status`, so each store needs its own copy (520 thanas, 64 districts). In a one-database design, the clean way is a shared geography list plus a per-store charges table.
+
+**Platform/system**
+- migrations, failed_jobs
+- permissions — becomes the code-defined central list (seeded, read-only)
+- cron_job_settings, backup_logs, google_drive_backup_connections — server tools, system admin only
+- versions, stolen_reports — leftovers of an old licence system, no code uses them
+
+**New platform tables** — see §7.
+
+## 5. Things that need merchant separation
+
+**Hard-coded brand values** (the codebase is a Bilai Ghor fork; "Eco Earth BD" itself is hard-coded only once, in the homepage "Why Choose Eco Earth BD?" heading)
+- 190 "Bilai Ghor" mentions in about 40 files. Worst: `details.blade.php` (33 — product page title "… Price in BD | Bilai Ghor", meta description, schema.org seller name), `legal.blade.php` (14), `return-policy.blade.php` (12), `checkout.blade.php` (12), `index.blade.php` (11), `master.blade.php` (11), customer account pages, `GoogleDriveBackupService` (8), the product import template, and emails.
+- Domain `https://bilaighor.bd` in `config/sitemap.php`, the legal and return-policy canonicals, and the homepage schema; `info@bilaighor.bd` in `config/mail.php` and the homepage; fallback phone 01997900505 on the homepage and in the kitten-pack FAQ; `bilaighor.bd` canonical redirects in `.htaccess`.
+- **This is a live bug today:** ecoearthbd.com product pages tell Google the seller is "Bilai Ghor".
+
+**Settings written into the shared `.env` file**
+- EmailSettingController writes MAIL_* to `.env`; ApiIntegrationController writes UDDOKTAPAY_API_KEY/URL; GeneralSettingController writes APP_NAME. With many stores these must move to per-store database settings, read at runtime.
+
+**Secrets stored as plain text**
+- sms_gateways.api_key/auth_value/password_g, courierapis.api_key/secret_key/client_secret/password/token, payment_gateways.app_key/app_secret/password, facebook_capi_settings.access_token. Only the Google Drive tokens are encrypted today.
+
+**Queries a central filter would not see** (matters only for the one-database design)
+- `DB::table(` 46 calls in 21 files (OrderController, ProductController, FrontendController, InventoryService, AccountingSummaryService, ProductSearchService, RoleController, …); `selectRaw` 39, `DB::raw` 32, `whereRaw` 12, joins 11, `DB::select` 1.
+- `GeneralSetting::first()`-style "single row" reads: GeneralSetting 48, PaymentGateway 21, Contact 15, Courierapi 10, SmsGateway 9.
+
+**Caches** (file cache with global keys): `general_setting`, `menu_categories`, `side_categories`, `common_menu`, `frontend_homepage_v1/v2`, `product_details_*`, `pixels_list`, `tiktok_pixels_list`, `gtm_code_list`, `facebook_capi_settings`, `shipping_charges_active`, `redx_areas_all`, `ads_analytics_*`, `ip_block_*`, `courier-refresh:*`. "Clear Cache" runs `optimize:clear` for the whole server.
+
+**Scheduled tasks** (`routes/console.php`): `sitemap:generate` daily, `backup:database-to-drive` daily, `backup:prune-local` hourly, `courier:prune-payloads` daily, `courier:check-status` every 1–60 min (polls couriers with the store's credentials). Each must run per store with that store's credentials, or stay system-only (backups).
+
+**Incoming webhooks and callbacks** (must keep working while a store is locked): `api/steadfast/webhook`, `api/redx/webhook`, `api/pathao/webhook`, and payment returns for AamarPay, UddoktaPay (verify/IPN), Shurjopay, bKash. Today each URL is global, so each store must register its own domain's URL with the courier, or the URL carries a store key.
+
+**Files**: everything goes to `public/uploads/<type>/` (product, banner, settings, blogs, …) plus `storage/app/private` (backups, digital files). Per store: `public/uploads/<store>/…` or a per-store disk.
+
+**Other**: hardevine cart in session (separated by domain); sessions per domain unless `SESSION_DOMAIN` is set; mail sender and SMS account per store; mobile app API has no store context except the domain it calls.
+
+## 6. Design recommendation: separate database per store
+
+The prompt prefers one database with `merchant_id`. After the inspection, I recommend **one central "platform" database plus one database per store**, with the same single codebase. Reasons, from this code:
+
+1. **Isolation by construction.** The code assumes one store everywhere: 48 `GeneralSetting::first()` calls, about 140 raw or query-builder spots, ~25 global unique indexes (coupon code, invoice number, slugs, customer phone/email in validation), global cache keys, whole-database backups. With a database per store, none of those can leak, and a forgotten filter cannot show another store's data.
+2. **Much smaller and safer Phase 1.** One database would mean `merchant_id` on ~110 tables, a scope on ~110 models, rewriting ~25 unique rules, hand-fixing ~140 raw queries, Spatie "teams", and per-store copies of 1,100+ location rows, all on code with weak tests.
+3. **Eco Earth BD moves with zero data changes.** Its current database becomes store #1's database; IDs, slugs and URLs stay identical (test 15 is nearly automatic).
+4. **Per-store backups and exports become possible.** Today's Google Drive backup dumps the whole database, which in one shared database could never be offered to a merchant.
+
+Costs, honestly:
+- Every new store needs a new MySQL database. On cPanel, the system admin creates it in "MySQL Databases" (or we call the cPanel API with a token), and our "create merchant" screen stores its credentials (encrypted).
+- Each schema change runs once per store database: a "run migrations for all stores" command with a per-store result list.
+- Platform-wide numbers (usage per store) are gathered by visiting each store database; fine for tens of stores, slower for hundreds.
+- Shared hosting plans often limit the number of databases.
+
+Choose one database instead if you expect hundreds of stores soon or your host caps databases at a low number. I'll plan either way; question 1 asks you to choose.
+
+## 7. Proposed database changes (for the recommended design)
+
+**New central database `platform`:**
+- `merchants` — name, slug, status (active/suspended), suspended_at, suspend_reason, db connection details (encrypted), timezone, created_by
+- `merchant_domains` — merchant_id, host (unique), type (subdomain/custom), is_primary, verified_at
+- `plans` — name, price, length_days, max_staff, max_products, is_active
+- `plan_permissions` — plan_id, permission
+- `merchant_permission_overrides` — merchant_id, permission, allowed (add/remove single items)
+- `subscriptions` — merchant_id, plan_id, starts_on, ends_on (null = no end date), grace_days, price, kind (paid/trial/manual/extension), reason, created_by; never updated in place, new row per period
+- `subscription_payments` — merchant_id, method, amount, transaction_id, status (pending/approved/rejected), submitted_by, decided_by, decided_at, subscription_id; unique (method, transaction_id); approval applied once inside a transaction with a row lock
+- `subscription_reminders` — subscription_id, days_before, channel, sent_at; unique so each goes out once
+- `platform_users` + Spatie tables on the platform connection — system admin / system staff, 2FA secret
+- `activity_logs` — merchant_id (nullable), actor, impersonator, action, subject, old/new values (secrets stripped), ip, created_at; insert-only (no update/delete in the app; a DB trigger or grants enforce it on production)
+- `impersonation_tokens` — one-time, short-lived "log in as merchant" tokens with reason
+
+**Each store database (existing schema, plus):**
+- `users`: `is_store_owner` flag (merchant admin), `deactivated_at`, `invited_at`; `user_invitations` (one-time expiring links)
+- Spatie tables reused for store roles; old permission names mapped once to the new `module.action` names (Admin → store owner, Super Viser → Manager, Salesman → Order Processor); orphan vendor/reseller/customer role rows cleaned
+- New `store_settings` (key/value) for mail sender and anything now in `.env`
+- Secret columns switched to Laravel `encrypted` casts, with a one-time data migration
+- `merchant_id` is not needed inside a store database
+
+## 8. Main risks
+
+1. **Hosting.** No SSH means migrations and per-store commands cannot be run safely on production; wildcard subdomains need wildcard DNS plus a wildcard SSL certificate; each custom domain needs adding in cPanel plus SSL; `fileinfo` is missing. A VPS (or a cPanel plan with SSH and wildcard support) is close to a requirement before Phase 1 reaches production. Local development can start now.
+2. **Deny-by-default will hide things.** 449 admin routes have no permission today. When Phase 2 turns on deny-by-default, any page we miss stops working for staff; the "all routes have a permission" test is what catches that.
+3. **The current admin login lets any role in.** Until Phase 2, any account with any role can open every unchecked admin page.
+4. **Courier and payment callbacks.** They must find the right store (by domain or a store key in the URL) and keep saving while a store is locked; a mistake loses delivery or payment updates.
+5. **Settings in `.env`, plain-text secrets, Bilai Ghor leftovers.** All must be fixed before a second store exists, or one store's email/payment settings would apply to another.
+6. **No working test database.** The existing tests can't run yet; Phase 1 starts by creating a local test database (no live data).
+7. **Two codebases.** Bilai Ghor runs from a separate copy; fixes made here won't reach it unless it later becomes a store on this platform.
+
+## 9. Conflicts between the prompt and the code
+
+1. **"Give me production steps" vs no terminal.** Migrations need SSH or a hosting change (see risk 1). I recommend getting SSH or moving to a VPS; a password-protected web "run migrations" page is the fallback, and I don't recommend it.
+2. **Merchant subdomains** need wildcard DNS + SSL, which this cPanel account may not allow.
+3. **Settings → Clear Cache** today clears the whole server (`optimize:clear`) → system only; merchants get a "clear my store's cache" version.
+4. **Not in the prompt's menu list:** Backup Management (whole database → system only, or per-store backup under the recommended design), Error Log (server log → system only), Users → Permissions (permission editor → removed, list lives in code), Vendors, Resellers, Delivery riders, Kitten Packs, Live Ads Result, Facebook Page Post, HR submenus. All are covered in §3.
+5. **Two-factor login** has no package today; it needs one new dependency (Google Authenticator style, e.g. `pragmarx/google2fa`).
+6. **Permission names.** Existing names are `order-list` style; the prompt wants `orders.view`. I'll map old to new once and drop the old names.
+7. **"Find the merchant from the logged-in user for the dashboard."** Today the dashboard lives at the store's own domain (`/admin`). Proposal: keep that, and reject any user whose store does not match the domain's store. The system admin panel gets its own address on the platform domain.
+
+## 10. Decisions (owner's answers, 2026-12-26)
+
+1. **Database design: a separate database per store**, plus one central platform database. About 10 stores expected in the first year.
+2. **Hosting: get SSH and wildcard subdomains on the cPanel account before going live.** Platform domain: **mamunshaque.com**. Stores get `<store>.mamunshaque.com`. The system admin panel gets its own address on the same domain, fixed in Phase 4 (proposed: `admin.mamunshaque.com`). ecoearthbd.com stays as Eco Earth BD's own domain.
+3. **Vendor, reseller and mobile app: remove them from the site completely.** This changes the recommendation. It is done as its own step, Phase 1b, after Phase 1. Their code, routes, menus and screens are removed. Their tables and data stay until decided separately, because dropping tables is a schema change that needs the owner's yes. The courier webhooks and payment callbacks in `routes/api.php` stay.
+4. **Eco Earth BD gets an end date** (not "no end date"). The rest of question 4 (who becomes store owner, and a separate system admin login) is asked again in plain words, because it was unclear. It is needed only from Phase 2, so Phase 1 does not wait for it.
+
+## 11. Order of work
+
+- Phase 1 on branch `saas/phase-1`, from `master` at 926749b. Detailed plan: `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md`.
+- Phase 1b (remove vendor, reseller and mobile app) next, on its own branch, so the two can be reviewed separately.
+- Then Phases 2–6 as in the prompt.
