@@ -23,7 +23,7 @@ class MySubscriptionTest extends TestCase
             'platform.subscription.pay_to' => ['bkash' => '01700-000001 (Merchant)', 'nagad' => null, 'bank' => null],
             'platform.subscription.support' => ['phone' => '01800-000002', 'email' => 'help@platform.test'],
         ]);
-        $this->period($this->storeA, '2026-01-01', '2026-06-30', ['plan_id' => $this->plan([], ['name' => 'Standard', 'price' => 9500])->id]);
+        $this->period($this->storeA, '2026-01-01', '2026-06-30', ['plan_id' => $this->plan(\App\Access\PermissionCatalog::storeNames(), ['name' => 'Standard', 'price' => 9500])->id]);
         $this->dhaka('2026-06-20 10:00');
     }
 

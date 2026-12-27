@@ -86,7 +86,7 @@ trait ReadsSubscriptionOptions
 
     protected function describe(StoreStatus $status): string
     {
-        $dates = $status->period ? ", from {$status->period->starts_on} until ".($status->coveredUntil ?? 'no end date') : '';
+        $dates = $status->period ? ", from {$status->period->starts_on} ".($status->coveredUntil ? "until {$status->coveredUntil}" : "without an end date") : '';
         $grace = $status->period?->grace_days ? " + {$status->period->grace_days} extra days" : '';
 
         return "{$status->merchant->name}: {$status->state->label()}{$dates}{$grace}. Plan: ".($status->period?->plan?->name ?? 'none (everything)').'.';
