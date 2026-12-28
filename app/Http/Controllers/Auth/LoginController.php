@@ -7,12 +7,23 @@ use App\Http\Controllers\Controller;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Support\Facades\Auth;
+use App\Platform\SupportSession;
 use App\Subscriptions\CurrentStore;
 use App\Support\AdminOrderNotification;
 
 class LoginController extends Controller
 {
-    use AuthenticatesUsers;
+    use AuthenticatesUsers {
+        logout as private logoutAccount;
+    }
+
+    public function logout(\Illuminate\Http\Request $request)
+    {
+        // "Log in as merchant": the owner stays logged in on their own devices.
+        return app(SupportSession::class)->current()
+            ? app(\App\Http\Controllers\Admin\SupportLoginController::class)->leave($request)
+            : $this->logoutAccount($request);
+    }
 
     /**
      * Where to redirect users after login.

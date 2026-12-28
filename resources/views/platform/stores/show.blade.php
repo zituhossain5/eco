@@ -86,6 +86,20 @@
             </div>
         </div>
 
+        @can('platform.support.login')
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5 mt-0">Log in as merchant</h2>
+                <p>Opens the store's dashboard as its owner, for {{ \App\Platform\SupportSession::MINUTES }} minutes, also when the store is locked. Everything you save is logged with your name. Passwords, keys and staff accounts stay closed.</p>
+                <form method="POST" action="{{ route('platform.stores.support', $store) }}">
+                    @csrf
+                    <x-panel.field id="support_reason" name="reason" label="Why?" required maxlength="500" placeholder="For example: the owner asked for help with couriers" />
+                    <button type="submit" class="btn btn-light">Log in as merchant</button>
+                </form>
+            </div>
+        </div>
+        @endcan
+
         @can('platform.subscriptions.manage')
         <div class="card">
             <div class="card-body">

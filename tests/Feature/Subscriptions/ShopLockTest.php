@@ -24,7 +24,7 @@ class ShopLockTest extends TestCase
     /** What still answers while a store is locked. Everything else outside the dashboard is closed. */
     private const STAYS_OPEN = [
         'login', 'logout', 'admin',
-        'admin/forgot-password', 'admin/reset-password', 'admin/reset-password/{token}',
+        'admin/forgot-password', 'admin/reset-password', 'admin/reset-password/{token}', 'admin/invitation/{token}', 'admin/support/{token}', 'admin/support/leave',
         'api/pathao/webhook', 'api/redx/webhook', 'api/steadfast/webhook',
         'aamarpay/success', 'aamarpay/fail', 'aamarpay/cancel',
         'uddoktapay/verify', 'uddoktapay/ipn', 'uddoktapay/cancel', 'bkash/checkout-url/callback',

@@ -12,6 +12,7 @@ use App\Http\Controllers\Platform\StoreAccessController;
 use App\Http\Controllers\Platform\StoreController;
 use App\Http\Controllers\Platform\StoreStaffController;
 use App\Http\Controllers\Platform\StoreSubscriptionController;
+use App\Http\Controllers\Platform\StoreSupportController;
 use App\Http\Controllers\Platform\SystemStaffController;
 use App\Http\Controllers\Platform\TwoFactorController;
 use Illuminate\Support\Facades\Route;
@@ -112,5 +113,6 @@ Route::prefix('stores')->name('stores.')->group(function () {
             Route::put('{user}', 'update')->name('staff.update');
             Route::post('{user}/link', 'link')->name('staff.link');
         });
+        Route::post('support', StoreSupportController::class)->name('support');
     });
 });

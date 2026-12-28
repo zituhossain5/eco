@@ -9,7 +9,11 @@
                 <div class="card-body text-center p-5">
                     <i class="fe-lock h1 text-muted" aria-hidden="true"></i>
                     <h1 class="h3 mt-3">You do not have access to this page</h1>
+                    @if($visiting ?? false)
+                    <p class="text-muted mb-4">Passwords, keys, staff accounts and payments are closed while you are logged in as merchant. The store owner can do this, or a system admin on the system admin panel.</p>
+                    @else
                     <p class="text-muted mb-4">Your account does not include this menu item. Ask your store admin if you need it, or choose a page from the menu.</p>
+                    @endif
                     <a href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/admin') }}" class="btn btn-primary">Go back</a>
                 </div>
             </div>

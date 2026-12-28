@@ -5,6 +5,7 @@ namespace App\Access;
 use App\Models\Platform\MerchantPermissionOverride;
 use App\Models\User;
 use App\Platform\MerchantContext;
+use App\Platform\SupportSession;
 use App\Subscriptions\CurrentStore;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ use Illuminate\Support\Facades\Route;
  *     owner the pages that only show something;
  *  4. the account is the store owner, or its role or personal permissions include it.
  *
+ * "Log in as merchant" (App\Platform\SupportSession) also works in a locked store, but never has
+ * the permissions that lead to passwords, keys and accounts.
+ *
  * Every can(), @can and permission: check for a catalog permission ends here
  * (AuthServiceProvider), so nothing can skip a step. Store limits are read once per
  * request and never cached longer, so a change works on the next click.
@@ -26,23 +30,29 @@ class AccessControl
 {
     private const REQUEST_KEY = 'access.store_overrides';
 
-    public function __construct(private readonly MerchantContext $merchants, private readonly CurrentStore $store)
+    public function __construct(private readonly MerchantContext $merchants, private readonly CurrentStore $store, private readonly SupportSession $support)
     {
     }
 
     public function allows(User $user, string $permission): bool
     {
-        if (! $this->isActive($user) || $this->isRemovedAccount($user) || ! $this->storeAllows($permission)) {
+        if (! $this->isActive($user) || $this->isRemovedAccount($user) || ! $this->storeAllows($permission) || $this->support->closesPermission($permission)) {
             return false;
         }
 
-        if ($this->store->isLocked()) {
+        if ($this->isLocked()) {
             return $this->store->isViewOnly() && $this->isOwner($user) && PermissionCatalog::isViewing($permission);
         }
 
         // Server tools and owner-only settings: no role can carry them.
         return $this->isOwner($user)
             || (PermissionCatalog::isGrantable($permission) && $user->checkPermissionTo($permission, 'admin'));
+    }
+
+    /** Locked for the person who is asking: support keeps working in a locked store. */
+    public function isLocked(): bool
+    {
+        return $this->store->isLocked() && $this->support->current() === null;
     }
 
     /** Whether the store may use a permission at all, whoever is asking. */
@@ -111,14 +121,17 @@ class AccessControl
      */
     public function allowsRoute(User $user, ?string $routeName, bool $reading = true): bool
     {
+        if ($this->support->closesRoute($routeName)) {
+            return false;
+        }
         if ($routeName !== null && in_array($routeName, PermissionCatalog::STORE_OWNER, true)) {
             return config('platform.enabled') && $this->isActive($user) && $this->isOwner($user);
         }
-        if (! $reading && $this->store->isLocked()) {
+        if (! $reading && $this->isLocked()) {
             return false;
         }
         if ($routeName !== null && in_array($routeName, PermissionCatalog::ANY_STAFF, true)) {
-            return $this->isActive($user) && ! $this->isRemovedAccount($user) && ! $this->store->isLocked();
+            return $this->isActive($user) && ! $this->isRemovedAccount($user) && ! $this->isLocked();
         }
 
         foreach (PermissionCatalog::forRoute($routeName) ?? [] as $permission) {

@@ -41,6 +41,7 @@ class SystemPermissions
             'platform.stores.domains.store', 'platform.stores.domains.main', 'platform.stores.domains.destroy',
             'platform.stores.staff.store', 'platform.stores.staff.update', 'platform.stores.staff.link',
         ],
+        'platform.support.login' => ['platform.stores.support'],
         'platform.access.manage' => ['platform.stores.access', 'platform.stores.access.update', 'platform.stores.access.reset', 'platform.stores.plan'],
         'platform.subscriptions.manage' => ['platform.stores.periods.store', 'platform.stores.periods.update', 'platform.stores.suspend', 'platform.stores.reactivate'],
         'platform.payments.view' => ['platform.payments.index', 'platform.payments.show'],

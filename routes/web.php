@@ -126,6 +126,12 @@ Route::middleware('throttle:30,1')->controller(App\Http\Controllers\Admin\Auth\I
     Route::post('admin/invitation/{token}', 'store')->where('token', '[A-Za-z0-9]{48}')->name('admin.invitation.store');
 });
 
+// "Log in as merchant" from the system admin panel (App\Platform\SupportSession)
+Route::middleware('throttle:30,1')->controller(App\Http\Controllers\Admin\SupportLoginController::class)->group(function () {
+    Route::get('admin/support/{token}', 'enter')->where('token', '[A-Za-z0-9]{48}')->name('admin.support.enter');
+    Route::post('admin/support/leave', 'leave')->name('admin.support.leave');
+});
+
 Route::post('/admin/fraud-check', [App\Http\Controllers\Admin\OrderController::class, 'fraudCheck'])
     ->middleware(['auth:admin', 'admin', 'demo_mode'])
     ->name('admin.fraud.check');

@@ -273,6 +273,7 @@
 
       <div class="content-page">
         <div class="content">
+          @include('backEnd.layouts.partials.support-banner')
           @include('backEnd.layouts.partials.subscription-banner')
           @yield('content')
         </div>

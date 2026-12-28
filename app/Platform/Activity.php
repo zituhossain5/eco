@@ -57,7 +57,7 @@ class Activity
     }
 
     /** @param ?PlatformUser $actor only where nobody is logged in yet, e.g. the login itself */
-    public function record(string $action, ?Merchant $merchant = null, ?string $subject = null, array $old = [], array $new = [], ?PlatformUser $actor = null): void
+    public function record(string $action, ?Merchant $merchant = null, ?string $subject = null, array $old = [], array $new = [], ?PlatformUser $actor = null, bool $viaSupport = false): void
     {
         ActivityLog::create([
             'merchant_id' => $merchant?->getKey(),
@@ -66,14 +66,18 @@ class Activity
             'old_values' => $this->clean($old) ?: null,
             'new_values' => $this->clean($new) ?: null,
             'ip' => $this->isWeb() ? request()->ip() : null,
-        ] + $this->actor($actor));
+        ] + $this->actor($actor, $viaSupport));
     }
 
-    private function actor(?PlatformUser $actor): array
+    private function actor(?PlatformUser $actor, bool $viaSupport): array
     {
+        // "Log in as merchant": the person who really did it, not the store owner.
+        if (! $actor && $this->merchants->current() && ($visit = app(SupportSession::class)->current())) {
+            [$actor, $viaSupport] = [$visit->platformUser, true];
+        }
         $person = $actor ?? ($this->merchants->isPanel() ? Auth::guard('platform')->user() : null);
         if ($person) {
-            return $this->who('system', $person->getKey(), $person->name);
+            return ['via_support' => $viaSupport] + $this->who('system', $person->getKey(), $person->name);
         }
         if (! $this->isWeb()) {
             return $this->who('command', null, 'Server command');
