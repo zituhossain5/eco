@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
 use App\Models\Platform\PlatformUser;
+use App\Platform\Activity;
 use App\Platform\PanelLogin;
 use App\Support\Totp;
 use Closure;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 /** Second step: a code of the authenticator app. The first login sets the app up. */
 class TwoFactorController extends Controller
 {
-    public function __construct(private readonly PanelLogin $login)
+    public function __construct(private readonly PanelLogin $login, private readonly Activity $activity)
     {
     }
 
@@ -81,6 +82,7 @@ class TwoFactorController extends Controller
         }
         if (! $check($code)) {
             RateLimiter::hit($key, 900);
+            $this->activity->record('system.code_failed', null, $user->email);
             throw ValidationException::withMessages(['code' => 'This code is not correct or was already used. Wait for the next code and try again.']);
         }
         RateLimiter::clear($key);

@@ -19,10 +19,14 @@ class StoreSubscriptionController extends PanelController
     public function show(Merchant $merchant)
     {
         $status = StoreStatus::of($merchant);
+        $periods = $merchant->subscriptions()->with(['plan', 'replacedBy'])->orderByDesc('id')->get();
 
         return view('platform.stores.subscription', [
             'status' => $status,
-            'periods' => $merchant->subscriptions()->with(['plan', 'replacedBy'])->orderByDesc('id')->get(),
+            'periods' => $periods,
+            // The one that counts now, and every later one: a wrong date on an early renewal is there.
+            'changeable' => $periods->filter(fn (Subscription $period) => ! $period->replacedBy
+                && ($period->is($status->period) || $period->ends_on === null || $period->ends_on >= $status->today))->sortBy('starts_on'),
             'payments' => $this->me()->allows('platform.payments.view')
                 ? SubscriptionPayment::where('merchant_id', $merchant->id)->with('subscription')->latest('id')->limit(50)->get() : null,
             'methods' => config('platform.subscription.methods'),

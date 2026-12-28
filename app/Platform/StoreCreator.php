@@ -77,6 +77,22 @@ class StoreCreator
      */
     public function create(string $slug, string $name, string $database, array $hosts, array $period, ?array $owner, string $expiredAccess = 'closed'): array
     {
+        // A failed build empties the database, so nobody else may be building in it.
+        $lock = 'store-build:'.md5($database);
+        $platform = DB::connection('platform');
+        if ((int) $platform->selectOne('SELECT GET_LOCK(?, 0) AS got', [$lock])->got !== 1) {
+            throw new PlatformProblem("Somebody is creating a store in {$database} right now.", 'database');
+        }
+        try {
+            return $this->build($slug, $name, $database, $hosts, $period, $owner, $expiredAccess);
+        } finally {
+            $platform->select('SELECT RELEASE_LOCK(?)', [$lock]);
+        }
+    }
+
+    /** @return array{0: Merchant, 1: ?int} */
+    private function build(string $slug, string $name, string $database, array $hosts, array $period, ?array $owner, string $expiredAccess): array
+    {
         $existing = $owner === null;
         $this->check($slug, $name, $database, $hosts, $existing);
 

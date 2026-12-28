@@ -22,26 +22,28 @@
 
 <div class="row">
     @can('platform.subscriptions.manage')
-    @if($status->period)
+    @foreach($changeable as $period)
+    @php $again = (int) old('period') === $period->id; @endphp
     <div class="col-lg-6">
         <div class="card">
             <div class="card-body">
-                <h2 class="h5 mt-0">Change dates</h2>
-                <p>Replaces the period {{ Show::period($status->period) }}. The old one stays in the history.</p>
-                <form method="POST" action="{{ route('platform.stores.periods.update', [$store, $status->period]) }}">
+                <h2 class="h5 mt-0">Change dates{{ $period->is($status->period) ? '' : ' of the next period' }}</h2>
+                <p>Replaces the period {{ Show::period($period) }}. The old one stays in the history.</p>
+                <form method="POST" action="{{ route('platform.stores.periods.update', [$store, $period]) }}">
                     @csrf @method('PUT')
+                    <input type="hidden" name="period" value="{{ $period->id }}">
                     <div class="row">
-                        <x-panel.field group="col-sm-6 mb-3" id="fix_starts_on" name="starts_on" label="First day" type="date" :value="$status->period->starts_on" required />
-                        <x-panel.field group="col-sm-6 mb-3" id="fix_ends_on" name="ends_on" label="Last day" type="date" :value="$status->period->ends_on" help="Empty means no end date." />
+                        <x-panel.field group="col-sm-6 mb-3" id="fix_starts_on_{{ $period->id }}" name="starts_on" label="First day" type="date" :value="$period->starts_on" :again="$again" required />
+                        <x-panel.field group="col-sm-6 mb-3" id="fix_ends_on_{{ $period->id }}" name="ends_on" label="Last day" type="date" :value="$period->ends_on" :again="$again" help="Empty means no end date." />
                     </div>
-                    <x-panel.field name="grace_days" label="Extra days after the end" type="number" min="0" max="365" :value="$status->period->grace_days" required />
-                    <x-panel.field id="fix_reason" name="reason" label="Reason" required maxlength="500" />
+                    <x-panel.field id="fix_grace_days_{{ $period->id }}" name="grace_days" label="Extra days after the end" type="number" min="0" max="365" :value="$period->grace_days" :again="$again" required />
+                    <x-panel.field id="fix_reason_{{ $period->id }}" name="reason" label="Reason" :again="$again" required maxlength="500" />
                     <button type="submit" class="btn btn-primary">Change dates</button>
                 </form>
             </div>
         </div>
     </div>
-    @endif
+    @endforeach
     <div class="col-lg-6">
         <div class="card">
             <div class="card-body">
@@ -49,8 +51,8 @@
                 <p>Without a payment, for example a gift or a trial.</p>
                 <form method="POST" action="{{ route('platform.stores.periods.store', $store) }}">
                     @csrf
-                    @include('platform.partials.period-fields', ['start' => $nextStart, 'planText' => 'As long as the plan ('.($status->period?->plan?->length() ?? config('platform.subscription.default_length')).')'])
-                    <x-panel.field name="reason" label="Reason" required maxlength="500" />
+                    @include('platform.partials.period-fields', ['start' => $nextStart, 'planText' => 'As long as the plan ('.($status->period?->plan?->length() ?? config('platform.subscription.default_length')).')', 'again' => old('period') === null])
+                    <x-panel.field name="reason" label="Reason" :again="old('period') === null" required maxlength="500" />
                     <button type="submit" class="btn btn-light">Add period</button>
                 </form>
             </div>

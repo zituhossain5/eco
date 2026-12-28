@@ -4,7 +4,9 @@ namespace App\Console\Commands\Platform;
 
 use App\Access\SystemPermissions;
 use App\Models\Platform\PlatformUser;
+use App\Platform\Activity;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -24,7 +26,7 @@ class CreatePlatformUser extends Command
 
     protected $description = 'Create a system admin or system staff account';
 
-    public function handle(): int
+    public function handle(Activity $activity): int
     {
         $data = [
             'name' => $this->option('name'),
@@ -48,14 +50,18 @@ class CreatePlatformUser extends Command
             return self::FAILURE;
         }
 
-        (new PlatformUser)->forceFill([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => $data['password'],
-            'role' => $data['role'],
-            'permissions' => $data['role'] === 'staff' ? $data['permissions'] : [],
-            'is_active' => true,
-        ])->save();
+        DB::connection('platform')->transaction(function () use ($data, $activity) {
+            $user = (new PlatformUser)->forceFill([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => $data['role'],
+                'permissions' => $data['role'] === 'staff' ? $data['permissions'] : [],
+                'is_active' => true,
+            ]);
+            $user->save();
+            $activity->record('system.created', null, $user->email, new: $user->only(['name', 'role', 'permissions']));
+        });
         $this->info("System {$data['role']} {$data['email']} created.");
 
         return self::SUCCESS;

@@ -69,22 +69,26 @@ class StoreAccounts
         });
     }
 
+    /** The form shows the first role. Only another choice replaces the roles; a person may have several. */
     public function update(Merchant $merchant, User $user, int $roleId, bool $active): void
     {
         $this->changing($merchant, function () use ($merchant, $user, $roleId, $active) {
             $user = $this->find($merchant, $user->getKey());
             $role = $this->role($merchant, $roleId);
-            if ($user->getKey() === 1 && strcasecmp($role->name, 'admin') !== 0) {
+            $newRole = $user->roles->first()?->getKey() !== $role->getKey();
+            if ($newRole && $user->getKey() === 1 && strcasecmp($role->name, 'admin') !== 0) {
                 throw new PlatformProblem('The first account of a store is always its owner. Switch it off instead.', 'role_id');
             }
             $old = ['role' => $user->roles->pluck('name')->implode(', '), 'active' => $this->access->isActive($user)];
-            $new = ['role' => $role->name, 'active' => $active];
+            $new = ['role' => $newRole ? $role->name : $old['role'], 'active' => $active];
             if ($old === $new) {
                 return;
             }
 
             $user->forceFill(['status' => $active ? 1 : 0])->save();
-            $this->setRole($user, $role);
+            if ($newRole) {
+                $this->setRole($user, $role);
+            }
             if ($this->mainOwner($merchant) === null) {
                 throw new PlatformProblem('A store needs at least one active owner. Give another account the Admin role first.');
             }

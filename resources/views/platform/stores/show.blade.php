@@ -63,7 +63,7 @@
                     <li class="list-group-item bg-transparent px-0 d-flex flex-wrap align-items-center gap-2">
                         <a href="https://{{ $domain->host }}" target="_blank" rel="noopener" class="text-break">{{ $domain->host }}</a>
                         @if($domain->is_primary)<span class="badge bg-secondary">Main</span>@endif
-                        @can('platform.merchants.manage')
+                        @can('platform.domains.manage')
                         @if($domains->count() > 1)
                         <span class="ms-auto d-flex gap-1">
                             @unless($domain->is_primary)
@@ -76,7 +76,7 @@
                     </li>
                     @endforeach
                 </ul>
-                @can('platform.merchants.manage')
+                @can('platform.domains.manage')
                 <form method="POST" action="{{ route('platform.stores.domains.store', $store) }}">
                     @csrf
                     <x-panel.field name="host" label="New domain" required maxlength="253" placeholder="shop.example.com" help="It must also be added in cPanel, with an SSL certificate." />

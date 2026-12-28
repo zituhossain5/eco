@@ -102,6 +102,19 @@ class CreateStoreTest extends TestCase
         $this->assertSame(0, $this->tableCount($this->database));
     }
 
+    public function test_two_people_cannot_build_in_one_database_at_the_same_moment(): void
+    {
+        config(['database.connections.somebody_else' => config('database.connections.platform')]);
+        $lock = 'store-build:'.md5($this->database);
+        DB::connection('somebody_else')->select('SELECT GET_LOCK(?, 0)', [$lock]);
+        $this->onPanel($this->systemUser())->post($this->panel('stores'), $this->form())->assertSessionHasErrors('database');
+        $this->assertSame([0, 0], [Merchant::count(), $this->tableCount($this->database)]);
+
+        DB::connection('somebody_else')->select('SELECT RELEASE_LOCK(?)', [$lock]);
+        $this->post($this->panel('stores'), $this->form())->assertSessionHasNoErrors();
+        $this->assertSame(1, (int) DB::connection('somebody_else')->selectOne('SELECT IS_FREE_LOCK(?) AS free', [$lock])->free);
+    }
+
     private function form(array $changes = []): array
     {
         return $changes + [

@@ -19,8 +19,10 @@ class LoginController extends Controller
 
     public function logout(\Illuminate\Http\Request $request)
     {
-        // "Log in as merchant": the owner stays logged in on their own devices.
-        return app(SupportSession::class)->current()
+        $support = app(SupportSession::class);
+
+        // "Log in as merchant": the owner stays logged in on their own devices, also when the hour is over.
+        return $support->current() || $support->isOver($request)
             ? app(\App\Http\Controllers\Admin\SupportLoginController::class)->leave($request)
             : $this->logoutAccount($request);
     }

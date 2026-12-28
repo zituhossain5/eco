@@ -168,6 +168,52 @@ class SupportLoginTest extends TestCase
         $this->get($link)->assertNotFound();
     }
 
+    public function test_the_link_uses_the_platform_address_of_the_store(): void
+    {
+        $this->storeA->domains()->update(['is_primary' => false]);
+        $this->storeA->domains()->create(['host' => 'shop-a.example.test', 'type' => 'custom', 'is_primary' => true]);
+        $this->assertStringStartsWith(self::SHOP.'/admin/support/', $this->link());
+
+        // A store without one uses its main domain.
+        $this->storeA->domains()->where('host', 'a.saas.test')->delete();
+        $this->assertStringStartsWith('http://shop-a.example.test/admin/support/', str_replace('https:', 'http:', $this->link()));
+    }
+
+    public function test_the_log_tells_saved_from_refused_and_failed(): void
+    {
+        $this->enter();
+        $this->from(self::SHOP.'/admin/coupon/manage')->post(self::SHOP.'/admin/coupon/save', ['type' => 'flat'])->assertSessionHasErrors();
+        $this->assertSame(['support.started'], ActivityLog::orderBy('id')->pluck('action')->all());
+
+        Coupon::saved(fn () => throw new \RuntimeException('Broken after saving'));
+        $this->post(self::SHOP.'/admin/coupon/save', $this->coupon())->assertStatus(500);
+        $this->assertSame(['support.started', 'support.failed'], ActivityLog::orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_logging_out_after_the_hour_does_not_disturb_the_owner(): void
+    {
+        $this->enter();
+        $this->travel(61)->minutes();
+        $this->post(self::SHOP.'/logout')->assertRedirect($this->panel("stores/{$this->storeA->id}"));
+        $this->assertGuest('admin');
+        $this->assertSame('keep-me', $this->onStore('a', fn () => $this->owner->fresh()->remember_token));
+        $this->assertSame(1, ActivityLog::where('action', 'support.ended')->count());
+    }
+
+    public function test_a_security_reset_of_the_system_account_ends_its_visits(): void
+    {
+        foreach ([['password' => 'a-new-password'], ['two_factor_secret' => null, 'two_factor_confirmed_at' => null]] as $reset) {
+            $this->enter();
+            $unopened = $this->link();
+            $this->enter();
+            $this->helper->fresh()->forceFill($reset)->save();
+            $this->get(self::SHOP.'/admin/coupon/manage')->assertRedirect(self::SHOP.'/login');
+            $this->assertGuest('admin');
+            $this->get($unopened)->assertNotFound();
+            $this->helper->refresh();
+        }
+    }
+
     private function start(): string
     {
         return $this->panel("stores/{$this->storeA->id}/support");

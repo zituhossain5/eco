@@ -23,6 +23,19 @@ class PlatformUser extends Authenticatable
         'two_factor_secret' => 'encrypted', 'two_factor_confirmed_at' => 'datetime', 'two_factor_last_step' => 'integer', 'two_factor_recovery_codes' => 'array',
     ];
 
+    /** What was given out under the old email, password or second step stops working. */
+    protected static function booted(): void
+    {
+        static::updated(function (self $user) {
+            if ($user->wasChanged(['email', 'password'])) {
+                Invitation::where('platform_user_id', $user->getKey())->whereNull('used_at')->delete();
+            }
+            if ($user->wasChanged(['password', 'two_factor_secret'])) {
+                SupportLogin::where('platform_user_id', $user->getKey())->whereNull('ended_at')->update(['ended_at' => now()]);
+            }
+        });
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

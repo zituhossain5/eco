@@ -12,6 +12,7 @@ class SystemPermissions
     private const ALL = [
         'platform.merchants.view' => 'View stores',
         'platform.merchants.manage' => 'Create and edit stores',
+        'platform.domains.manage' => 'Add, remove and choose the domains of a store',
         'platform.access.manage' => 'Change plans and menu access of a store',
         'platform.subscriptions.manage' => 'Change subscription dates and lock or unlock a store',
         'platform.payments.view' => 'View payments',
@@ -22,8 +23,8 @@ class SystemPermissions
         'platform.staff.manage' => 'Create and edit system accounts',
     ];
 
-    /** Never given to system staff, whatever their row says. */
-    private const ADMIN_ONLY = ['platform.settings.manage', 'platform.staff.manage'];
+    /** Never given to system staff, whatever their row says. Who controls a domain of a store sees what its visitors send. */
+    private const ADMIN_ONLY = ['platform.domains.manage', 'platform.settings.manage', 'platform.staff.manage'];
 
     /**
      * What each panel route needs: "guest" (before login), "any" (every system account) or a
@@ -38,9 +39,9 @@ class SystemPermissions
         'platform.merchants.view' => ['platform.stores.index', 'platform.stores.show', 'platform.stores.subscription', 'platform.stores.staff'],
         'platform.merchants.manage' => [
             'platform.stores.create', 'platform.stores.store', 'platform.stores.update',
-            'platform.stores.domains.store', 'platform.stores.domains.main', 'platform.stores.domains.destroy',
             'platform.stores.staff.store', 'platform.stores.staff.update', 'platform.stores.staff.link',
         ],
+        'platform.domains.manage' => ['platform.stores.domains.store', 'platform.stores.domains.main', 'platform.stores.domains.destroy'],
         'platform.support.login' => ['platform.stores.support'],
         'platform.access.manage' => ['platform.stores.access', 'platform.stores.access.update', 'platform.stores.access.reset', 'platform.stores.plan'],
         'platform.subscriptions.manage' => ['platform.stores.periods.store', 'platform.stores.periods.update', 'platform.stores.suspend', 'platform.stores.reactivate'],

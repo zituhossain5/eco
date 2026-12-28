@@ -121,6 +121,23 @@ class StoreStaffTest extends TestCase
         $this->onPanel($this->systemUser())->put($this->url("/{$first->id}"), ['role_id' => $role->id, 'active' => 1])->assertSessionHasErrors('role_id');
     }
 
+    public function test_switching_an_account_off_and_on_keeps_all_its_roles(): void
+    {
+        $this->onStore('a', fn () => User::find($this->staff->id)->assignRole($this->roleWith('products.view')));
+        $roles = $this->fresh($this->staff)->roles;
+        $this->assertCount(2, $roles);
+        $this->onPanel($this->systemUser());
+        foreach ([0, 1] as $active) {
+            $this->put($this->url("/{$this->staff->id}"), ['role_id' => $roles->first()->id, 'active' => $active])->assertSessionHasNoErrors();
+            $this->assertSame($active, (int) $this->fresh($this->staff)->status);
+            $this->assertEqualsCanonicalizing($roles->pluck('id')->all(), $this->fresh($this->staff)->roles->pluck('id')->all());
+        }
+
+        // Another role replaces them all.
+        $this->put($this->url("/{$this->staff->id}"), ['role_id' => $roles->last()->id, 'active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame([$roles->last()->id], $this->fresh($this->staff)->roles->pluck('id')->all());
+    }
+
     private function url(string $path = ''): string
     {
         return $this->panel("stores/{$this->storeA->id}/staff{$path}");

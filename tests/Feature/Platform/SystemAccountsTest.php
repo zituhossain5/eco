@@ -102,6 +102,8 @@ class SystemAccountsTest extends TestCase
         $this->assertSame(['Boss', 'admin', true], [$boss->name, $boss->role, $boss->is_active]);
         $this->assertTrue(Hash::check('a-long-password', $boss->password));
         $this->assertArrayNotHasKey('password', $boss->toArray());
+        $line = DB::connection('platform')->table('activity_logs')->sole();
+        $this->assertSame(['system.created', 'boss@example.test', 'command'], [$line->action, $line->subject, $line->actor_type]);
     }
 
     public function test_command_refuses_bad_input_and_saves_nothing(): void

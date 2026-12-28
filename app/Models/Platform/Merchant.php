@@ -42,6 +42,15 @@ class Merchant extends Model
         return $this->domains()->orderByDesc('is_primary')->orderBy('id')->value('host');
     }
 
+    /**
+     * Where one-time links open: the store's subdomain of the platform, because a custom domain
+     * is in somebody else's hands. A store without one uses its main domain.
+     */
+    public function linkHost(): ?string
+    {
+        return $this->domains()->where('type', 'subdomain')->orderBy('id')->value('host') ?? $this->primaryHost();
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active';

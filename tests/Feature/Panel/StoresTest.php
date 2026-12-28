@@ -195,4 +195,32 @@ class StoresTest extends TestCase
         $this->get($this->panel("stores/{$this->storeA->id}/staff"))->assertOk()->assertDontSee('Add account');
         $this->get($this->panel('stores'))->assertOk()->assertDontSee('Create store');
     }
+
+    public function test_only_a_system_admin_changes_domains(): void
+    {
+        $this->onPanel($this->systemUser('staff', ['platform.merchants.view', 'platform.merchants.manage']));
+        $url = $this->panel("stores/{$this->storeA->id}/domains");
+        $this->post($url, ['host' => 'mine.example.test'])->assertForbidden();
+        $this->put("{$url}/{$this->storeA->domains()->sole()->id}/main")->assertForbidden();
+        $this->delete("{$url}/{$this->storeA->domains()->sole()->id}")->assertForbidden();
+        $this->get($this->panel("stores/{$this->storeA->id}"))->assertOk()->assertSee('a.saas.test')->assertDontSee('Add domain');
+    }
+
+    public function test_the_next_period_can_be_corrected_too(): void
+    {
+        $running = $this->period($this->storeA, '2026-01-01', '2026-12-31');
+        $next = $this->addPeriod($this->storeA, '2027-01-01', '2028-12-31');
+        $old = $this->addPeriod($this->storeA, '2025-01-01', '2025-12-31');
+        $this->onPanel($this->systemUser());
+        $page = $this->panel("stores/{$this->storeA->id}/subscription");
+        $url = fn ($period) => $this->panel("stores/{$this->storeA->id}/periods/{$period->id}");
+        $this->get($page)->assertOk()->assertSee($url($running))->assertSee($url($next))->assertDontSee($url($old));
+
+        // What was typed comes back in its own form only.
+        $this->from($page)->put($url($next), ['period' => $next->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-11-30', 'grace_days' => 0])->assertSessionHasErrors('reason');
+        $this->assertSame(1, substr_count($this->get($page)->getContent(), 'value="2027-11-30"'));
+
+        $this->put($url($next), ['starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'grace_days' => 0, 'reason' => 'Wrong year'])->assertSessionHasNoErrors();
+        $this->assertSame('2027-12-31', StoreStatus::of($this->storeA)->coveredUntil);
+    }
 }

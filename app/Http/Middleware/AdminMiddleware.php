@@ -77,9 +77,7 @@ class AdminMiddleware
             return $this->refuse($request);
         }
         $response = $next($request);
-        if ($response->getStatusCode() < 400) {
-            $this->support->logSaved($request);
-        }
+        $this->support->log($request, $response);
 
         return $response;
     }

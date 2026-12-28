@@ -7,16 +7,18 @@ use App\Models\Platform\Merchant;
 use App\Models\Platform\PlatformUser;
 use App\Models\Platform\SupportLogin;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * "Log in as merchant": a system account works in a store's dashboard as its owner, for at most
  * an hour. The panel makes a link that works once, within two minutes, in that store only. The
  * visit is read from the database on every request, so it stops at once when the system account
- * is switched off or loses the permission.
+ * is switched off, loses the permission, or gets a new password or second step (PlatformUser).
  *
  * What it can never do is listed here: passwords, keys, accounts, and payments for the platform.
  */
@@ -63,7 +65,7 @@ class SupportSession
             'reason' => $reason, 'token_hash' => hash('sha256', $token), 'token_expires_at' => now()->addSeconds(self::LINK_SECONDS),
         ]);
 
-        return Platform::url((string) $merchant->primaryHost(), "/admin/support/{$token}");
+        return Platform::url((string) $merchant->linkHost(), "/admin/support/{$token}");
     }
 
     /** False when the link is used, too old, for another store, or its maker may no longer do this. */
@@ -71,7 +73,7 @@ class SupportSession
     {
         $merchant = $this->merchants->current();
         $visit = SupportLogin::where('token_hash', hash('sha256', $token))->where('merchant_id', $merchant?->getKey())
-            ->whereNull('started_at')->where('token_expires_at', '>', now())->first();
+            ->whereNull('started_at')->whereNull('ended_at')->where('token_expires_at', '>', now())->first();
         $owner = $visit ? User::find($visit->store_user_id) : null;
         if (! $owner || (int) $owner->status !== 1 || ! $this->mayContinue($visit)) {
             return false;
@@ -149,15 +151,24 @@ class SupportSession
         return false;
     }
 
-    /** Everything done during a visit goes to the activity log; looking at pages does not. */
-    public function logSaved(Request $request): void
+    /**
+     * Everything done during a visit goes to the activity log; looking at pages does not. A page
+     * that broke may have saved something before, so it gets its own line.
+     */
+    public function log(Request $request, Response $response): void
     {
         $route = (string) $request->route()?->getName();
+        $failed = $response->isServerError();
+        // A form that came back with "this field is required" saved nothing.
+        $refused = $response instanceof RedirectResponse && in_array('errors', $response->getSession()?->get('_flash.new') ?? [], true);
+        if (! $failed && ($refused || $response->isClientError())) {
+            return;
+        }
         $changes = ! $request->isMethodSafe() || $request->has('export') || preg_match(self::CHANGING_LINKS, $route);
         if (! $changes || str_contains($route, '.cart') || $route === 'admin.dashboard.dismiss_new_orders_popup') {
             return; // filling the cart of an order form is not a change yet
         }
-        $this->activity->record('support.saved', $this->merchants->current(), $route, new: ['address' => '/'.$request->path()]);
+        $this->activity->record($failed ? 'support.failed' : 'support.saved', $this->merchants->current(), $route, new: ['address' => '/'.$request->path()]);
     }
 
     private function mayContinue(SupportLogin $visit): bool

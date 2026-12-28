@@ -154,6 +154,16 @@ class PanelLoginTest extends TestCase
         $this->assertTrue(Auth::guard('platform')->guest());
     }
 
+    public function test_wrong_codes_are_in_the_log(): void
+    {
+        $user = $this->systemUser();
+        $this->password($user);
+        $this->post($this->panel('two-factor'), ['code' => '000000'])->assertSessionHasErrors('code');
+        $line = \App\Models\Platform\ActivityLog::where('action', 'system.code_failed')->sole();
+        $this->assertSame([$user->email, 'guest'], [$line->subject, $line->actor_type]);
+        $this->assertNull($line->new_values, 'the code itself is not kept');
+    }
+
     private function password(PlatformUser $user)
     {
         return $this->post($this->panel('login'), ['email' => strtoupper($user->email), 'password' => 'system-secret']);

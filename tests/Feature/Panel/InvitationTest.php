@@ -102,4 +102,30 @@ class InvitationTest extends TestCase
         Auth::guard('admin')->setUser($this->onStore('a', fn () => User::find($owner->id)));
         $this->get($page)->assertOk();
     }
+
+    public function test_a_link_dies_when_the_email_or_the_password_changes(): void
+    {
+        $user = $this->systemUser('staff');
+        foreach ([['email' => 'corrected@system.test'], ['password' => 'chosen-meanwhile']] as $change) {
+            $token = basename(app(Invitations::class)->forSystemUser($user));
+            $user->forceFill(['name' => 'Other name'.count($change)])->save();
+            $this->get($this->panel("invitation/{$token}"))->assertOk();
+            $user->forceFill($change)->save();
+            $this->get($this->panel("invitation/{$token}"))->assertNotFound();
+        }
+
+        $owner = $this->onStore('a', fn () => $this->owner());
+        $token = basename(app(Invitations::class)->forStoreUser($this->storeA, $owner->id, $owner->email));
+        $this->get("http://a.saas.test/admin/invitation/{$token}")->assertOk();
+        $this->onStore('a', fn () => User::find($owner->id)->forceFill(['email' => 'corrected@shop.test'])->save());
+        $this->get("http://a.saas.test/admin/invitation/{$token}")->assertNotFound();
+    }
+
+    public function test_a_store_link_uses_the_platform_address_of_the_store(): void
+    {
+        $owner = $this->onStore('a', fn () => $this->owner());
+        $this->storeA->domains()->update(['is_primary' => false]);
+        $this->storeA->domains()->create(['host' => 'shop-a.example.test', 'type' => 'custom', 'is_primary' => true]);
+        $this->assertStringContainsString('//a.saas.test/admin/invitation/', app(Invitations::class)->forStoreUser($this->storeA, $owner->id, $owner->email));
+    }
 }

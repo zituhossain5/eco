@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 /**
  * One-time links with which a person chooses their own password: new system accounts, store
  * owners, and anybody who lost a password. Only a hash of the link is stored, a new link
- * replaces the older one, and it stops working after three days or when it is used.
+ * replaces the older one, and it stops working after three days, when it is used, or when the
+ * account has another email by now (for system accounts also another password: PlatformUser).
  */
 class Invitations
 {
@@ -34,15 +35,22 @@ class Invitations
     {
         $token = $this->create(['merchant_id' => $merchant->getKey(), 'store_user_id' => $userId, 'email' => $email], $by);
 
-        return Platform::url((string) $merchant->primaryHost(), "/admin/invitation/{$token}");
+        return Platform::url((string) $merchant->linkHost(), "/admin/invitation/{$token}");
     }
 
     /** A link that still works: for the panel (no store given) or for one store. */
     public function find(string $token, ?Merchant $merchant = null): ?Invitation
     {
-        return Invitation::where('token_hash', hash('sha256', $token))->whereNull('used_at')->where('expires_at', '>', now())
+        $invitation = Invitation::where('token_hash', hash('sha256', $token))->whereNull('used_at')->where('expires_at', '>', now())
             ->when($merchant, fn ($query) => $query->where('merchant_id', $merchant->getKey()), fn ($query) => $query->whereNotNull('platform_user_id'))
             ->first();
+        if ($invitation && $merchant) {
+            $email = User::on($this->merchants->connectionFor($merchant))->whereKey($invitation->store_user_id)->value('email');
+
+            return strcasecmp((string) $email, $invitation->email) === 0 ? $invitation : null;
+        }
+
+        return $invitation;
     }
 
     /** False when somebody else used the link a moment earlier. */
