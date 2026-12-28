@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Access\AccessControl;
+use App\Access\AdminLoginStamp;
 use App\Models\User;
 use App\Subscriptions\CurrentStore;
 use Closure;
@@ -33,6 +34,14 @@ class AdminMiddleware
             Auth::guard('admin')->logout();
 
             return redirect()->route('login')->with('error', 'You do not have permission to access admin panel.');
+        }
+
+        // The password was changed somewhere else since this login.
+        if (! AdminLoginStamp::holds($request, $user)) {
+            Auth::guard('admin')->logout();
+            AdminLoginStamp::forget($request);
+
+            return redirect()->route('login')->with('error', 'The password of this account was changed. Please log in again.');
         }
 
         $route = $request->route()?->getName();

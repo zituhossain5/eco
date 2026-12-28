@@ -18,15 +18,14 @@ use Spatie\Permission\Models\Role;
 /**
  * Two stores on the platform, for isolation tests:
  *  - store A: a.saas.test → bilaigho_web_testing (the usual test database)
- *  - store B: b.saas.test → bilaigho_store_b_testing (same schema, built once per run)
+ *  - store B: b.saas.test → bilaigho_store_b_testing (same schema, built once per run; a parallel
+ *    run names its own with STORE_B_TEST_DB)
  * The platform is switched on with platform.domain = saas.test. Every store
  * connection runs inside a transaction that is rolled back after the test.
  */
 trait UsesTwoStores
 {
     use UsesPlatformDatabase;
-
-    public const STORE_B_DB = 'bilaigho_store_b_testing';
 
     protected Merchant $storeA;
 
@@ -37,6 +36,11 @@ trait UsesTwoStores
 
     private static bool $storeBReady = false;
 
+    public static function storeBDatabase(): string
+    {
+        return env('STORE_B_TEST_DB') ?: 'bilaigho_store_b_testing';
+    }
+
     protected function setUpTwoStores(): void
     {
         $this->setUpPlatformDatabase();
@@ -46,7 +50,7 @@ trait UsesTwoStores
 
         $this->storeA = Merchant::create(['name' => 'Store A', 'slug' => 'store-a', 'db_database' => config('database.connections.mysql.database'), 'storage_key' => 'store-a']);
         $this->storeA->domains()->create(['host' => 'a.saas.test', 'type' => 'subdomain', 'is_primary' => true]);
-        $this->storeB = Merchant::create(['name' => 'Store B', 'slug' => 'store-b', 'db_database' => self::STORE_B_DB, 'storage_key' => 'store-b']);
+        $this->storeB = Merchant::create(['name' => 'Store B', 'slug' => 'store-b', 'db_database' => self::storeBDatabase(), 'storage_key' => 'store-b']);
         $this->storeB->domains()->create(['host' => 'b.saas.test', 'type' => 'subdomain', 'is_primary' => true]);
 
         // Both open, without a plan or an end date; subscription tests set their own (MakesSubscriptions).
@@ -130,29 +134,29 @@ trait UsesTwoStores
 
     private function buildStoreB(): void
     {
-        $this->ensureDatabase(self::STORE_B_DB);
+        $this->ensureDatabase(self::storeBDatabase());
         $source = config('database.connections.mysql.database');
         // Creating ~130 tables takes minutes on some machines: rebuild only when the
         // column definitions show store B is missing or out of date.
-        if (self::$storeBReady || $this->schemaFingerprint(self::STORE_B_DB) === $this->schemaFingerprint($source)) {
+        if (self::$storeBReady || $this->schemaFingerprint(self::storeBDatabase()) === $this->schemaFingerprint($source)) {
             self::$storeBReady = true;
 
             return;
         }
 
-        $this->emptyDatabase(self::STORE_B_DB);
+        $this->emptyDatabase(self::storeBDatabase());
         $platform = DB::connection('platform');
         $objects = $platform->select('SELECT TABLE_NAME AS name, TABLE_TYPE AS type FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [$source]);
         foreach ($objects as $object) {
             if ($object->type === 'BASE TABLE') {
-                $platform->statement("CREATE TABLE `".self::STORE_B_DB."`.`{$object->name}` LIKE `{$source}`.`{$object->name}`");
+                $platform->statement("CREATE TABLE `".self::storeBDatabase()."`.`{$object->name}` LIKE `{$source}`.`{$object->name}`");
             }
         }
         foreach ($objects as $object) {
             if ($object->type === 'VIEW') {
                 $create = (array) $platform->selectOne("SHOW CREATE VIEW `{$source}`.`{$object->name}`");
-                $sql = preg_replace('/^CREATE .*? VIEW (?:`[^`]+`\.)?`[^`]+`/', 'CREATE SQL SECURITY INVOKER VIEW `'.self::STORE_B_DB."`.`{$object->name}`", $create['Create View']);
-                $platform->statement(str_replace("`{$source}`.", '`'.self::STORE_B_DB.'`.', $sql));
+                $sql = preg_replace('/^CREATE .*? VIEW (?:`[^`]+`\.)?`[^`]+`/', 'CREATE SQL SECURITY INVOKER VIEW `'.self::storeBDatabase()."`.`{$object->name}`", $create['Create View']);
+                $platform->statement(str_replace("`{$source}`.", '`'.self::storeBDatabase().'`.', $sql));
             }
         }
         self::$storeBReady = true;

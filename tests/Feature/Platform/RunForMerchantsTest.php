@@ -36,7 +36,7 @@ class RunForMerchantsTest extends TestCase
 
             public function handle(): int
             {
-                if (DB::connection()->getDatabaseName() === RunForMerchantsTest::STORE_B_DB) {
+                if (DB::connection()->getDatabaseName() === RunForMerchantsTest::storeBDatabase()) {
                     throw new \RuntimeException('B is broken');
                 }
                 RunForMerchantsTest::$seen[] = DB::connection()->getDatabaseName();
@@ -70,7 +70,7 @@ class RunForMerchantsTest extends TestCase
     {
         $this->artisan('merchants:run', ['cmd' => 'test:record-db'])->assertExitCode(0);
 
-        $this->assertSame([config('database.connections.mysql.database'), self::STORE_B_DB], self::$seen);
+        $this->assertSame([config('database.connections.mysql.database'), self::storeBDatabase()], self::$seen);
         $this->assertSame('mysql', DB::getDefaultConnection(), 'the .env connection is back after the run');
     }
 
@@ -78,7 +78,7 @@ class RunForMerchantsTest extends TestCase
     {
         $this->artisan('merchants:run', ['cmd' => 'test:record-db', '--merchant' => ['store-b']])->assertExitCode(0);
 
-        $this->assertSame([self::STORE_B_DB], self::$seen);
+        $this->assertSame([self::storeBDatabase()], self::$seen);
     }
 
     public function test_failure_in_one_store_continues_others(): void

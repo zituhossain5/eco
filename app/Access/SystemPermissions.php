@@ -3,9 +3,9 @@
 namespace App\Access;
 
 /**
- * What system staff can be allowed to do in the system admin panel (Phase 4 builds its
- * pages). Kept apart from the store list in PermissionCatalog: a store role can never
- * hold one of these. A system admin has all of them.
+ * What system staff can be allowed to do in the system admin panel (routes/platform.php), and
+ * what each of its pages needs. Kept apart from the store list in PermissionCatalog: a store
+ * role can never hold one of these. A system admin has all of them.
  */
 class SystemPermissions
 {
@@ -24,6 +24,42 @@ class SystemPermissions
 
     /** Never given to system staff, whatever their row says. */
     private const ADMIN_ONLY = ['platform.settings.manage', 'platform.staff.manage'];
+
+    /**
+     * What each panel route needs: "guest" (before login), "any" (every system account) or a
+     * permission. PanelAccess refuses a route that is not here.
+     */
+    private const ROUTES = [
+        'guest' => [
+            'platform.login', 'platform.login.store', 'platform.two-factor', 'platform.two-factor.store',
+            'platform.two-factor.setup', 'platform.two-factor.confirm', 'platform.invitation.show', 'platform.invitation.store',
+        ],
+        'any' => ['platform.overview', 'platform.logout', 'platform.account', 'platform.account.password', 'platform.account.recovery-codes'],
+    ];
+
+    /** "guest", "any" or a permission; null for a route that is not listed. */
+    public static function forRoute(?string $name): ?string
+    {
+        foreach (self::ROUTES as $needs => $routes) {
+            if (in_array($name, $routes, true)) {
+                return $needs;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    public static function routeNames(): array
+    {
+        return array_merge(...array_values(self::ROUTES));
+    }
+
+    /** @return array<string, string> name => label, for the tick list of a staff account */
+    public static function staffLabels(): array
+    {
+        return array_diff_key(self::ALL, array_flip(self::ADMIN_ONLY));
+    }
 
     /** @return list<string> */
     public static function names(): array

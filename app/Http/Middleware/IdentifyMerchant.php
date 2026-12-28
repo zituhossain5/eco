@@ -4,7 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Models\Platform\MerchantDomain;
 use App\Platform\MerchantContext;
+use App\Platform\Platform;
 use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -14,7 +16,8 @@ use Throwable;
  * app at it (MerchantContext). Runs before sessions, cookies and routing.
  *
  * Off (config platform.enabled = false): does nothing; the .env store answers.
- * On: unknown domains, the bare platform domain and reserved subdomains get a
+ * On: admin.<platform domain> is the system admin panel and answers only /system.
+ * Unknown domains, the bare platform domain and other reserved subdomains get a
  * plain 404, and a platform database failure a plain 503. Neither ever falls
  * back to the .env database.
  */
@@ -31,6 +34,17 @@ class IdentifyMerchant
         }
 
         $host = MerchantDomain::normalizeHost($request->getHost());
+        if ($host === Platform::panelHost()) {
+            if ($request->path() === '/') {
+                return new RedirectResponse($request->getSchemeAndHttpHost().'/system');
+            }
+            if (! $request->is('system', 'system/*')) {
+                return $this->plain('Not found.', 404);
+            }
+            $this->context->activatePanel($request);
+
+            return $next($request);
+        }
         if ($this->isPlatformHost($host)) {
             return $this->plain('Not found.', 404);
         }

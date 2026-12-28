@@ -120,6 +120,12 @@ Route::get('admin/reset-password/{token}', [App\Http\Controllers\Admin\Auth\Rese
 Route::post('admin/reset-password', [App\Http\Controllers\Admin\Auth\ResetPasswordController::class, 'reset'])
     ->name('admin.password.update');
 
+// One-time link from the system admin to choose a password (App\Platform\Invitations)
+Route::middleware('throttle:30,1')->controller(App\Http\Controllers\Admin\Auth\InvitationController::class)->group(function () {
+    Route::get('admin/invitation/{token}', 'show')->where('token', '[A-Za-z0-9]{48}')->name('admin.invitation.show');
+    Route::post('admin/invitation/{token}', 'store')->where('token', '[A-Za-z0-9]{48}')->name('admin.invitation.store');
+});
+
 Route::post('/admin/fraud-check', [App\Http\Controllers\Admin\OrderController::class, 'fraudCheck'])
     ->middleware(['auth:admin', 'admin', 'demo_mode'])
     ->name('admin.fraud.check');

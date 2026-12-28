@@ -24,6 +24,7 @@ class LockStore
     private const OPEN_NAMES = [
         'admin', 'login', 'logout',
         'admin.password.request', 'admin.password.email', 'admin.password.reset', 'admin.password.update',
+        'admin.invitation.show', 'admin.invitation.store',
         'pathao.webhook', 'redx.webhook', 'steadfast.webhook',
         'aamarpay.success', 'aamarpay.fail', 'aamarpay.cancel',
         'uddoktapay.verify', 'uddoktapay.ipn', 'uddoktapay.cancel',

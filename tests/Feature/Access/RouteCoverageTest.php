@@ -30,7 +30,7 @@ class RouteCoverageTest extends TestCase
 
     public function test_every_admin_url_goes_through_the_admin_check(): void
     {
-        $public = ['admin', 'admin/forgot-password', 'admin/reset-password', 'admin/reset-password/{token}', 'admin/locked', 'admin/unlocked'];
+        $public = ['admin', 'admin/forgot-password', 'admin/reset-password', 'admin/reset-password/{token}', 'admin/invitation/{token}', 'admin/locked', 'admin/unlocked'];
         $open = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => $route->uri() === 'admin' || str_starts_with($route->uri(), 'admin/'))
             ->reject(fn ($route) => in_array($route->uri(), $public, true) || $this->isGated($route))

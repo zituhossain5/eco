@@ -18,7 +18,8 @@ use Spatie\Permission\PermissionRegistrar;
  * The one place that points the app at a store: its database connection, cache,
  * session files and cookie, private files, site URL and name, and mail settings
  * (StoreSetting). Used by IdentifyMerchant for web requests and by merchants:run
- * for commands. forget() puts everything back to the .env store.
+ * for commands. activatePanel() points it at the platform itself, for the system admin
+ * panel. forget() puts everything back to the .env store.
  */
 class MerchantContext
 {
@@ -31,12 +32,15 @@ class MerchantContext
 
     private ?Merchant $current = null;
 
+    private bool $panel = false;
+
     private ?array $original = null;
 
     public function activate(Merchant $merchant, ?Request $request = null): void
     {
-        $this->original ??= collect(self::KEYS)->mapWithKeys(fn ($key) => [$key => config($key)])->all();
+        $this->remember();
         $switching = $this->current?->getKey() !== $merchant->getKey();
+        $this->panel = false;
         $id = $merchant->getKey();
 
         DB::setDefaultConnection($this->connectionFor($merchant));
@@ -55,7 +59,9 @@ class MerchantContext
         $sessionFiles = storage_path("framework/sessions/merchants/{$id}");
         File::ensureDirectoryExists($sessionFiles);
         config(['session.files' => $sessionFiles, 'session.cookie' => $this->original['session.cookie']."_m{$id}"]);
-        app('session')->forgetDrivers();
+        if ($switching) {
+            app('session')->forgetDrivers();
+        }
 
         config(['filesystems.disks.private.root' => $merchant->storage_key
             ? storage_path("app/private/merchants/{$merchant->storage_key}")
@@ -84,6 +90,45 @@ class MerchantContext
         $this->refreshMail();
     }
 
+    /**
+     * The system admin panel: no store at all. The default connection is the platform database,
+     * so a page that forgets to name a store finds no store tables instead of a wrong store.
+     */
+    public function activatePanel(Request $request): void
+    {
+        $this->remember();
+        if ($this->panel) {
+            return;
+        }
+
+        DB::setDefaultConnection('platform');
+
+        $store = config('cache.stores.'.$this->original['cache.default'], ['driver' => 'array']);
+        if (($store['driver'] ?? null) === 'file') {
+            $store['path'] = storage_path('framework/cache/data/platform');
+        } else {
+            $store['prefix'] = 'platform_';
+        }
+        config(['cache.stores.merchant' => $store, 'cache.default' => 'merchant']);
+        Cache::forgetDriver('merchant');
+
+        $sessionFiles = storage_path('framework/sessions/platform');
+        File::ensureDirectoryExists($sessionFiles);
+        config(['session.files' => $sessionFiles, 'session.cookie' => 'platform_session']);
+        app('session')->forgetDrivers();
+
+        config(['app.url' => $request->getSchemeAndHttpHost(), 'app.name' => 'System admin']);
+        URL::forceRootUrl(null);
+        Auth::forgetGuards();
+        $this->current = null;
+        $this->panel = true;
+    }
+
+    public function isPanel(): bool
+    {
+        return $this->panel;
+    }
+
     public function current(): ?Merchant
     {
         return $this->current;
@@ -104,6 +149,7 @@ class MerchantContext
         URL::forceRootUrl(null);
         Auth::forgetGuards();
         $this->current = null;
+        $this->panel = false;
         $this->original = null;
         $this->resetPermissions();
         $this->refreshMail();
@@ -145,6 +191,11 @@ class MerchantContext
         }
 
         return $name;
+    }
+
+    private function remember(): void
+    {
+        $this->original ??= collect(self::KEYS)->mapWithKeys(fn ($key) => [$key => config($key)])->all();
     }
 
     /** Mail already in use keeps the old store's server unless its config and mailers are rebuilt. */

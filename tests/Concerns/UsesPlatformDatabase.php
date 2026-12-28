@@ -23,6 +23,9 @@ trait UsesPlatformDatabase
 
     protected function emptyPlatformTables(): void
     {
+        foreach (['activity_logs', 'support_logins', 'invitations', 'platform_settings'] as $table) {
+            DB::connection('platform')->table($table)->delete();
+        }
         // Newest first: a period points at the older one it replaces.
         DB::connection('platform')->table('subscription_payments')->delete();
         DB::connection('platform')->table('subscriptions')->orderByDesc('id')->delete();

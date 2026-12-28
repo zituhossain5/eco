@@ -8,7 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 /**
  * A system admin or system staff account of the platform itself. It lives in the platform
  * database and logs in through the "platform" guard, so no store form or role can make one.
- * Role, permissions and status are never mass assignable.
+ * Role, permissions, status and the second login step are never mass assignable.
  */
 class PlatformUser extends Authenticatable
 {
@@ -16,9 +16,12 @@ class PlatformUser extends Authenticatable
 
     protected $fillable = ['name', 'email'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
 
-    protected $casts = ['password' => 'hashed', 'permissions' => 'array', 'is_active' => 'boolean'];
+    protected $casts = [
+        'password' => 'hashed', 'permissions' => 'array', 'is_active' => 'boolean', 'last_login_at' => 'datetime',
+        'two_factor_secret' => 'encrypted', 'two_factor_confirmed_at' => 'datetime', 'two_factor_last_step' => 'integer', 'two_factor_recovery_codes' => 'array',
+    ];
 
     public function isAdmin(): bool
     {
@@ -34,5 +37,19 @@ class PlatformUser extends Authenticatable
 
         return $this->isAdmin()
             || (! SystemPermissions::isAdminOnly($permission) && in_array($permission, $this->permissions ?? [], true));
+    }
+
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;
+    }
+
+    /**
+     * Kept in the session at login and compared on every request (PanelAccess): a new password
+     * or a new second step ends every other login of this account.
+     */
+    public function loginStamp(): string
+    {
+        return hash_hmac('sha256', $this->getKey().'|'.$this->password.'|'.$this->two_factor_secret, (string) config('app.key'));
     }
 }

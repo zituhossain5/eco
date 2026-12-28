@@ -5,12 +5,19 @@ require_once __DIR__.'/../app/helpers.php';
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function () {
+            // System admin panel: own address, own middleware group, nothing shared with the stores
+            Route::middleware('platform')->prefix('system')->name('platform.')->group(__DIR__.'/../routes/platform.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware) {
         // =================================================================
@@ -54,6 +61,21 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // =================================================================
+        // 🏢 System admin panel (routes/platform.php)
+        // =================================================================
+        $middleware->group('platform', [
+            \App\Http\Middleware\PanelHost::class,
+            \App\Http\Middleware\EncryptCookies::class,
+            \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+            \Illuminate\Session\Middleware\StartSession::class,
+            \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            // Laravel's own check: the store's copy has a list of exceptions the panel must not have
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            \App\Http\Middleware\PanelAccess::class,
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+        ]);
+
+        // =================================================================
         // 🔌 API Middleware Group
         // =================================================================
         $middleware->api(prepend: [
@@ -92,5 +114,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // The panel has its own error page: the store ones belong to a shop.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if (! app(\App\Platform\MerchantContext::class)->isPanel() || $request->expectsJson()) {
+                return null;
+            }
+
+            return response()->view('platform.error', ['status' => $e->getStatusCode()], $e->getStatusCode(), $e->getHeaders());
+        });
     })->create();

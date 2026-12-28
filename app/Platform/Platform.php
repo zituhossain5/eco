@@ -13,4 +13,16 @@ class Platform
     {
         return config('platform.enabled') ? null : $value;
     }
+
+    /** The address of the system admin panel, or null while there is none. */
+    public static function panelHost(): ?string
+    {
+        return config('platform.enabled') && filled(config('platform.domain')) ? 'admin.'.config('platform.domain') : null;
+    }
+
+    /** A link to another host of the platform. Only a local copy works without https. */
+    public static function url(string $host, string $path): string
+    {
+        return (app()->isProduction() || request()->secure() ? 'https://' : 'http://').$host.$path;
+    }
 }

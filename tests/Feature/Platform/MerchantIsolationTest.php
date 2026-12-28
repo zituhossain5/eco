@@ -115,7 +115,7 @@ class MerchantIsolationTest extends TestCase
     {
         $this->onStore('a', fn () => $this->makeProduct('Alpha Tea'));
 
-        foreach (['http://x.saas.test/', 'http://admin.saas.test/', 'http://saas.test/', 'http://unknown.example.test/product/same-slug'] as $url) {
+        foreach (['http://x.saas.test/', 'http://admin.saas.test/product/same-slug', 'http://saas.test/', 'http://unknown.example.test/product/same-slug'] as $url) {
             $response = $this->get($url)->assertNotFound();
             $this->assertStringNotContainsString('Alpha Tea', $response->getContent(), $url);
         }
