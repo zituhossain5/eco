@@ -10,8 +10,9 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 1 Merchant separation | done, waiting for the owner's check (§12) | `saas/phase-1` | `docs/superpowers/plans/2026-12-26-saas-phase-1-merchant-separation.md` |
 | 1b Remove vendor, reseller and mobile app | done, waiting for the owner's check (§13) | `saas/phase-1b` (from `saas/phase-1`) | `docs/superpowers/plans/2026-12-27-saas-phase-1b-remove-vendor-reseller-app.md` |
 | 2 Roles and permissions | done, checked by the owner (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
-| 3 Subscription and lock | done, waiting for the owner's check (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
-| 4–6 | not started | — | — |
+| 3 Subscription and lock | done, checked by the owner (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
+| 4 System admin panel | done, waiting for the owner's check (§16) | `saas/phase-4` (from `saas/phase-3`) | `docs/superpowers/plans/2026-12-28-saas-phase-4-system-admin-panel.md` |
+| 5–6 | not started | — | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
 
@@ -578,3 +579,119 @@ Needs SSH, in `~/public_html/eco`, after the steps of §12 to §14 (or together 
 1. If only the dates are wrong and the store is closed: `php artisan merchant:subscription ecoearth --no-end --reason="Open again"` opens it at once.
 2. To go back to the Phase 2 code: `php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. The new platform tables can stay; the older code does not use them. Later `git checkout master` there again.
 3. Only if the new tables must go too, before going back to the old code: `php artisan migrate:rollback --database=platform --path=database/migrations/platform/2026_12_28_000001_create_subscription_tables.php --force`. **This deletes all subscription dates and payments**, so export the platform database first.
+
+## 16. Phase 4 result (2026-12-28)
+
+Branch `saas/phase-4`, made from `saas/phase-3`, so Phases 1, 1b, 2 and 3 must go live first (or together). The stores' own databases are not changed at all.
+
+With `PLATFORM_ENABLED=false` the panel address does not exist and nothing of the panel is active. One thing does change even then: a new password logs that store account out everywhere else.
+
+### What changed
+
+- **System admin panel** at `https://admin.mamunshaque.com`. It has its own login, session and cookie. No store login works there and no panel page opens on a store's address.
+- **Two-step login.** Everybody logs in with a password and a six-digit code from an app on the phone (Google or Microsoft Authenticator). The first login sets this up and shows eight recovery codes for a lost phone. A code works once; too many wrong tries are stopped.
+- **Overview:** stores by state (active, expiring soon, extra days, expired, suspended, not started), which stores end soon, income by month and year, and payments that wait.
+- **Stores:** list with search and state filter; create a store with owner, plan and dates; name, domains, usage; change dates, add a period, suspend and open again; menu access per store; the store's accounts (role, on or off, password link, new account).
+- **Payments:** check, approve (by plan, another length or a date) or reject with a note, and record money you received.
+- **Plans:** price, length, limits and the list of menu items.
+- **System accounts** (your own company): system admins can do everything; system staff only what you tick, with ready-made lists for Support and Billing.
+- **Log in as merchant:** opens a store's dashboard as its owner, with a reason, for at most 60 minutes, also when the store is locked. A red banner shows all the time. Passwords, keys, email settings, staff accounts, roles, employee records and subscription payments are closed. The start, everything saved (or tried, when a page failed) and the end are logged with the real person's name.
+- **Activity log:** who did what in which store, before and after, time and IP address. Covers panel logins (also wrong passwords and codes), stores, domains, plans, menu access, dates, payments, suspending, accounts and "Log in as merchant", also when done with a command. It cannot be changed or deleted in the app and never contains passwords or keys.
+- **Settings:** payment numbers and support contact that store owners see. They replace the `.env` values.
+- **Password links:** new owners and system accounts get a link to choose their own password. It works once and for three days. Nobody types a password for somebody else.
+
+### Database changes (platform database only)
+
+One migration, `2026_12_28_000002_create_panel_tables.php`: new columns on `platform_users` for the two-step login, and the tables `invitations`, `activity_logs`, `support_logins` and `platform_settings`. Different from the list you approved in §7:
+
+- `invitations` is one table in the platform database, instead of a `user_invitations` table in every store. The store databases stay untouched.
+- `support_logins` takes the place of `impersonation_tokens` and also keeps who visited, when and why.
+- `platform_settings` is new, for the Settings page.
+- The app refuses to change or delete log lines, but there is no database trigger behind it, because normal cPanel database users may not create triggers. Somebody with phpMyAdmin can still change the table.
+
+### Decisions I made (tell me if you want another)
+
+1. The two-step login is required for every system account and cannot be switched off.
+2. Only a system admin may change who can enter a store (new account, role, on or off). System staff with "Create and edit stores" can send a password link to an account, but do not see the link itself.
+3. Only a system admin may add, remove or choose the domains of a store. Password links and "Log in as merchant" open on the store's own platform address (`name.mamunshaque.com`) when it has one, because whoever controls another domain could read them.
+4. A new password or a new second step for a system account ends its open visits to stores. A new email or password also ends its unused password links.
+5. The first account of a store always counts as owner, as before. Its role cannot be changed; it can be switched off when there is another owner.
+6. A store always keeps one active owner, and the panel always keeps one active system admin.
+7. "Log in as merchant" also closes staff, roles and employee records, because a changed login email is as good as a changed password.
+8. A store cannot be deleted from the panel. Suspend it instead.
+9. The commands from §15 stay and do the same as the screens.
+
+### Tests
+
+Full suite on the last code of this branch:
+
+```
+Tests: 556, Assertions: 4184
+Failing: 74, the same 74 as before Phase 1. New failures: none
+Blade check: 449 views, 0 with errors
+```
+
+85 of these tests are new, in `tests/Feature/Panel/`; all of them pass. The 74 old failures come from the older code of the shop and are not from this work.
+
+A fresh reviewer read the whole phase and found nothing critical, two important points and ten small ones. Ten of the twelve are fixed, each with a test that failed before the fix: system staff could have pointed a store's links to a domain of their own; a wrong date on an early renewal could not be corrected on the panel; and smaller ones in the log, logging out, old password links, accounts with two roles, resets, and two people building in one database at the same moment. The other two are left as they are: staff who may create stores choose the first dates (Known limits), and a new password logs an account out elsewhere even with `PLATFORM_ENABLED=false` (top of this section).
+
+Not tested: real email sending, and the panel on cPanel itself. The tests cannot check Laravel's form protection (CSRF), because Laravel switches it off in tests.
+
+### Hand-check
+
+I opened every page locally in Chrome, wide and on phone width, in light and dark mode, and went into the demo store as merchant and back. This found one real mistake that the tests had missed (the forms on a store's page did not show); it is fixed, and the tests now log in the way a browser does.
+
+To check it yourself, start Laragon and open a terminal in the project folder. The new tables are already in your local platform database.
+
+1. `php artisan platform:user-create you@example.com --name="Your name" --role=admin` and choose a password. This account is only for your computer.
+2. Open `http://admin.saas.localhost`, log in, scan the picture with an authenticator app, and save the recovery codes.
+3. **Stores → Demo Store → Subscription:** set the last day to yesterday. `http://demo.saas.localhost` is closed. Set it to a later day: it opens again.
+4. **Menu access:** take away "Coupons". In the demo dashboard (`admin@demo.saas.localhost`) the menu item is gone after the next click. "Follow the plan again" brings it back.
+5. In the demo dashboard, send a payment in My Subscription. On the panel, Payments shows it; approve it and see the new end date.
+6. **Demo Store → Log in as merchant**, write a reason. You see the red banner. Try "Change password": refused. Leave the store, then open **Activity log**.
+7. **System accounts → New account**, role "System staff", "Tick for Support". Copy the link, open it in a private window, choose a password and log in: only the ticked pages are there.
+
+If a page shows "not found" or an error when you open many tabs at once on your computer, reload it. Laragon's web server on Windows sometimes loses the `.env` values when several pages load at the same moment. The older pages do it too.
+
+### Known limits
+
+- A store's database must be made in cPanel first (MySQL Databases → create it and add the site's database user). The panel then fills it. It refuses a database that already has tables.
+- Registering a store that already has a database (`merchant:create --existing`) stays a command.
+- A new store's address works only when `*.mamunshaque.com` points to the site and has an SSL certificate. A store's own domain must be added in cPanel too.
+- System staff with "Create and edit stores" choose the first dates of a new store themselves, also a trial or no end date. Give that right only to people you trust with it; every new store is in the log.
+- During "Log in as merchant" the phone or email of a customer or rider can still be changed. It is logged.
+- If the server stops while a new store is being built, its database stays half filled. Empty it in phpMyAdmin and create the store again.
+- The panel can go over a plan's staff limit when a system admin adds an account by hand.
+- Without `PLATFORM_MAIL_*` in `.env`, password links are not emailed. A system admin can copy the link and send it.
+- Older lists inside the store (for example purchase logs) show the owner's name for something saved during "Log in as merchant". The activity log shows the real person.
+- Ordinary logins of store staff are not in the activity log yet; the store's own log page is Phase 5.
+- Found, old, not changed: the UddoktaPay and Steadfast points of §15.
+
+### Production steps
+
+Needs SSH, in `~/public_html/eco`, after the steps of §12 to §15 (or together with them).
+
+1. **Back up:** export the platform database and the store database in phpMyAdmin (Export → Quick → SQL), and zip `public_html/eco`, `.env` included. Write down the live commit.
+2. **Address:** in cPanel → Domains, make sure `admin.mamunshaque.com` (or `*.mamunshaque.com`) exists with the same folder as the shop (`public_html/eco`). In SSL/TLS Status, run AutoSSL and wait until `admin.mamunshaque.com` has a certificate.
+3. `php artisan down`
+4. Merge `saas/phase-4` into `master` on your computer and push. Then cPanel → Git Version Control → Update from Remote → Deploy HEAD Commit. "Last Deployed SHA" must be the new commit.
+5. Over SSH:
+   ```
+   php artisan migrate --database=platform --path=database/migrations/platform --force
+   php artisan optimize:clear
+   php artisan platform:user-create <your email> --name="<your name>" --role=admin
+   php artisan up
+   ```
+6. **Log in at once** at `https://admin.mamunshaque.com`, set up the code on your phone and keep the recovery codes somewhere safe. Then make a second system admin under System accounts, so that one lost phone never locks you out.
+7. Fill in **Settings** (payment numbers and support contact).
+8. **Check:** the Eco Earth BD shop and dashboard work as before; `https://ecoearthbd.com/system/login` shows "not found"; the store page shows the right end date; "Log in as merchant" works and is in the Activity log.
+
+Lost phone and recovery codes: `php artisan platform:user-link <email> --reset-2fa` over SSH.
+
+`APP_KEY` must never change (§12): the two-step login keys are encrypted with it as well.
+
+### Rollback
+
+1. **Close only the panel:** remove the `admin` subdomain in cPanel. The stores are not affected.
+2. **Go back to the Phase 3 code:** `php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. The new tables can stay; the older code does not use them. Later `git checkout master` there again. Payment numbers then come from `.env` again.
+3. Only if the new tables must go too, before going back to the old code: `php artisan migrate:rollback --database=platform --path=database/migrations/platform/2026_12_28_000002_create_panel_tables.php --force`. **This deletes the activity log, the platform settings and everybody's two-step login**, so export the platform database first.

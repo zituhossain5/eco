@@ -49,8 +49,8 @@
 
 **Produces:** `MerchantContext::activatePanel(Request)`, `isPanel(): bool`; `Platform::panelHost(): ?string`, `Platform::url(string $host, string $path): string`.
 
-- [ ] Tests: `/` on the panel host goes to `/system/login`; store addresses give 404 there; `/system/*` gives 404 on a store host and with the platform off; panel requests use the platform database and their own cookie.
-- [ ] Implement, run, commit.
+- [x] Tests: `/` on the panel host goes to `/system/login`; store addresses give 404 there; `/system/*` gives 404 on a store host and with the platform off; panel requests use the platform database and their own cookie.
+- [x] Implement, run, commit.
 
 ### Task 2: Login with two-factor
 
@@ -58,8 +58,8 @@
 
 **Produces:** `Totp::secret()`, `Totp::code($secret, $step)`, `Totp::verify($secret, $code, $lastStep): ?int`; `Invitations::forSystemUser(PlatformUser, ?by): string`, `forStoreUser(Merchant, int $userId, string $email, ?by): string`, `find($token)`, `accept(Invitation, $password)`.
 
-- [ ] Tests: RFC numbers; password alone opens nothing; first login sets up two-factor; used code, wrong code, too many tries; recovery code once; deactivated or new password ends the session; every route listed; store owner refused; link works once and expires.
-- [ ] Implement, run, commit.
+- [x] Tests: RFC numbers; password alone opens nothing; first login sets up two-factor; used code, wrong code, too many tries; recovery code once; deactivated or new password ends the session; every route listed; store owner refused; link works once and expires.
+- [x] Implement, run, commit.
 
 ### Task 3: Activity log
 
@@ -67,30 +67,30 @@
 
 **Produces:** `Activity::record(string $action, ?Merchant $merchant = null, ?string $subject = null, array $old = [], array $new = []): void`.
 
-- [ ] Tests: who, store, old and new values, IP; secrets stripped; rows cannot be changed or deleted; a failed change leaves no row.
-- [ ] Implement, run, commit.
+- [x] Tests: who, store, old and new values, IP; secrets stripped; rows cannot be changed or deleted; a failed change leaves no row.
+- [x] Implement, run, commit.
 
 ### Task 4: Stores
 
 **Files:** Create `app/Platform/StoreCreator.php`, `app/Platform/StoreInspector.php` (staff and usage, read from the store database), `app/Access/StoreAccess.php`, `app/Http/Controllers/Platform/{Store,StoreStaff,StoreAccess,StoreSubscription}Controller.php` and views. Modify `CreateMerchant` (uses `StoreCreator`), `StoreStatus::ofAll(Collection): array`. Test `StoresTest`, `CreateStoreTest`, `StoreStaffTest`.
 
-- [ ] Tests: list, search, state filter; create makes store, owner, plan, dates and link, and a failure leaves nothing; domains; dates, suspend, menu access; staff list, link, role, deactivate, never without an active owner; a broken store database still shows the page.
-- [ ] Implement, run, commit.
+- [x] Tests: list, search, state filter; create makes store, owner, plan, dates and link, and a failure leaves nothing; domains; dates, suspend, menu access; staff list, link, role, deactivate, never without an active owner; a broken store database still shows the page.
+- [x] Implement, run, commit.
 
 ### Task 5: Plans, payments, overview, settings, system staff, log screen
 
 **Files:** Controllers `Plan`, `Payment`, `Overview`, `Settings`, `Staff`, `Activity` in `app/Http/Controllers/Platform`, views, `app/Platform/PlatformSettings.php`, `app/Access/PlanEditor.php`. Test `PlansTest`, `PanelPaymentsTest`, `OverviewTest`, `SystemStaffTest`.
 
-- [ ] Tests: plan saved with limits and tick list; approve once, reject with note, record; counts and income; staff see only what they were given; the last system admin stays; settings reach My Subscription.
-- [ ] Implement, run, commit.
+- [x] Tests: plan saved with limits and tick list; approve once, reject with note, record; counts and income; staff see only what they were given; the last system admin stays; settings reach My Subscription.
+- [x] Implement, run, commit.
 
 ### Task 6: Log in as merchant
 
 **Files:** Create `app/Platform/SupportSession.php`, `app/Models/Platform/SupportLogin.php`, `app/Http/Controllers/Admin/SupportLoginController.php`, banner partial. Modify `AdminMiddleware`, `AccessControl`, `LockStore`, `master`. Test `SupportLoginTest`.
 
-- [ ] Tests: needs a reason and the permission; token once, 2 minutes, right store; works on a locked store; passwords and key pages refused; saves are logged; ends after 60 minutes, on leaving, or when the system account is switched off.
-- [ ] Implement, run, commit.
+- [x] Tests: needs a reason and the permission; token once, 2 minutes, right store; works on a locked store; passwords and key pages refused; saves are logged; ends after 60 minutes, on leaving, or when the system account is switched off.
+- [x] Implement, run, commit.
 
 ### Task 7: Check and hand over
 
-- [ ] Full suite with no new failures, Blade lint, browser check with dark mode and phone width, one fresh review, fixes with tests, `docs/saas-plan.md` §16 with production steps and rollback, commit.
+- [x] Full suite with no new failures, Blade lint, browser check with dark mode and phone width, one fresh review, fixes with tests, `docs/saas-plan.md` §16 with production steps and rollback, commit.
