@@ -43,7 +43,12 @@ trait UsesPanel
         // Switching to the panel forgets who is logged in, so it comes first.
         $this->app->make(MerchantContext::class)->activatePanel(Request::create(self::PANEL));
 
-        return $this->actingAs($user, 'platform')->withSession(['panel.stamp' => $user->loginStamp()]);
+        $this->actingAs($user, 'platform')->withSession(['panel.stamp' => $user->loginStamp()]);
+        // actingAs also makes "platform" the default guard, which hides that a page (@can) forgot to
+        // do so. A browser starts with the default from config/auth.php.
+        $this->app['auth']->shouldUse('admin');
+
+        return $this;
     }
 
     protected function panel(string $path): string

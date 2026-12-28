@@ -31,6 +31,17 @@ class StoresTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_a_system_admin_sees_every_form_of_a_store(): void
+    {
+        $this->onPanel($this->systemUser());
+        $url = "stores/{$this->storeA->id}";
+        $this->get($this->panel($url))->assertOk()->assertSee('Subscription')->assertSee('Menu access')->assertSee('Accounts')
+            ->assertSee('After the end date')->assertSee('Add domain')->assertSee('Suspend store')->assertSee('Log in as merchant');
+        $this->get($this->panel("{$url}/subscription"))->assertOk()->assertSee('name="ends"', false)->assertSee('name="amount"', false);
+        $this->get($this->panel("{$url}/access"))->assertOk()->assertSee('name="permission[]"', false);
+        $this->get($this->panel("{$url}/staff"))->assertOk()->assertSee('Add account');
+    }
+
     public function test_the_list_shows_states_and_can_be_searched_and_filtered(): void
     {
         $this->period($this->storeA, '2026-01-01', '2026-06-20');

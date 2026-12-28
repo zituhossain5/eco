@@ -3,8 +3,14 @@
 <head>
     @include('platform.layouts.head')
     <style>
-        .panel-nav { display: flex; align-items: center; gap: .25rem; height: 100%; }
-        .panel-nav .nav-link { display: flex; align-items: center; gap: .5rem; border: 0; background: none; line-height: 70px; }
+        .panel-nav { display: flex; align-items: center; gap: 1.25rem; height: 70px; }
+        .panel-nav .nav-link { display: flex; align-items: center; gap: .5rem; min-width: 24px; padding: 0; border: 0; background: none; line-height: 70px; color: inherit; }
+        @media (max-width: 575.98px) {
+            .logo-box.admin-brand { width: 130px !important; }
+            .logo-box .admin-brand__name { white-space: nowrap; }
+        }
+        [data-theme="dark"] .btn-light, [data-theme="dark"] .nav-tabs .nav-link.active { background: #2b3a2f !important; border-color: #55685a !important; color: #f1f5ee !important; }
+        [data-theme="dark"] .btn-light:hover, [data-theme="dark"] .btn-light:focus { background: #38493c !important; }
         .skip-link { position: absolute; left: -9999px; }
         .skip-link:focus { left: 1rem; top: 1rem; z-index: 2000; background: #fff; color: #000; padding: .5rem 1rem; }
     </style>

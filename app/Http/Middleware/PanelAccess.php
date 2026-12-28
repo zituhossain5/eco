@@ -19,6 +19,9 @@ class PanelAccess
 
     public function handle(Request $request, Closure $next): Response
     {
+        // @can and $request->user() in the panel are about the system account, not a store's.
+        Auth::shouldUse('platform');
+
         $needs = SystemPermissions::forRoute($request->route()?->getName());
         if ($needs === 'guest') {
             return $next($request);

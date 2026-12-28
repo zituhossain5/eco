@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>@yield('title') - System admin</title>
-<link rel="shortcut icon" href="{{ asset('public/backEnd/assets/images/favicon.ico') }}">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="{{ asset('public/backEnd/assets/css/bootstrap.min.css') }}">
 <link rel="stylesheet" href="{{ asset('public/backEnd/assets/css/app.min.css') }}">
 <link rel="stylesheet" href="{{ asset('public/backEnd/assets/css/icons.min.css') }}">

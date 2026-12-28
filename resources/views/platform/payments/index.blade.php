@@ -10,8 +10,8 @@
                 <input type="search" name="q" id="q" value="{{ $search }}" class="form-control" placeholder="Store or transaction ID">
             </div>
             <div class="col-8 col-sm-4 col-lg-3">
-                <label class="visually-hidden" for="status">Status</label>
-                <select name="status" id="status" class="form-select">
+                <label class="visually-hidden" for="payment-status">Status</label>
+                <select name="status" id="payment-status" class="form-select">
                     @foreach($filters as $value => $label)<option value="{{ $value }}" @selected($filter === $value)>{{ $label }}</option>@endforeach
                 </select>
             </div>
