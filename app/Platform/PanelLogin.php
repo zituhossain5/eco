@@ -21,6 +21,10 @@ class PanelLogin
 
     private const PENDING_MINUTES = 10;
 
+    public function __construct(private readonly Activity $activity)
+    {
+    }
+
     public function checkPassword(string $email, string $password): ?PlatformUser
     {
         $user = PlatformUser::where('email', mb_strtolower(trim($email)))->first();
@@ -118,6 +122,7 @@ class PanelLogin
         $request->session()->forget(self::PENDING);
         Auth::guard('platform')->login($user);
         $this->remember($request, $user);
+        $this->activity->record('system.login', null, $user->email, actor: $user);
     }
 
     /** After a login and after changing one's own password: this session stays, others end. */

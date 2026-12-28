@@ -19,7 +19,7 @@ class Invitations
 {
     public const HOURS = 72;
 
-    public function __construct(private readonly MerchantContext $merchants)
+    public function __construct(private readonly MerchantContext $merchants, private readonly Activity $activity)
     {
     }
 
@@ -54,9 +54,11 @@ class Invitations
             }
             if ($invitation->platform_user_id) {
                 $invitation->platformUser->forceFill(['password' => $password])->save();
+                $this->activity->record('system.password_set', null, $invitation->email);
             } else {
                 User::on($this->merchants->connectionFor($invitation->merchant))->findOrFail($invitation->store_user_id)
                     ->forceFill(['password' => Hash::make($password)])->save();
+                $this->activity->record('staff.password_set', $invitation->merchant, $invitation->email);
             }
 
             return true;

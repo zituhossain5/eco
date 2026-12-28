@@ -3,15 +3,15 @@
 namespace App\Console\Commands\Platform;
 
 use App\Access\PermissionCatalog;
+use App\Access\StoreAccess;
 use App\Models\Platform\Merchant;
 use App\Models\Platform\MerchantPermissionOverride;
 use App\Subscriptions\StoreStatus;
 use Illuminate\Console\Command;
 
 /**
- * Adds menu items or actions to one store or takes them away, on top of its plan, until the
- * system admin panel has a screen for it (Phase 4). Staff roles are never changed: when an
- * item is given back, the earlier staff settings work again.
+ * Adds menu items or actions to one store or takes them away (App\Access\StoreAccess), as the
+ * system admin panel does.
  *
  *   merchant:access demo --remove="reports.*" --remove=orders.delete
  *   merchant:access demo --allow="reports.*"
@@ -25,7 +25,7 @@ class MerchantAccess extends Command
 
     protected $description = "Show or change which dashboard permissions a store has";
 
-    public function handle(): int
+    public function handle(StoreAccess $access): int
     {
         $merchant = Merchant::where('slug', $this->argument('slug'))->first();
         if (! $merchant) {
@@ -49,14 +49,9 @@ class MerchantAccess extends Command
             }
         }
 
+        $access->change($merchant, $changes);
+
         $plan = StoreStatus::of($merchant)->period?->plan;
-        foreach ($changes as $permission => $allowed) {
-            // A row is only needed where the store differs from its plan (no plan = everything).
-            $row = ['merchant_id' => $merchant->id, 'permission' => $permission];
-            ($plan === null || $plan->includes($permission)) === $allowed
-                ? MerchantPermissionOverride::where($row)->delete()
-                : MerchantPermissionOverride::updateOrCreate($row, ['allowed' => $allowed]);
-        }
 
         $rows = MerchantPermissionOverride::where('merchant_id', $merchant->id)->orderBy('permission')->get()->groupBy(fn ($row) => $row->allowed ? 'added' : 'removed');
         $this->info($plan ? "{$merchant->name} has the plan {$plan->name}." : ($rows->has('removed') ? "{$merchant->name} has no plan (full access)." : "{$merchant->name} has every store permission."));

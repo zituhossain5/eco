@@ -3,13 +3,13 @@
 namespace App\Console\Commands\Platform;
 
 use App\Access\PermissionCatalog;
+use App\Access\PlanEditor;
 use App\Models\Platform\Plan;
 use App\Subscriptions\SubscriptionProblem;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Makes or changes a plan until the system admin panel has a screen for it (Phase 4).
+ * Makes or changes a plan (App\Access\PlanEditor), as the system admin panel does.
  * A change counts at once for every store that has the plan.
  *
  *   platform:plan                                        show all plans
@@ -31,35 +31,29 @@ class PlatformPlan extends Command
 
     protected $description = 'Show, make or change a subscription plan';
 
-    public function handle(): int
+    public function handle(PlanEditor $editor): int
     {
-        return $this->guarded(function () {
+        return $this->guarded(function () use ($editor) {
             if ($this->argument('name') === null) {
                 return $this->showAll();
             }
 
             $plan = Plan::firstOrNew(['name' => trim($this->argument('name'))]);
             $length = $this->lengthOption();
-            $plan->fill(array_filter([
+            $attributes = array_filter([
                 'price' => $this->number('price', 99999999),
                 'length_count' => $length?->count,
                 'length_unit' => $length?->unit,
-            ], fn ($value) => $value !== null));
+            ], fn ($value) => $value !== null);
             foreach (['max_staff' => 'max-staff', 'max_products' => 'max-products'] as $column => $option) {
                 if ($this->option($option) !== null) {
-                    $plan->{$column} = $this->option($option) === 'none' ? null : (int) $this->number($option, 1000000, true);
+                    $attributes[$column] = $this->option($option) === 'none' ? null : (int) $this->number($option, 1000000, true);
                 }
             }
 
             $allow = $this->permissions('allow') ?: ($plan->exists ? [] : PermissionCatalog::storeNames());
-            $remove = $this->permissions('remove');
-            DB::connection('platform')->transaction(function () use ($plan, $allow, $remove) {
-                $plan->save();
-                foreach ($allow as $permission) {
-                    $plan->permissions()->firstOrCreate(['permission' => $permission]);
-                }
-                $plan->permissions()->whereIn('permission', $remove)->delete();
-            });
+            $has = [...$plan->permissions()->pluck('permission')->all(), ...$allow];
+            $editor->save($plan, $attributes, array_diff($has, $this->permissions('remove')));
             $this->info("Plan {$plan->name} saved.");
 
             return $this->showAll();

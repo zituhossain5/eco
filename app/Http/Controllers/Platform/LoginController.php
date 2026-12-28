@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Platform\Activity;
 use App\Platform\PanelLogin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ class LoginController extends Controller
         return Auth::guard('platform')->check() ? redirect()->route('platform.overview') : view('platform.auth.login');
     }
 
-    public function store(Request $request, PanelLogin $login)
+    public function store(Request $request, PanelLogin $login, Activity $activity)
     {
         $input = $request->validate(['email' => 'required|string|email|max:191', 'password' => 'required|string|max:200']);
 
@@ -38,6 +39,7 @@ class LoginController extends Controller
             foreach ($limits as [$key, , $seconds]) {
                 RateLimiter::hit($key, $seconds);
             }
+            $activity->record('system.login_failed', null, $input['email']);
             throw ValidationException::withMessages(['email' => 'The email or password is not correct.']);
         }
 

@@ -6,6 +6,7 @@ use App\Models\Platform\Merchant;
 use App\Models\Platform\Plan;
 use App\Models\Platform\PlatformUser;
 use App\Models\Platform\SubscriptionPayment;
+use App\Platform\Activity;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PaymentDesk
 {
-    public function __construct(private readonly SubscriptionManager $subscriptions)
+    public function __construct(private readonly SubscriptionManager $subscriptions, private readonly Activity $activity)
     {
     }
 
@@ -35,10 +36,15 @@ class PaymentDesk
         }
 
         try {
-            return SubscriptionPayment::create([
-                'merchant_id' => $merchant->getKey(), 'method' => $method, 'amount' => $amount,
-                'transaction_id' => $transactionId, 'submitted_by' => $by,
-            ]);
+            return DB::connection('platform')->transaction(function () use ($merchant, $method, $amount, $transactionId, $by) {
+                $payment = SubscriptionPayment::create([
+                    'merchant_id' => $merchant->getKey(), 'method' => $method, 'amount' => $amount,
+                    'transaction_id' => $transactionId, 'submitted_by' => $by,
+                ]);
+                $this->log('payment.sent', $payment);
+
+                return $payment;
+            });
         } catch (UniqueConstraintViolationException) {
             // Rejected, for example for a wrong amount: the same store may send it again.
             $payment = SubscriptionPayment::where(['method' => $method, 'transaction_id' => $transactionId])->first();
@@ -57,6 +63,7 @@ class PaymentDesk
                     'status' => 'pending', 'amount' => $amount, 'submitted_by' => $by,
                     'decided_by' => null, 'decided_at' => null, 'decision_note' => null,
                 ]);
+                $this->log('payment.sent', $payment);
             }
         });
     }
@@ -75,6 +82,7 @@ class PaymentDesk
                 'status' => 'approved', 'decided_by' => $by?->getKey(), 'decided_at' => now(),
                 'decision_note' => $note, 'subscription_id' => $period->getKey(),
             ]);
+            $this->log('payment.approved', $payment, ['until' => $period->ends_on ?? 'no end date', 'note' => $note]);
         });
     }
 
@@ -92,6 +100,7 @@ class PaymentDesk
                 'status' => 'rejected', 'decided_by' => $by?->getKey(), 'decided_at' => now(),
                 'decision_note' => mb_substr(trim($note), 0, 500),
             ]);
+            $this->log('payment.rejected', $payment, ['note' => $payment->decision_note]);
         });
     }
 
@@ -105,6 +114,13 @@ class PaymentDesk
 
             return $this->approve($this->submit($merchant, $method, $amount, $transactionId, null), $by, $note, $startsOn, $length, $plan);
         });
+    }
+
+    private function log(string $action, SubscriptionPayment $payment, array $more = []): void
+    {
+        $this->activity->record($action, $payment->merchant, "#{$payment->id}", new: array_filter([
+            'method' => $payment->method, 'amount' => (string) $payment->amount, 'transaction_id' => $payment->transaction_id,
+        ] + $more, fn ($value) => $value !== null));
     }
 
     /** Works on a fresh, locked copy of the row, so a second click waits and then sees the first one's result. */

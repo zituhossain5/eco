@@ -6,6 +6,7 @@ use App\Models\Platform\Merchant;
 use App\Models\Platform\Plan;
 use App\Models\Platform\PlatformUser;
 use App\Models\Platform\Subscription;
+use App\Platform\Activity;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,10 @@ use Illuminate\Support\Facades\DB;
  */
 class SubscriptionManager
 {
+    public function __construct(private readonly Activity $activity)
+    {
+    }
+
     /**
      * A period with chosen dates.
      *
@@ -107,12 +112,20 @@ class SubscriptionManager
     /** Locks the store by hand, whatever its dates say. Only reactivate() lifts it. */
     public function suspend(Merchant $merchant, string $reason): void
     {
-        $merchant->update(['status' => 'suspended', 'suspended_at' => now(), 'suspend_reason' => $this->reason($reason)]);
+        $reason = $this->reason($reason);
+        DB::connection('platform')->transaction(function () use ($merchant, $reason) {
+            $merchant->update(['status' => 'suspended', 'suspended_at' => now(), 'suspend_reason' => $reason]);
+            $this->activity->record('store.suspended', $merchant, new: ['reason' => $reason]);
+        });
     }
 
     public function reactivate(Merchant $merchant): void
     {
-        $merchant->update(['status' => 'active', 'suspended_at' => null, 'suspend_reason' => null]);
+        DB::connection('platform')->transaction(function () use ($merchant) {
+            $old = ['reason' => $merchant->suspend_reason];
+            $merchant->update(['status' => 'active', 'suspended_at' => null, 'suspend_reason' => null]);
+            $this->activity->record('store.reactivated', $merchant, old: $old);
+        });
     }
 
     private function add(array $row): Subscription
@@ -135,7 +148,27 @@ class SubscriptionManager
             throw new SubscriptionProblem("These dates overlap period #{$clash->id} ({$clash->starts_on} to ".($clash->ends_on ?? 'no end date').').');
         }
 
-        return Subscription::create($row);
+        $period = Subscription::create($row);
+        $this->log($period);
+
+        return $period;
+    }
+
+    private function log(Subscription $period): void
+    {
+        $show = fn (Subscription $period) => [
+            'starts_on' => $period->starts_on, 'ends_on' => $period->ends_on, 'grace_days' => $period->grace_days,
+            'plan' => $period->plan?->name, 'price' => (string) $period->price,
+        ];
+        $new = $show($period);
+        $old = $period->replaces_id ? $show(Subscription::findOrFail($period->replaces_id)) : [];
+        if ($old) {
+            // Only what is different.
+            $new = array_filter($new, fn ($value, $key) => $value !== $old[$key], ARRAY_FILTER_USE_BOTH);
+            $old = array_intersect_key($old, $new);
+        }
+        $this->activity->record($period->replaces_id ? 'subscription.corrected' : 'subscription.added', $period->merchant, "#{$period->id}", $old,
+            $new + array_filter(['kind' => $period->replaces_id ? null : $period->kind, 'reason' => $period->reason]));
     }
 
     /**
