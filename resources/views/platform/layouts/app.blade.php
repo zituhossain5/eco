@@ -14,6 +14,12 @@
     // [route, label, icon, permission or null for everybody, more routes of the same menu item]
     $menu = array_filter([
         ['platform.overview', 'Overview', 'fe-airplay', null, []],
+        ['platform.stores.index', 'Stores', 'fe-shopping-bag', 'platform.merchants.view', ['platform.stores.*']],
+        ['platform.payments.index', 'Payments', 'fe-credit-card', 'platform.payments.view', ['platform.payments.*']],
+        ['platform.plans.index', 'Plans', 'fe-layers', 'platform.settings.manage', ['platform.plans.*']],
+        ['platform.staff.index', 'System accounts', 'fe-users', 'platform.staff.manage', ['platform.staff.*']],
+        ['platform.log', 'Activity log', 'fe-list', 'platform.logs.view', []],
+        ['platform.settings', 'Settings', 'fe-settings', 'platform.settings.manage', []],
     ], fn ($item) => Route::has($item[0]) && ($item[3] === null || $me->allows($item[3])));
 @endphp
 <body data-layout-mode="default" data-theme="light" data-layout-width="fluid" data-topbar-color="dark" data-menu-position="fixed" data-leftbar-color="light" data-leftbar-size="default" data-sidebar-user="false">
@@ -79,6 +85,18 @@
                     @endif
                 </div>
                 @endif
+                @if(session('link'))
+                <div class="card border-warning">
+                    <div class="card-body">
+                        <label class="form-label" for="one-time-link">One-time link</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="one-time-link" value="{{ session('link') }}" readonly>
+                            <button type="button" class="btn btn-primary" data-copy="one-time-link">Copy</button>
+                        </div>
+                        <p class="form-text mb-0">Send it only to the person it is for. It works once, for {{ intdiv(\App\Platform\Invitations::HOURS, 24) }} days, and is not shown again.</p>
+                    </div>
+                </div>
+                @endif
                 @yield('content')
             </div>
         </main>
@@ -103,6 +121,14 @@
             const theme = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
             document.body.dataset.theme = document.documentElement.dataset.theme = theme;
             try { localStorage.setItem('platform-appearance', theme); } catch {}
+        });
+        document.addEventListener('click', event => {
+            const button = event.target.closest('[data-copy]');
+            if (!button) return;
+            const field = document.getElementById(button.dataset.copy);
+            field.select();
+            // The clipboard needs https; the older way also works on a local copy.
+            (navigator.clipboard ? navigator.clipboard.writeText(field.value) : Promise.resolve(document.execCommand('copy'))).then(() => { button.textContent = 'Copied'; });
         });
         // <form data-confirm="Question?"> asks before it is sent; no form is sent twice.
         document.addEventListener('submit', event => {

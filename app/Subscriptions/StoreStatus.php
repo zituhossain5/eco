@@ -6,6 +6,7 @@ use App\Models\Platform\Merchant;
 use App\Models\Platform\Subscription;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -42,9 +43,26 @@ final class StoreStatus
 
     public static function of(Merchant $merchant, ?CarbonInterface $now = null): self
     {
+        return self::ofAll(new EloquentCollection([$merchant]), $now)[$merchant->getKey()];
+    }
+
+    /**
+     * @param  EloquentCollection<int, Merchant>  $merchants
+     * @return array<int, self> by merchant id, in the same order
+     */
+    public static function ofAll(EloquentCollection $merchants, ?CarbonInterface $now = null): array
+    {
         $today = self::today($now);
-        $periods = Subscription::with('plan')->where('merchant_id', $merchant->getKey())->inForce()
-            ->orderBy('starts_on')->orderBy('id')->get();
+        $periods = Subscription::with('plan')->whereIn('merchant_id', $merchants->modelKeys())->inForce()
+            ->orderBy('starts_on')->orderBy('id')->get()->groupBy('merchant_id');
+
+        return $merchants->mapWithKeys(fn (Merchant $merchant) => [
+            $merchant->getKey() => self::from($merchant, $periods->get($merchant->getKey()) ?? collect(), $today),
+        ])->all();
+    }
+
+    private static function from(Merchant $merchant, Collection $periods, string $today): self
+    {
 
         $running = $periods->last(fn ($p) => $p->starts_on <= $today && ($p->ends_on === null || $p->ends_on >= $today));
         $ended = $periods->filter(fn ($p) => $p->ends_on !== null && $p->ends_on < $today)->sortBy('ends_on')->last();

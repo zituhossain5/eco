@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Platform\PlatformSettings;
 use App\Subscriptions\StoreStatus;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
@@ -28,7 +29,7 @@ class SubscriptionReminderMail extends Mailable
                 'lastOpenDay' => $lastOpenDay !== $this->status->coveredUntil ? Carbon::parse($lastOpenDay)->format('j M Y') : null,
                 'viewOnly' => $merchant->expired_access === 'view_only',
                 'link' => 'https://'.$merchant->primaryHost().route('admin.subscription.show', [], false),
-                'support' => array_filter(config('platform.subscription.support')),
+                'support' => PlatformSettings::support(),
             ]);
     }
 }

@@ -8,11 +8,11 @@ use App\Models\Platform\Merchant;
 use App\Models\Platform\Subscription;
 use App\Models\Platform\SubscriptionReminder;
 use App\Platform\MerchantContext;
+use App\Platform\PlatformMail;
 use App\Subscriptions\StoreState;
 use App\Subscriptions\StoreStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Throwable;
 
@@ -106,12 +106,6 @@ class RemindSubscriptions extends Command
     /** @param list<string> $emails */
     private function send(StoreStatus $status, array $emails): void
     {
-        // Without its own account, or with a log mailer on the live site, nobody would get the mail.
-        $mailer = config('mail.mailers.platform');
-        if (($mailer['transport'] === 'smtp' && blank($mailer['host'])) || (app()->isProduction() && in_array($mailer['transport'], ['log', 'array'], true))) {
-            throw new RuntimeException('no mail account is set for the platform (PLATFORM_MAIL_* in .env)');
-        }
-
-        Mail::mailer('platform')->to($emails)->send(new SubscriptionReminderMail($status));
+        PlatformMail::send($emails, new SubscriptionReminderMail($status));
     }
 }

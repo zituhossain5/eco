@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Platform\SubscriptionPayment;
+use App\Platform\PlatformSettings;
 use App\Subscriptions\CurrentStore;
 use App\Subscriptions\PaymentDesk;
 use App\Subscriptions\SubscriptionProblem;
@@ -35,8 +36,8 @@ class SubscriptionController extends Controller
             'price' => $period?->plan?->price ?? $period?->price,
             'canPay' => $this->canPay(),
             'methods' => config('platform.subscription.methods'),
-            'payTo' => array_filter(config('platform.subscription.pay_to')),
-            'support' => array_filter(config('platform.subscription.support')),
+            'payTo' => PlatformSettings::payTo(),
+            'support' => PlatformSettings::support(),
             'payments' => SubscriptionPayment::where('merchant_id', $status->merchant->getKey())->with('subscription')->latest('id')->limit(50)->get(),
         ]);
     }

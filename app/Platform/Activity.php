@@ -32,6 +32,7 @@ class Activity
         'payment.rejected' => 'Payment rejected',
         'plan.created' => 'Plan created',
         'plan.updated' => 'Plan changed',
+        'staff.created' => 'Store account created',
         'staff.link_sent' => 'Store account: password link made',
         'staff.password_set' => 'Store account: password chosen with a link',
         'staff.updated' => 'Store account changed',

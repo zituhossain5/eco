@@ -18,7 +18,7 @@ class SystemPermissions
         'platform.payments.approve' => 'Approve or reject payments',
         'platform.support.login' => 'Log in as a merchant for support',
         'platform.logs.view' => 'View the activity log',
-        'platform.settings.manage' => 'Platform settings and server tools',
+        'platform.settings.manage' => 'Plans and platform settings',
         'platform.staff.manage' => 'Create and edit system accounts',
     ];
 
@@ -35,6 +35,25 @@ class SystemPermissions
             'platform.two-factor.setup', 'platform.two-factor.confirm', 'platform.invitation.show', 'platform.invitation.store',
         ],
         'any' => ['platform.overview', 'platform.logout', 'platform.account', 'platform.account.password', 'platform.account.recovery-codes'],
+        'platform.merchants.view' => ['platform.stores.index', 'platform.stores.show', 'platform.stores.subscription', 'platform.stores.staff'],
+        'platform.merchants.manage' => [
+            'platform.stores.create', 'platform.stores.store', 'platform.stores.update',
+            'platform.stores.domains.store', 'platform.stores.domains.main', 'platform.stores.domains.destroy',
+            'platform.stores.staff.store', 'platform.stores.staff.update', 'platform.stores.staff.link',
+        ],
+        'platform.access.manage' => ['platform.stores.access', 'platform.stores.access.update', 'platform.stores.access.reset', 'platform.stores.plan'],
+        'platform.subscriptions.manage' => ['platform.stores.periods.store', 'platform.stores.periods.update', 'platform.stores.suspend', 'platform.stores.reactivate'],
+        'platform.payments.view' => ['platform.payments.index', 'platform.payments.show'],
+        'platform.payments.approve' => ['platform.payments.approve', 'platform.payments.reject', 'platform.stores.payments.store'],
+        'platform.logs.view' => ['platform.log'],
+        'platform.settings.manage' => [
+            'platform.settings', 'platform.settings.update',
+            'platform.plans.index', 'platform.plans.create', 'platform.plans.store', 'platform.plans.edit', 'platform.plans.update',
+        ],
+        'platform.staff.manage' => [
+            'platform.staff.index', 'platform.staff.create', 'platform.staff.store', 'platform.staff.edit', 'platform.staff.update',
+            'platform.staff.link', 'platform.staff.reset-two-factor',
+        ],
     ];
 
     /** "guest", "any" or a permission; null for a route that is not listed. */

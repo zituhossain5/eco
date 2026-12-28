@@ -30,8 +30,8 @@ return [
         'expiring_soon_days' => 30,
         'reminder_days' => [30, 15, 7, 3, 1],
         'methods' => ['bkash' => 'bKash', 'nagad' => 'Nagad', 'bank' => 'Bank transfer', 'cash' => 'Cash'],
-        // Shown to store owners on My Subscription; an empty one is left out. The system admin
-        // panel gets a screen for these in Phase 4.
+        // Shown to store owners on My Subscription; an empty one is left out. What is saved on the
+        // system admin panel's Settings page comes first.
         'pay_to' => [
             'bkash' => env('PLATFORM_PAY_BKASH'),
             'nagad' => env('PLATFORM_PAY_NAGAD'),
