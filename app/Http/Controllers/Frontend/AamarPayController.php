@@ -11,6 +11,8 @@ use App\Models\Shipping;
 use App\Models\Customer;
 use App\Models\DigitalDownload;
 use App\Services\FacebookCapiService;
+use App\Services\GatewayPayment;
+use App\Support\OrderLink;
 use Session;
 use Toastr;
 use Illuminate\Support\Str;
@@ -82,13 +84,21 @@ class AamarPayController extends Controller
         return ['amount' => $amount, 'trx_id' => (string) ($data['pg_txnid'] ?? $data['bank_trxid'] ?? $merTxnId)];
     }
 
-    /** Only an unpaid aamarPay order may be marked failed — callbacks can't flip anything else. */
-    private function markFailed(Order $order): void
+    /** The order a browser came back for, only when it proves it: our key in opt_b, or the session that started the payment. */
+    private function returningOrder(Request $request): ?Order
     {
-        if ($order->payment_gateway === 'aamarpay' && $order->payment_status !== 'paid') {
-            $order->payment_status = 'failed';
-            $order->save();
-        }
+        $order = Order::find((int) ($request->opt_a ?? Session::get('aamarpay_order_id')));
+        $proved = $order && ((is_string($request->opt_b) && hash_equals(OrderLink::key($order->id), $request->opt_b))
+            || (int) Session::get('aamarpay_order_id') === $order->id);
+
+        return $proved ? $order : null;
+    }
+
+    private function backTo(?Order $order)
+    {
+        Session::forget(['aamarpay_tran_id', 'aamarpay_order_id']);
+
+        return redirect($order ? OrderLink::url($order) : route('customer.order_track'));
     }
 
     /**
@@ -116,15 +126,10 @@ class AamarPayController extends Controller
         $email = $customer->email ?? 'customer@example.com';
         $phone = $shipping->phone ?? ($customer->phone ?? '01700000000');
 
-        // Get amount from session (advance payment) or order
-        if (Session::has('payable_amount') && Session::get('payable_amount') > 0) {
-            $amount = (float) Session::get('payable_amount');
-        } elseif ($order->customer_payable_amount) {
-            // Reseller order: use customer_payable_amount (includes shipping charge)
-            $amount = (float) $order->customer_payable_amount;
-        } else {
-            $amount = (float) $order->amount;
+        if (GatewayPayment::isPaid($order)) {
+            return redirect(OrderLink::url($order));
         }
+        $amount = GatewayPayment::amountToPay($order);
 
         Log::info("aamarPay checkout for order {$order->id} with amount={$amount}");
 
@@ -156,6 +161,7 @@ class AamarPayController extends Controller
             'cancel_url' => $cancelUrl,
             'type' => 'json',
             'opt_a' => $order->id, // Store order ID in optional parameter
+            'opt_b' => OrderLink::key($order->id), // proves the return is for this order
         ];
 
         // Add optional address fields if available
@@ -166,9 +172,7 @@ class AamarPayController extends Controller
         }
 
         // Update order with payment gateway info
-        $order->payment_gateway = 'aamarpay';
-        $order->payment_status = 'pending';
-        $order->save();
+        GatewayPayment::started($order, 'aamarpay');
 
         // Store transaction ID in session for verification
         Session::put('aamarpay_tran_id', $tran_id);
@@ -176,34 +180,7 @@ class AamarPayController extends Controller
 
         // Make API call to aamarPay
         try {
-            $curl = curl_init();
-            curl_setopt_array($curl, [
-                CURLOPT_URL => $this->base_url,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING => '',
-                CURLOPT_MAXREDIRS => 10,
-                CURLOPT_TIMEOUT => 30,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-                CURLOPT_CUSTOMREQUEST => 'POST',
-                CURLOPT_POSTFIELDS => json_encode($paymentData),
-                CURLOPT_HTTPHEADER => [
-                    'Content-Type: application/json'
-                ],
-            ]);
-
-            $response = curl_exec($curl);
-            $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($curl);
-            curl_close($curl);
-
-            if ($curlError) {
-                Log::error('aamarPay cURL Error: ' . $curlError);
-                Toastr::error('Payment initiation failed. Please try again.', 'Error!');
-                return redirect()->back();
-            }
-
-            $responseData = json_decode($response, true);
+            $responseData = \Illuminate\Support\Facades\Http::timeout(30)->post($this->base_url, $paymentData)->json();
 
             if (isset($responseData['result']) && $responseData['result'] === 'true' && isset($responseData['payment_url'])) {
                 Log::info('aamarPay payment URL generated: ' . $responseData['payment_url']);
@@ -249,25 +226,8 @@ class AamarPayController extends Controller
         $merTxnId = (string) ($request->mer_txnid ?? Session::get('aamarpay_tran_id') ?? '');
         $verified = $this->verifiedPayment($order, $merTxnId);
 
-        if ($verified) {
-            // Payment successful
-            $order->payment_status = 'paid';
-            $order->payment_gateway = 'aamarpay';
-            $order->order_status = 1; // Processing
-            $order->save();
-
-            // Update payment record
+        if ($verified && GatewayPayment::received($order, 'aamarpay', $verified['amount'], $verified['trx_id'], $request->cus_phone)) {
             $payment = Payment::where('order_id', $order->id)->first();
-            if ($payment) {
-                $payment->payment_status = 'paid';
-                $payment->trx_id = $verified['trx_id'];
-                $payment->sender_number = $request->cus_phone ?? null;
-
-                // The amount aamarPay actually collected, not what the callback claims
-                $payment->amount = $verified['amount'];
-
-                $payment->save();
-            }
 
             // Create digital downloads if applicable
             $this->createDigitalDownloads($order);
@@ -324,23 +284,28 @@ class AamarPayController extends Controller
                 Log::error('Facebook CAPI setup failed for order ' . $order->id . ': ' . $e->getMessage());
             }
 
-            // Clear session
-            Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
-
             Toastr::success('Thanks, Your payment was successful!', 'Success!');
-            $redirectRoute = 'customer.order_success';
-            return redirect()->route($redirectRoute, $order->id);
 
-        } else {
-            // Payment failed, pending, or not confirmed by aamarPay
-            $this->markFailed($order);
-
-            Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
-
-            Toastr::error('Payment failed or incomplete.', 'Failed!');
-            $redirectRoute = 'customer.order_success';
-            return redirect()->route($redirectRoute, $order->id);
+            return $this->backTo($order);
         }
+
+        if ($verified) {
+            // Counted before, or less than the order total
+            GatewayPayment::isPaid($order)
+                ? Toastr::success('Thanks, Your payment was successful!', 'Success!')
+                : Toastr::error('Your payment is less than the order total. Please contact us.', 'Error!');
+
+            return $this->backTo($order);
+        }
+
+        // Payment failed, pending, or not confirmed by aamarPay
+        $returning = $this->returningOrder($request);
+        if ($returning) {
+            GatewayPayment::failed($returning, 'aamarpay');
+        }
+        Toastr::error('Payment failed or incomplete.', 'Failed!');
+
+        return $this->backTo($returning);
     }
 
     /**
@@ -350,58 +315,29 @@ class AamarPayController extends Controller
     {
         Log::info('aamarPay Fail Callback', $request->all());
 
-        $orderId = Session::get('aamarpay_order_id') ?? $request->opt_a ?? $request->value1 ?? null;
-        $orderId = $orderId ? (int) $orderId : null;
-        $order = null;
-
-        if ($orderId) {
-            $order = Order::where('id', $orderId)->first();
-            if ($order) {
-                $this->markFailed($order);
-            }
+        $order = $this->returningOrder($request);
+        if ($order) {
+            GatewayPayment::failed($order, 'aamarpay');
         }
-
-        Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
-
         Toastr::error('Payment failed. Please try again.', 'Failed!');
 
-        if ($orderId && $order) {
-            $redirectRoute = 'customer.order_success';
-            return redirect()->route($redirectRoute, $orderId);
-        }
-
-        return redirect()->route('customer.account');
+        return $this->backTo($order);
     }
 
     /**
      * Handle cancelled payment
      */
-    public function cancel()
+    public function cancel(Request $request)
     {
         Log::info('aamarPay Payment Cancelled');
 
-        $orderId = Session::get('aamarpay_order_id');
-        $order = null;
-
-        if ($orderId) {
-            $order = Order::where('id', $orderId)->first();
-            if ($order) {
-                $order->payment_status = 'cancelled';
-                $order->payment_gateway = 'aamarpay';
-                $order->save();
-            }
+        $order = $this->returningOrder($request);
+        if ($order) {
+            GatewayPayment::failed($order, 'aamarpay', 'cancelled');
         }
-
-        Session::forget(['payable_amount', 'aamarpay_tran_id', 'aamarpay_order_id']);
-
         Toastr::error('Payment cancelled by user.', 'Cancelled!');
-        
-        if ($orderId && $order) {
-            $redirectRoute = 'customer.order_success';
-            return redirect()->route($redirectRoute, $orderId);
-        }
-        
-        return redirect()->route('customer.account');
+
+        return $this->backTo($order);
     }
 
     /**

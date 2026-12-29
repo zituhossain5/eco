@@ -567,7 +567,7 @@ Route::group(['prefix'=>'customer','namespace'=>'Frontend', 'middleware' => ['ip
     Route::get('/order-success/{id}', [CustomerController::class, 'order_success'])->name('customer.order_success');
 
    Route::get('/order-track', [CustomerController::class, 'order_track'])->name('customer.order_track');
-    Route::get('/order-track/result', [CustomerController::class, 'order_track_result'])->name('customer.order_track_result');
+    Route::get('/order-track/result', [CustomerController::class, 'order_track_result'])->middleware('throttle:order-track')->name('customer.order_track_result');
 
     // Social auth (Google / Facebook via Laravel Socialite)
     Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])

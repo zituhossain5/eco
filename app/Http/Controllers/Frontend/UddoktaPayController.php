@@ -11,12 +11,14 @@ use App\Models\Payment;
 use App\Models\Customer;
 use App\Models\DigitalDownload; 
 use App\Services\FacebookCapiService;
+use App\Services\GatewayPayment;
+use App\Support\OrderLink;
 use UddoktaPay\LaravelSDK\UddoktaPay;
 use UddoktaPay\LaravelSDK\Requests\CheckoutRequest;
+use UddoktaPay\LaravelSDK\Responses\VerifyResponse;
 use UddoktaPay\LaravelSDK\Exceptions\UddoktaPayException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Session;
 
 class UddoktaPayController extends Controller
 {
@@ -26,6 +28,29 @@ class UddoktaPayController extends Controller
     {
         $this->facebookCapiService = $facebookCapiService;
     }
+
+    /** Null when this store has no UddoktaPay key. */
+    private function gateway(): ?UddoktaPay
+    {
+        [$key, $url] = PaymentGateway::uddoktaPayCredentials();
+
+        return filled($key) && filled($url) ? UddoktaPay::make($key, $url) : null;
+    }
+
+    /** Counts a payment that UddoktaPay's own server confirmed. True when it made the order paid. */
+    private function count(Order $order, VerifyResponse $response): bool
+    {
+        $answer = $response->toArray();
+        // An answer without an amount: the amount was set by us at checkout.
+        $amount = is_numeric($answer['amount'] ?? null) ? (float) $answer['amount'] : GatewayPayment::amountToPay($order);
+        if (! GatewayPayment::received($order, 'uddoktapay', $amount, $response->transactionId(), $response->senderNumber())) {
+            return false;
+        }
+        $this->createDigitalDownloads($order);
+
+        return true;
+    }
+
     /**
      * Redirect user to UddoktaPay checkout page
      */
@@ -44,23 +69,18 @@ class UddoktaPayController extends Controller
         $fullName = $shipping->name ?? 'Customer';
         $email    = 'customer@example.com';
 
-        // ======================================================
-        // 🔥 FIXED: সেশন থেকে এমাউন্ট চেক (এডভান্স বা ফুল)
-        // ======================================================
-        if (Session::has('payable_amount') && Session::get('payable_amount') > 0) {
-            $amount = (float) Session::get('payable_amount');
-        } elseif ($order->customer_payable_amount) {
-            // Reseller order: use customer_payable_amount (includes shipping charge)
-            $amount = (float) $order->customer_payable_amount;
-        } else {
-            // সেশনে না পেলে ডিফল্ট ফুল এমাউন্ট
-            $amount = (float) $order->amount;
+        if (GatewayPayment::isPaid($order)) {
+            return redirect(OrderLink::url($order));
         }
+        $amount = GatewayPayment::amountToPay($order);
 
         Log::info("UddoktaPay checkout for order {$order->id} with amount={$amount}");
 
         // উদ্যোক্তা পে ইনিশিয়ালাইজ
-        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
+        $uddoktapay = $this->gateway();
+        if (! $uddoktapay) {
+            return redirect()->back()->with('error', 'UddoktaPay is not available right now.');
+        }
 
         try {
             $checkoutRequest = CheckoutRequest::make()
@@ -80,12 +100,7 @@ class UddoktaPayController extends Controller
             }
 
             // ✅ gateway info আপডেট (Payment status is still pending)
-            $order->payment_gateway = 'uddoktapay';
-            $order->payment_status  = 'pending';
-            $order->save();
-
-            // সেশন থেকে এমাউন্ট মুছে ফেলছি না, কারণ ভেরিফাই বা ক্যান্সেল হওয়ার পর মুছব
-            // অথবা রিডাইরেক্ট হয়ে গেলে অটোমেটিক পরের স্টেপে হ্যান্ডেল হবে
+            GatewayPayment::started($order, 'uddoktapay');
 
             return redirect($response->paymentURL());
 
@@ -100,7 +115,10 @@ class UddoktaPayController extends Controller
      */
     public function verify(Request $request)
     {
-        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
+        $uddoktapay = $this->gateway();
+        if (! $uddoktapay) {
+            return redirect()->route('customer.account')->with('error', 'UddoktaPay is not available right now.');
+        }
 
         try {
             $response = $uddoktapay->verify($request);
@@ -120,32 +138,8 @@ class UddoktaPayController extends Controller
             }
 
             // ✅ পেমেন্ট সফল
-            if ($response->success()) {
-                $order->payment_status  = 'paid';
-                $order->payment_gateway = 'uddoktapay';
-                $order->save();
-
-                // ✅ Payment Table Update (CRITICAL FIX)
-                // পেমেন্ট সফল হলে amount আপডেট করতে হবে, কারণ ডাটাবেসে এটি ০ ছিল
+            if ($response->success() && $this->count($order, $response)) {
                 $payment = Payment::where('order_id', $order->id)->first();
-                if($payment){
-                    $payment->payment_status = 'paid';
-                    
-                    // সেশন থেকে এমাউন্ট নিয়ে আপডেট
-                    if (Session::has('payable_amount')) {
-                        $payment->amount = Session::get('payable_amount');
-                    } elseif ($order->customer_payable_amount) {
-                        // Reseller order: use customer_payable_amount (includes shipping charge)
-                        $payment->amount = $order->customer_payable_amount;
-                    } else {
-                        // Fallback: use order amount
-                        $payment->amount = $order->amount; 
-                    }
-                    $payment->save();
-                }
-
-                // ⭐ সফল পেমেন্টের পরে ডিজিটাল ডাউনলোড তৈরি
-                $this->createDigitalDownloads($order);
 
                 // Send Facebook Purchase event
                 try {
@@ -199,22 +193,26 @@ class UddoktaPayController extends Controller
                     Log::error('Facebook CAPI setup failed for order ' . $order->id . ': ' . $e->getMessage());
                 }
 
-                // সেশন ক্লিয়ার
-                Session::forget('payable_amount');
-
-                $redirectRoute = 'customer.order_success';
-                return redirect()->route($redirectRoute, $order->id)
+                return redirect(OrderLink::url($order))
                                  ->with('success', 'Payment Successful! Your digital downloads are ready.');
-            } else {
-                // ❌ ব্যর্থ পেমেন্ট
-                $order->payment_status  = 'failed';
-                $order->payment_gateway = 'uddoktapay';
-                $order->save();
-
-                $redirectRoute = 'customer.order_success';
-                return redirect()->route($redirectRoute, $order->id)
-                                 ->with('error', 'Payment Failed!');
             }
+
+            // Counted before (by the background message, or this page opened twice)
+            if (GatewayPayment::isPaid($order)) {
+                return redirect(OrderLink::url($order))->with('success', 'Payment Successful! Your digital downloads are ready.');
+            }
+
+            if ($response->success()) {
+                return redirect(OrderLink::url($order))->with('error', 'Your payment is less than the order total. Please contact us.');
+            }
+
+            // ❌ ব্যর্থ পেমেন্ট
+            if (! $response->pending()) {
+                GatewayPayment::failed($order, 'uddoktapay');
+            }
+
+            return redirect(OrderLink::url($order))
+                             ->with('error', $response->pending() ? 'Your payment is not confirmed yet.' : 'Payment Failed!');
 
         } catch (UddoktaPayException $e) {
             Log::error('UddoktaPay Verify Error: ' . $e->getMessage());
@@ -237,43 +235,38 @@ class UddoktaPayController extends Controller
      */
     public function ipn(Request $request)
     {
-        $uddoktapay = UddoktaPay::make(...PaymentGateway::uddoktaPayCredentials());
-        $response   = $uddoktapay->ipn($request);
+        // The library's own ipn() cannot be used: it hands verify() a text instead of the request and always fails.
+        $uddoktapay = $this->gateway();
+        $key = (string) PaymentGateway::uddoktaPayCredentials()[0];
+        if (! $uddoktapay || ! hash_equals($key, (string) $request->header('RT-UDDOKTAPAY-API-KEY'))) {
+            Log::warning('UddoktaPay IPN refused: missing or wrong key', ['ip' => $request->ip()]);
 
-        if ($response->success()) {
-            $metadata = $response->metadata();
-
-            // Reseller wallet deposits were removed (Phase 1b); a late IPN for one is not an order.
-            if (($metadata['payment_type'] ?? null) === 'deposit') {
-                Log::warning('UddoktaPay IPN for a removed reseller deposit ignored.', ['deposit_id' => $metadata['deposit_id'] ?? null]);
-                return response()->json(['received' => true]);
-            }
-
-            $order_id = $metadata['order_id'] ?? null;
-            $order    = Order::where('id', $order_id)->first();
-
-            if ($order && $order->payment_status != 'paid') {
-                $order->payment_status  = 'paid';
-                $order->payment_gateway = 'uddoktapay';
-                $order->save();
-
-                // ✅ Payment update in IPN as well
-                $payment = Payment::where('order_id', $order->id)->first();
-                if($payment){
-                    $payment->payment_status = 'paid';
-                    // IPN রেসপন্সে এমাউন্ট থাকে, সেটা ব্যবহার করা বেটার
-                    // $payment->amount = $request->amount; // (Check IPN payload structure)
-                    $payment->save();
-                }
-
-                // ⭐ IPN দিয়েও যদি প্রথমবার paid হয় → তখনও ডিজিটাল ডাউনলোড তৈরি
-                $this->createDigitalDownloads($order);
-
-                Log::info("Order #{$order_id} marked as paid via IPN and digital downloads created.");
-            }
-        } else {
-            Log::warning('UddoktaPay IPN Failed or Invalid');
+            return response()->json(['received' => false], 403);
         }
+
+        try {
+            // Only the invoice number is taken from the message; the rest is asked from UddoktaPay.
+            $response = $uddoktapay->verify($request);
+        } catch (UddoktaPayException $e) {
+            Log::error('UddoktaPay IPN Error: ' . $e->getMessage());
+
+            return response()->json(['received' => false], 502);
+        }
+        $metadata = $response->metadata();
+
+        // Reseller wallet deposits were removed (Phase 1b); a late IPN for one is not an order.
+        if (($metadata['payment_type'] ?? null) === 'deposit') {
+            Log::warning('UddoktaPay IPN for a removed reseller deposit ignored.', ['deposit_id' => $metadata['deposit_id'] ?? null]);
+
+            return response()->json(['received' => true]);
+        }
+
+        $order = $response->success() ? Order::find($metadata['order_id'] ?? null) : null;
+        if ($order && $this->count($order, $response)) {
+            Log::info("Order #{$order->id} marked as paid via IPN and digital downloads created.");
+        }
+
+        return response()->json(['received' => true]);
     }
 
     // =====================================

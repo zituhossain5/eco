@@ -280,8 +280,13 @@
                                 <div class="info-icon"><i class="fas fa-user"></i></div>
                                 <div class="info-content">
                                     <h6>Customer Details</h6>
+                                    @if($showPersonal)
                                     <p>{{ $value->shipping->name ?? 'Guest' }}</p>
                                     <small>{{ $value->shipping->phone ?? $value->shipping_phone }}</small>
+                                    @else
+                                    <p>{{ Str::mask($value->shipping->name ?? 'Guest', '*', 1) }}</p>
+                                    <small>{{ Str::mask((string) ($value->shipping->phone ?? $value->shipping_phone), '*', 3, -2) }}</small>
+                                    @endif
                                 </div>
                             </div>
                             <div class="info-box">
@@ -289,7 +294,7 @@
                                 <div class="info-content">
                                     <h6>Delivery Address</h6>
                                     <p>{{ $value->shipping->area ?? 'General' }}</p>
-                                    <small>{{ Str::limit($value->shipping->address ?? '', 35) }}</small>
+                                    <small>{{ $showPersonal ? Str::limit($value->shipping->address ?? '', 35) : 'Enter both your invoice number and mobile number to see the full details.' }}</small>
                                 </div>
                             </div>
                             <div class="info-box">
