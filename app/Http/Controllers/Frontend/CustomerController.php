@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Brian2694\Toastr\Facades\Toastr;
 use Intervention\Image\Facades\Image;
 use App\Models\Customer;
+use App\Models\User;
+use App\Platform\Activity;
 use App\Models\District;
 use App\Models\Order;
 use App\Models\OrderDetails;
@@ -150,17 +152,22 @@ class CustomerController extends Controller
             $user = Auth::guard('admin')->user();
 
             if ($user->hasRole('admin')) {
+                app(Activity::class)->inStore('staff.login', $user->email);
                 Toastr::success('You are login successfully', 'success!');
                 return redirect()->route('admin.dashboard');
             }
 
             // Any other role (old vendor/reseller accounts included) -> logout and show error
             Auth::guard('admin')->logout();
+            app(Activity::class)->inStore('staff.login_failed', $user->email);
             Toastr::error('Role not allowed for this login path', 'Error');
             return redirect()->back();
         }
 
-        // Failed
+        // Failed. A customer's own mistake is not for the staff log.
+        if ($adminCredentials && User::where('email', $login)->exists()) {
+            app(Activity::class)->inStore('staff.login_failed', $login);
+        }
         Toastr::error('Opps! your credentials are wrong', 'Error');
         return redirect()->back()->withInput($request->only('login'));
     }

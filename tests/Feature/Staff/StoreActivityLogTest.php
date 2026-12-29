@@ -57,6 +57,26 @@ class StoreActivityLogTest extends TestCase
         $this->assertStringNotContainsString('secret-pass', ActivityLog::all()->toJson());
     }
 
+    /** The login form of the shop checks staff passwords too. It lets in only a role spelled "admin". */
+    public function test_staff_logins_on_the_customer_form(): void
+    {
+        $signIn = fn (string $login, string $password) => $this->from(self::A.'/customer/login')->post(self::A.'/customer/signin', ['login' => $login, 'password' => $password]);
+        $count = ActivityLog::count();
+        $signIn('customer@shop.test', 'secret-pass');
+        $this->assertSame($count, ActivityLog::count(), 'not a staff account');
+
+        $signIn($this->owner->email, 'wrong-one');
+        $this->assertSame(['staff.login_failed', $this->owner->email], [$this->lastLog()->action, $this->lastLog()->subject]);
+
+        $count = ActivityLog::count();
+        $signIn($this->owner->email, 'secret-pass')->assertRedirect(self::A.'/customer/login');
+        $this->assertSame([$count + 1, 'staff.login_failed'], [ActivityLog::count(), $this->lastLog()->action]);
+
+        $this->onStore('a', fn () => Role::findByName('Admin', 'admin')->update(['name' => 'admin']));
+        $signIn($this->owner->email, 'secret-pass')->assertRedirect(self::A.'/admin/dashboard');
+        $this->assertSame(['staff.login', $this->owner->id], [$this->lastLog()->action, $this->lastLog()->actor_id]);
+    }
+
     public function test_roles_made_changed_and_deleted(): void
     {
         $this->asOwner()->post(self::A.'/admin/roles/save', ['name' => 'Packer', 'permission' => ['orders.view', 'products.view']])->assertSessionHasNoErrors();
