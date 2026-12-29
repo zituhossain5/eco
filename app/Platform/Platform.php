@@ -14,10 +14,16 @@ class Platform
         return config('platform.enabled') ? null : $value;
     }
 
-    /** The Google and Facebook login apps in .env belong to the store from before the platform (no storage_key). */
-    public static function hasSocialLogin(): bool
+    /** Eco Earth BD, the store from before the platform (no storage_key), or the site running as one store. */
+    public static function isOriginalStore(): bool
     {
         return ! config('platform.enabled') || app(MerchantContext::class)->current()?->storage_key === null;
+    }
+
+    /** The Google and Facebook login apps in .env belong to the original store. */
+    public static function hasSocialLogin(): bool
+    {
+        return self::isOriginalStore();
     }
 
     /** The address of the system admin panel, or null while there is none. */

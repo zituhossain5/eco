@@ -698,7 +698,8 @@
     @endforeach
 @endif
 
-{{-- WHY CHOOSE BILAI GHOR SECTION --}}
+{{-- WHY CHOOSE ECO EARTH BD: its own texts and photos, so not shown in other stores --}}
+@if(\App\Platform\Platform::isOriginalStore())
 <section class="bilai-why-section">
     <div class="container">
         <div class="bilai-why-card" style="background-image: url('{{ asset('public/frontEnd/images/sliderContent.png') }}');">
@@ -751,6 +752,7 @@
         </div>
     </div>
 </section>
+@endif
 
 {{-- HOMEPAGE ADS 2 --}}
 <section class="bilai-home-banner">

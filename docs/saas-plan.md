@@ -919,4 +919,16 @@ The backup files of the platform and the demo store were put back into an empty 
 ### Known limits
 
 - Pictures and `.env` are not in the Google Drive backups.
-- The home page still says "Why Choose Eco Earth BD ?" with texts about spices in **every** store. Change this before the second store opens.
+- Other stores have no "Why Choose" section on their home page, and no screen to write one.
+
+### Added later the same day
+
+- **"Why Choose Eco Earth BD ?"**, with its texts about spices and its two photos, is now only on the home page of Eco Earth BD. The owner agreed.
+- The owner pushed and deployed the security update 2dcb60e. Server: PHP 8.2.36, Laravel 12.48.1, `fileinfo` on, `/bin/mysqldump`, cPanel terminal works. Seen from outside: `/customer/order-success/1` goes to tracking, `/password/reset` and `/register` are "not found", `/admin/forgot-password` opens.
+- `mamunshaque.com` is on the same server as the shop. `admin.mamunshaque.com` and `ecoearth.mamunshaque.com` do not exist yet.
+
+```
+Tests: 646, Assertions: 5039
+Failing: 74, the same 74 as before Phase 1. New failures: none
+Blade check: 452 views, 0 with errors
+```

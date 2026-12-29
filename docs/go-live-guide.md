@@ -34,7 +34,7 @@ Do not start until every line is ticked.
   - `SESSION_DOMAIN` is empty or not there. With `ecoearthbd.com` in it nobody could log in to the panel.
   - `APP_KEY` is also saved somewhere outside the server. **It must never change.** Payment, courier and SMS keys and the two-step logins cannot be read without it.
 - [ ] **Two people for the panel**, each with Google or Microsoft Authenticator on their phone, so that one lost phone never locks you out.
-- [ ] **The code is on GitHub.** `saas/before-second-store` contains Phase 6 and all earlier phases, so only this branch is merged. On your computer:
+- [ ] **The code is on GitHub.** Do this last, on the day itself: until then `master` stays free for a small urgent fix of the live site. `saas/before-second-store` contains Phase 6 and all earlier phases, so only this branch is merged. On your computer:
   ```
   git checkout master
   git merge --no-ff saas/before-second-store
