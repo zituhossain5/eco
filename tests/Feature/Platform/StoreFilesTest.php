@@ -234,6 +234,7 @@ class StoreFilesTest extends TestCase
         'Support/StoreFiles.php', 'Support/ImageUpload.php', 'Support/WebpVariant.php', 'Support/CategoryImage.php', 'Support/UserProfileImage.php',
         'Http/Controllers/Admin/GeneralSettingController.php', 'Http/Controllers/Admin/BackupController.php', 'Http/Controllers/Admin/ProductImportController.php',
         'Services/BackupEncryptionService.php', 'Services/DatabaseBackupService.php', 'Services/DriveBackupRunner.php', 'Services/SitemapService.php',
+        'Console/Commands/Platform/StoreSnapshot.php',
     ];
 
     private Blog $blog;
