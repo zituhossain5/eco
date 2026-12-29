@@ -50,6 +50,20 @@ class Overview
         return SubscriptionPayment::where('status', 'pending')->count();
     }
 
+    /** @return list<array{name: string, saved: ?Carbon, late: bool, problem: ?string}> the last backup of every database; the job runs once a day */
+    public function backups(): array
+    {
+        return array_map(function (BackupTarget $target) {
+            $saved = $target->lastLog('success')?->completed_at;
+            $failed = $target->lastLog('failed');
+
+            return [
+                'name' => $target->name, 'saved' => $saved, 'late' => $saved === null || $saved->lt(now()->subHours(36)),
+                'problem' => $failed && ($saved === null || $failed->completed_at?->gt($saved)) ? $failed->error_message : null,
+            ];
+        }, BackupTarget::all());
+    }
+
     private function statuses(): Collection
     {
         return $this->statuses ??= collect(StoreStatus::ofAll(Merchant::orderBy('name')->get()));

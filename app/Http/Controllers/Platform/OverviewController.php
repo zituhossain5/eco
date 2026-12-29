@@ -18,6 +18,7 @@ class OverviewController extends PanelController
             'income' => $payments ? $overview->income() : null,
             'waiting' => $payments ? $overview->waitingPayments() : 0,
             'labels' => StoreController::FILTERS,
+            'backups' => $this->me()->isAdmin() ? rescue(fn () => $overview->backups()) : null, // read from a store's database
         ]);
     }
 }

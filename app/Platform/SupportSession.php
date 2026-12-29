@@ -39,7 +39,7 @@ class SupportSession
     private const OPEN_FOR_ADMIN = ['staff.edit', 'roles.create', 'roles.edit', 'roles.delete'];
 
     /** Closed whatever permission they need. */
-    private const CLOSED_ROUTES = ['change_password', 'new_password', 'admin.subscription.pay', 'users.link'];
+    private const CLOSED_ROUTES = ['change_password', 'new_password', 'admin.subscription.pay', 'users.link', 'admin.backups.database'];
 
     /** Form fields that set a password or a key, on pages that are open otherwise. */
     private const SECRET_FIELDS = '/password|passwd|secret|access_token|refresh_token|api_?key|api_?token/i';
@@ -139,6 +139,15 @@ class SupportSession
     public function isByAdmin(): bool
     {
         return (bool) $this->current()?->platformUser->isAdmin();
+    }
+
+    /**
+     * The Google Drive connection for the backups of all databases is kept in the store from before
+     * the platform, so there a system admin can connect it again.
+     */
+    public function opensBackups(): bool
+    {
+        return $this->merchants->current()?->storage_key === null && $this->isByAdmin();
     }
 
     public function closesRoute(?string $route): bool

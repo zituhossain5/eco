@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BackupLog;
 use App\Models\GoogleDriveBackupConnection;
 use App\Models\User;
+use App\Platform\BackupTarget;
 use App\Services\BackupEncryptionService;
 use App\Services\DatabaseBackupService;
 use App\Services\DriveBackupRunner;
@@ -40,14 +41,14 @@ class DriveBackupTest extends TestCase
     {
         $backup = $this->fakeBackup();
         $dump = Mockery::mock(DatabaseBackupService::class);
-        $dump->shouldReceive('generate')->once()->with(true)->andReturn($backup);
+        $dump->shouldReceive('generate')->once()->with(true, Mockery::type(BackupTarget::class))->andReturn($backup);
         $this->app->instance(DatabaseBackupService::class, $dump);
         $drive = Mockery::mock(GoogleDriveBackupService::class);
         $drive->shouldReceive('configured')->once()->andReturn(true);
         $drive->shouldReceive('checkAccess')->once();
         $drive->shouldReceive('uploadAndVerify')->once()->with($backup['path'], $backup['filename'], $backup['size'])
             ->andReturn(['id' => 'drive-file-123', 'size' => $backup['size'], 'created_at' => now()->toIso8601String()]);
-        $drive->shouldReceive('pruneOldBackups')->once()->with(14, 'drive-file-123')->andReturn(2);
+        $drive->shouldReceive('pruneOldBackups')->once()->with(14, 'drive-file-123', ['bilaighor-db'])->andReturn(2);
         $this->app->instance(GoogleDriveBackupService::class, $drive);
 
         try {
@@ -63,7 +64,7 @@ class DriveBackupTest extends TestCase
     public function test_failed_dump_never_uploads(): void
     {
         $dump = Mockery::mock(DatabaseBackupService::class);
-        $dump->shouldReceive('generate')->once()->with(true)->andThrow(new \RuntimeException('dump secret'));
+        $dump->shouldReceive('generate')->once()->with(true, Mockery::type(BackupTarget::class))->andThrow(new \RuntimeException('dump secret'));
         $this->app->instance(DatabaseBackupService::class, $dump);
         $drive = Mockery::mock(GoogleDriveBackupService::class);
         $drive->shouldReceive('configured')->once()->andReturn(true);
@@ -112,7 +113,7 @@ class DriveBackupTest extends TestCase
     {
         $backup = $this->fakeBackup();
         $dump = Mockery::mock(DatabaseBackupService::class);
-        $dump->shouldReceive('generate')->once()->with(true)->andReturn($backup);
+        $dump->shouldReceive('generate')->once()->with(true, Mockery::type(BackupTarget::class))->andReturn($backup);
         $this->app->instance(DatabaseBackupService::class, $dump);
         $drive = Mockery::mock(GoogleDriveBackupService::class);
         $drive->shouldReceive('configured')->once()->andReturn(true);
@@ -161,7 +162,7 @@ class DriveBackupTest extends TestCase
     {
         $backup = $this->fakeBackup();
         $dump = Mockery::mock(DatabaseBackupService::class);
-        $dump->shouldReceive('generate')->once()->with(true)->andReturn($backup);
+        $dump->shouldReceive('generate')->once()->with(true, Mockery::type(BackupTarget::class))->andReturn($backup);
         $this->app->instance(DatabaseBackupService::class, $dump);
         $drive = Mockery::mock(GoogleDriveBackupService::class);
         $drive->shouldReceive('configured')->once()->andReturn(true);
@@ -214,7 +215,7 @@ class DriveBackupTest extends TestCase
         config()->set('backups.encryption.enabled', true);
         config()->set('backups.encryption.key', 'base64:'.base64_encode(random_bytes(32)));
         $dump = Mockery::mock(DatabaseBackupService::class);
-        $dump->shouldReceive('generate')->once()->with(true)->andReturn($backup);
+        $dump->shouldReceive('generate')->once()->with(true, Mockery::type(BackupTarget::class))->andReturn($backup);
         $this->app->instance(DatabaseBackupService::class, $dump);
         $encryptedPath = null;
         $drive = Mockery::mock(GoogleDriveBackupService::class);
@@ -258,6 +259,8 @@ class DriveBackupTest extends TestCase
                 $make('unrelated-file', 'notes.txt', $old),
                 $make('unmarked-file', 'bilaighor-db-2026-10-01-02-00-00.sql.gz', $old, false),
                 $make('recent-file', 'bilaighor-db-2026-11-02-02-00-00.sql.gz', $recent),
+                $make('other-store', 'store-2-demo-db-2026-10-01-02-00-00.sql.gz', $old),
+                $make('platform', 'platform-db-2026-10-01-02-00-00.sql.gz', $old),
             ]], 200),
         ]);
         $this->assertSame(1, $service->pruneOldBackups(14));
@@ -536,7 +539,7 @@ class DriveBackupTest extends TestCase
         $this->connection(token: 'expired-token', expires: now()->subMinute());
         $backup = $this->fakeBackup();
         $dump = Mockery::mock(DatabaseBackupService::class);
-        $dump->shouldReceive('generate')->once()->with(true)->andReturn($backup);
+        $dump->shouldReceive('generate')->once()->with(true, Mockery::type(BackupTarget::class))->andReturn($backup);
         $this->app->instance(DatabaseBackupService::class, $dump);
         $metadata = [
             'id' => 'uploaded-file', 'name' => $backup['filename'],

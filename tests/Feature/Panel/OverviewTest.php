@@ -37,7 +37,8 @@ class OverviewTest extends TestCase
         $this->period($this->store('Blocked', 'suspended'), '2026-01-01', '2026-12-31');
 
         $this->assertSame(['active' => 1, 'expiring' => 1, 'grace' => 1, 'expired' => 1, 'suspended' => 1, 'scheduled' => 1], app(Overview::class)->counts());
-        $this->onPanel($this->systemUser())->get($this->panel(''))->assertOk()->assertSee('Soon')->assertSee('Late')->assertDontSee('Blocked');
+        $page = $this->onPanel($this->systemUser())->get($this->panel(''))->assertOk()->assertSee('Soon')->assertSee('Late')->getContent();
+        $this->assertStringNotContainsString('Blocked', explode('<h2 class="h5 mt-0">Backups</h2>', $page)[0], 'only the list of backups names a suspended store');
     }
 
     public function test_income_is_approved_money_by_the_day_it_was_approved_in_bangladesh(): void

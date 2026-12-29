@@ -31,6 +31,7 @@
     <div class="card mb-4" style="background:var(--bilai-surface,#fffdf8);border:1px solid var(--bilai-border,#ead8be)">
         <div class="card-body">
             <h4 class="mb-3">Google Drive Backup</h4>
+            @if(config('platform.enabled'))<p>Saves the platform and every store, each in its own file.</p>@endif
             <dl class="row mb-3">
                 <dt class="col-sm-4">Connection</dt><dd class="col-sm-8">{{ $driveConnection?->isConnected() ? 'Connected' : ($driveConnection?->requires_reauth ? 'Reconnect required' : 'Not connected') }}</dd>
                 <dt class="col-sm-4">Google account</dt><dd class="col-sm-8">{{ $driveConnection?->google_email ?? 'Not connected' }}</dd>

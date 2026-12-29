@@ -83,7 +83,7 @@ class AccessControl
             return false;
         }
         if (PermissionCatalog::isSystem($permission)) {
-            return ! config('platform.enabled');
+            return ! config('platform.enabled') || ($permission === 'system.backups' && $this->support->opensBackups());
         }
 
         if (($override = $this->storeOverrides()[$permission] ?? null) !== null) {

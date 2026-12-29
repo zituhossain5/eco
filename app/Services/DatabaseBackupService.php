@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Platform\BackupTarget;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -26,10 +27,13 @@ class DatabaseBackupService
         return is_dir($directory) ? $this->removeStaleTemporaryFiles($directory, true) : 0;
     }
 
-    /** @return array{path: string, filename: string, size: int} */
-    public function generate(bool $forDrive = false): array
+    /**
+     * @param  ?BackupTarget  $target  another database than the current one
+     * @return array{path: string, filename: string, size: int}
+     */
+    public function generate(bool $forDrive = false, ?BackupTarget $target = null): array
     {
-        $connection = DB::connection();
+        $connection = DB::connection($target?->connection);
         if ($connection->getDriverName() !== 'mysql') {
             throw new RuntimeException('Unsupported database driver');
         }
@@ -50,7 +54,7 @@ class DatabaseBackupService
         $nonce = Str::random(20);
         $credentials = $directory.'/'.$nonce.'.cnf';
         $plainSql = $directory.'/'.$nonce.'.sql';
-        $filename = 'bilaighor-db-'.now()->format('Y-m-d-H-i-s').'.sql.gz';
+        $filename = $target?->fileName() ?? BackupTarget::OLD_NAME.'-'.now()->format('Y-m-d-H-i-s').'.sql.gz';
         $compressed = $directory.'/'.$nonce.'-'.$filename;
         $completed = false;
 
@@ -80,7 +84,7 @@ class DatabaseBackupService
                 '--routines', '--triggers', '--events', '--no-tablespaces',
                 '--default-character-set=utf8mb4',
                 '--result-file='.$plainSql,
-                '--', $this->databaseName(),
+                '--', (string) $connection->getDatabaseName(),
             ]);
             $process->setTimeout(600);
             $process->run();
@@ -139,7 +143,7 @@ class DatabaseBackupService
     {
         $removed = 0;
         foreach (scandir($directory) ?: [] as $name) {
-            if (! preg_match('/^[A-Za-z0-9]{20}(?:\\.cnf|\\.sql|-bilaighor-db-\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-\\d{2}\\.sql\\.gz(?:\\.enc)?)$/', $name)) {
+            if (! preg_match('/^[A-Za-z0-9]{20}(?:\\.cnf|\\.sql|-(?:bilaighor|platform|store-\\d+-[a-z0-9-]+)-db-\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-\\d{2}\\.sql\\.gz(?:\\.enc)?)$/', $name)) {
                 continue;
             }
             $path = $directory.'/'.$name;

@@ -749,9 +749,6 @@
             <x-picture src="public/frontEnd/images/bottomBanner1.jpeg" alt="" width="700" height="463" decoding="async" loading="lazy" />
             <x-picture src="public/frontEnd/images/bottomBanner2.jpeg" alt="" width="700" height="463" decoding="async" loading="lazy" />
         </div>
-        <!-- <div class="bilai-why-cta">
-            <a href="#" class="bilai-why-btn">Visit Our Bilai Para &rarr;</a>
-        </div> -->
     </div>
 </section>
 

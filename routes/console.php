@@ -41,7 +41,7 @@ try {
 
 // Multi-store platform: per-store jobs run once for each store (merchants:run), on that store's
 // database and settings; "--open" leaves out locked stores (their shop is closed). The courier frequency below still comes from the .env database's
-// cron_job_settings for every store; backups stay on the .env database (Eco Earth BD) for now.
+// cron_job_settings for every store; the backup job saves every database by itself.
 $perStore = fn (string $command, string $options = ''): string => config('platform.enabled') ? 'merchants:run "'.$command.'"'.$options : $command;
 
 // Daily sitemap rebuild; model saves also rebuild it (App\Observers\SitemapObserver).

@@ -55,6 +55,31 @@
 </div>
 @endif
 
+@if($backups !== null)
+<div class="card">
+    <div class="card-body">
+        <h2 class="h5 mt-0">Backups</h2>
+        @unless(config('backups.drive.enabled'))
+        <div class="alert alert-warning">Automatic backup is off. Set GOOGLE_DRIVE_BACKUP_ENABLED=true on the server.</div>
+        @endunless
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Database</th><th>State</th><th>Last saved in Google Drive</th></tr></thead>
+                <tbody>
+                    @foreach($backups as $backup)
+                    <tr data-backup>
+                        <td>{{ $backup['name'] }}</td>
+                        <td><span class="badge {{ $backup['late'] ? 'bg-danger' : 'bg-success' }}">{{ $backup['saved'] ? ($backup['late'] ? 'Late' : 'Saved') : 'Never saved' }}</span></td>
+                        <td>{{ $backup['saved'] ? $backup['saved']->copy()->timezone(config('platform.timezone'))->format('d M Y, h:i A') : '—' }}@if($backup['problem'])<br><small class="text-danger">Last try failed: {{ $backup['problem'] }}</small>@endif</td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@endif
+
 @if(! $counts && ! $income)
 <p class="text-muted">Choose a page from the menu. A system admin decides what you can see.</p>
 @endif

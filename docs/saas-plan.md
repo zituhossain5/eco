@@ -13,7 +13,8 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 3 Subscription and lock | done, checked by the owner (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
 | 4 System admin panel | done, checked by the owner (§16) | `saas/phase-4` (from `saas/phase-3`) | `docs/superpowers/plans/2026-12-28-saas-phase-4-system-admin-panel.md` |
 | 5 Merchant staff screens | done, the owner gave the go-ahead for Phase 6 (§17) | `saas/phase-5` (from `saas/phase-4`) | `docs/superpowers/plans/2026-12-29-saas-phase-5-merchant-staff-screens.md` |
-| 6 Final check | done, waiting for the owner's check (§18, [go-live guide](go-live-guide.md)) | `saas/phase-6` (from `saas/phase-5`) | `docs/superpowers/plans/2026-12-29-saas-phase-6-final-check.md` |
+| 6 Final check | done, checked by the owner (§18, [go-live guide](go-live-guide.md)) | `saas/phase-6` (from `saas/phase-5`) | `docs/superpowers/plans/2026-12-29-saas-phase-6-final-check.md` |
+| After 6: all backups, "Bilai Para" | done, waiting for the owner's check (§19). **Go live with this branch** | `saas/before-second-store` (from `saas/phase-6`) | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
 
@@ -878,3 +879,44 @@ I walked through the demo store in Chrome: picture upload, cart, checkout, order
 - Calls to the SMS and courier companies do not check the other side's certificate.
 - Staff who may edit pages can put any HTML in them.
 - The staff "forgot password" form tells whether an email address exists.
+
+---
+
+## 19. After Phase 6: live-site fix, all backups, "Bilai Para" (2026-12-29)
+
+### Small security update on `master` (commit 2dcb60e, no SaaS code, no database change)
+
+The fixes of §18 that the live site needs now, on the old code: order pages, tracking, bKash, aamarPay, UddoktaPay, Steadfast, unfinished orders, limits on tries, safe file endings and the old password pages.
+
+**Also found and fixed there:** the old mobile app address `/api/v1/mobile/orders/track/<invoice number>` gave everybody the full name, phone and address of a customer. §18 missed it, because the SaaS branches no longer have the app addresses. Now it needs the phone number too, and tries are limited, also for the app login.
+
+```
+master before:   Tests: 275, Assertions: 1315, failing: 78
+with the update: Tests: 306, Assertions: 1460, failing: the same 78
+```
+
+It was also tried in Chrome on a copy of the shop with the live table layout: cart, checkout, order page, tracking.
+
+### Branch `saas/before-second-store` (from `saas/phase-6`, which stays as it is)
+
+This is now the branch to go live with; the guide says so. It contains the update of `master`. No database change.
+
+- **Backups of all databases.** The nightly Google Drive backup saves the platform and every store, also closed ones, each in its own file. If one fails, the others are still saved, the command says which one failed, and the older copies of the failed one are kept.
+- **Panel → Overview → Backups** shows a system admin when each database was saved last. "Late" means more than 36 hours ago.
+- **The Google Drive page** was closed to everybody once the platform is on, so a lost connection could not be repaired. A system admin can now open it through "Log in as merchant" on Eco Earth BD. System staff and store owners cannot, and the download button stays closed during a visit.
+- **"Bilai Para"** is gone from the footer of every store. The home page button was already hidden inside the page's code (§18 called it visible, which was wrong); that is removed too.
+
+```
+Tests: 645, Assertions: 5017
+Failing: 74, the same 74 as before Phase 1. New failures: none
+Blade check: 452 views, 0 with errors
+```
+
+In the full run (six parts at the same time) one more test failed: `StoreFilesTest::test_everything_uploaded_in_a_store_lands_in_its_folder`. A banner test in another part had put two pictures in the same upload folder at that moment. That part was run again alone and the test passed.
+
+The backup files of the platform and the demo store were put back into an empty database: every table was the same. The upload itself was imitated; nothing was sent to Google.
+
+### Known limits
+
+- Pictures and `.env` are not in the Google Drive backups.
+- The home page still says "Why Choose Eco Earth BD ?" with texts about spices in **every** store. Change this before the second store opens.

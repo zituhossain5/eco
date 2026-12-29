@@ -27,16 +27,17 @@ Do not start until every line is ticked.
 - [ ] **Web addresses.** In cPanel → Domains, `admin.mamunshaque.com` and `ecoearth.mamunshaque.com` (or `*.mamunshaque.com`) exist and use the **same folder** as the shop, `public_html/eco`. In SSL/TLS Status each has a valid certificate.
 - [ ] **Platform database.** cPanel → MySQL Databases → create `<prefix>_platform` and add the site's database user to it with ALL PRIVILEGES.
 - [ ] **Main admin account.** In phpMyAdmin → `<eco database>` → `users`, row 1 (your main admin) has `status` = 1, and so does everybody who must keep working. From now on 0 means "cannot log in".
-- [ ] **Google Drive backup is connected** and one backup has worked. After the move store owners cannot open the Backups page any more.
+- [ ] **Google Drive backup works.** Site Settings → Backup Management: "Connection: Connected", "mysqldump status: Available", and "Last successful upload" is from last night. If not, set it up first (`GOOGLE_DRIVE_DATABASE_BACKUPS.md`).
+- [ ] **New return address for Google.** After the move this page is opened from the panel, on another address. In the Google Cloud console → Credentials → your OAuth client → Authorized redirect URIs, add `https://ecoearth.mamunshaque.com/admin/backups/google/callback`. Check that the app is "In production" there; in "Testing" Google ends the connection after 7 days.
 - [ ] **In the live `.env`:**
   - `APP_DEBUG=false` and `APP_ENV=production`.
   - `SESSION_DOMAIN` is empty or not there. With `ecoearthbd.com` in it nobody could log in to the panel.
   - `APP_KEY` is also saved somewhere outside the server. **It must never change.** Payment, courier and SMS keys and the two-step logins cannot be read without it.
 - [ ] **Two people for the panel**, each with Google or Microsoft Authenticator on their phone, so that one lost phone never locks you out.
-- [ ] **The code is on GitHub.** `saas/phase-6` contains all earlier phases, so only this branch is merged. On your computer:
+- [ ] **The code is on GitHub.** `saas/before-second-store` contains Phase 6 and all earlier phases, so only this branch is merged. On your computer:
   ```
   git checkout master
-  git merge --no-ff saas/phase-6
+  git merge --no-ff saas/before-second-store
   git push origin master
   ```
   Pushing changes nothing on the live site yet.
@@ -68,6 +69,9 @@ Now the backup. It is taken **after** closing, so no order is missing in it.
    PLATFORM_ENABLED=false
    PLATFORM_DOMAIN=mamunshaque.com
    PLATFORM_DB_DATABASE=<prefix>_platform
+
+   # Change the line that is already there
+   GOOGLE_DRIVE_REDIRECT_URI=https://ecoearth.mamunshaque.com/admin/backups/google/callback
 
    # The mail account of your company, for reminders and password links
    PLATFORM_MAIL_HOST=
@@ -156,6 +160,7 @@ rm storage/app/before.json
 - [ ] If you use bKash, aamarPay or UddoktaPay: pay one small order. It becomes "paid" by itself.
 - [ ] `https://admin.mamunshaque.com`: log in, set up the code on your phone and **keep the recovery codes on paper**. Then add the second system admin.
 - [ ] In the panel: Settings → payment numbers and support contact. Stores → Eco Earth BD shows the right end date.
+- [ ] **Backups of all databases:** over SSH `php artisan backup:database-to-drive`. It must say "saved" for Platform and for Eco Earth BD, and the panel's Overview shows both as "Saved".
 - [ ] `https://ecoearthbd.com/system/login` and `https://ecoearthbd.com/register` show "not found".
 - [ ] Send one parcel by courier. Its status changes by itself within the next hour.
 - [ ] Log in as one ordinary staff member. They see only their own menus.
@@ -165,7 +170,10 @@ The cron line in cPanel (`schedule:run`, every minute) stays as it is.
 ## 6. The first week
 
 - Look once a day at the Orders page and at `storage/logs/laravel.log`.
-- **Backups: the automatic Google Drive backup holds only the Eco Earth BD database.** It does not hold the platform database (subscriptions, payments, activity log) or any other store. Switch on your hosting company's daily backup of all databases, or export `<prefix>_platform` once a week in phpMyAdmin.
+- **Backups.** Every night at 02:00 the platform and every store are saved in Google Drive, each in its own file: `platform-db-…`, `store-1-ecoearth-db-…`. Look at Backups on the panel's Overview once a week: every line must be green. "Late" means nothing was saved for 36 hours.
+- If Google asks to connect again: panel → Stores → Eco Earth BD → Log in as merchant → Site Settings → Backup Management. Only a system admin can open that page.
+- **Pictures are not in these backups**, and neither is `.env`. Keep your hosting company's backup of the files switched on, and keep `APP_KEY` safe: without it the saved keys inside a backup cannot be read.
+- To use a backup: download the file from Google Drive, make a new empty database, import the file there in phpMyAdmin and look at it before you replace anything.
 - Keep the backup from section 2 for at least three months.
 
 ## 7. Going back
@@ -213,7 +221,7 @@ Only after Eco Earth BD has run well for some days.
 5. For couriers: each store has its own web address and secret, shown in its courier settings. For Steadfast the store **must save a token**.
 6. "Continue with Google" and "Facebook" do not appear in new stores, because the login keys belong to Eco Earth BD.
 7. Its pictures are kept in `public/uploads/stores/<short name>/`.
-8. Add the new database to your backups (section 6).
+8. The new database is in the backup from the next night on. Check it: `php artisan backup:database-to-drive` must say "saved" for the new store.
 
 Check for every new store: open a product of store 1 on the address of store 2 (must be "not found"), and log in to store 2 with a store 1 account (must be refused).
 
