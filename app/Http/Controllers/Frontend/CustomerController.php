@@ -23,6 +23,7 @@ use App\Models\DeliveryDivision;
 use App\Support\DeliveryLocation;
 use App\Support\OrderLink;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use App\Models\SmsGateway;
 use App\Helpers\SmsHelper;
 use App\Models\Contact;
@@ -86,8 +87,9 @@ class CustomerController extends Controller
         $review->status     = 'pending';
 
         if ($request->hasFile('image')) {
-            $name = SafeUpload::move($request->file('image'), public_path('review_images'), 'review_', ['jpg', 'png', 'webp'], 'image');
-            $review->image = 'public/review_images/' . $name;
+            $folder = StoreFiles::folder('review_images');
+            $name = SafeUpload::move($request->file('image'), public_path($folder), 'review_', ['jpg', 'png', 'webp'], 'image');
+            $review->image = 'public/' . $folder . '/' . $name;
         }
 
         $review->save();
@@ -1252,14 +1254,7 @@ public function order_save(Request $request)
         $image = $request->file('image');
         if($image){
             try {
-                // Delete old image if exists. Stored paths are web paths ("public/uploads/...")
-                // while public_path() already points at the public/ directory — strip the prefix.
-                if ($update_data->image) {
-                    $oldImagePath = public_path(preg_replace('#^public/#', '', $update_data->image));
-                    if (file_exists($oldImagePath)) {
-                        @unlink($oldImagePath);
-                    }
-                }
+                StoreFiles::delete($update_data->image);
 
                 // Slug the base name only: Str::slug() strips the dot, so slugging the whole
                 // filename produced extension-less files ("photojpg") that browsers won't render.
@@ -1268,8 +1263,8 @@ public function order_save(Request $request)
 
                 // Web path stored in DB; asset() prefixes the app URL. On disk it lives under
                 // public/, so public_path() must NOT repeat the "public/" segment.
-                $uploadpath = 'public/uploads/customer/';
-                $uploadFullPath = public_path('uploads/customer/');
+                $uploadpath = StoreFiles::folder('public/uploads/customer') . '/';
+                $uploadFullPath = base_path($uploadpath);
 
                 // Create directory if not exists
                 if (!file_exists($uploadFullPath)) {

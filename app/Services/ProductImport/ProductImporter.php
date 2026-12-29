@@ -7,9 +7,9 @@ use App\Models\Productimage;
 use App\Models\ProductVariantPrice;
 use App\Models\ProductWholesalePrice;
 use App\Services\InventoryService;
+use App\Support\StoreFiles;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -40,9 +40,7 @@ class ProductImporter
         try {
             return DB::transaction(fn () => $entry['action'] === 'create' ? $this->create($entry) : $this->update($entry));
         } catch (\Throwable $e) {
-            foreach ($this->published as $path) {
-                File::delete(public_path($path));
-            }
+            StoreFiles::delete(...$this->published);
             report($e);
 
             return ['status' => 'failed', 'text' => 'Not saved: ' . ($e instanceof RuntimeException || $e instanceof ValidationException ? $e->getMessage() : 'unexpected error, see the error log'), 'product_id' => null];

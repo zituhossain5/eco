@@ -255,20 +255,13 @@
             <button type="submit" class="ba-btn">Login</button>
         </form>
 
+        @if(\App\Platform\Platform::hasSocialLogin())
         <div class="ba-divider">Or</div>
 
-        @if(Route::has('customer.social.redirect'))
         <a href="{{ route('customer.social.redirect', 'google') }}" class="ba-social">
             <i class="fab fa-google"></i> Continue with Google
         </a>
         <a href="{{ route('customer.social.redirect', 'facebook') }}" class="ba-social">
-            <i class="fab fa-facebook-f"></i> Continue with Facebook
-        </a>
-        @else
-        <a href="#" class="ba-social" onclick="return false;">
-            <i class="fab fa-google"></i> Continue with Google
-        </a>
-        <a href="#" class="ba-social" onclick="return false;">
             <i class="fab fa-facebook-f"></i> Continue with Facebook
         </a>
         @endif

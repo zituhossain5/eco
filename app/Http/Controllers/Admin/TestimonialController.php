@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\ImageUpload;
+use App\Support\StoreFiles;
 use App\Models\Testimonial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -133,8 +134,8 @@ class TestimonialController extends Controller
     /** Remove a previously uploaded file from disk. */
     private function deleteImage(?string $path): void
     {
-        if (preg_match('~^uploads/testimonials/[^/\\\\]+$~D', (string) $path) && is_file(public_path($path))) {
-            unlink(public_path($path));
+        if (preg_match('~^uploads/testimonials/[^/\\\\]+$~D', StoreFiles::common($path))) {
+            StoreFiles::delete($path);
         }
     }
 }

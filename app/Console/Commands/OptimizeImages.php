@@ -118,6 +118,7 @@ class OptimizeImages extends Command
                 $seen[$real] = true;
 
                 $sub = ltrim(str_replace('\\', '/', substr($item->getPathname(), strlen($root))), '/');
+                $sub = preg_replace('~^stores/[^/]+/~', '', $sub); // another store's own folder
                 $folder = str_contains($sub, '/') ? strtolower(strstr($sub, '/', true)) : '(root)';
                 if ($only !== [] && !in_array($folder, $only, true)) {
                     continue;

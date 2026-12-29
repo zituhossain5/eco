@@ -65,6 +65,9 @@ class WebpVariant
     {
         $dirs = explode('/', str_replace('\\', '/', strtolower($original)));
         $upload = array_search('uploads', $dirs, true);
+        if ($upload !== false && ($dirs[$upload + 1] ?? null) === 'stores') {
+            $upload += 2; // uploads/stores/<store>/<folder>
+        }
         $folder = $upload === false ? null : ($dirs[$upload + 1] ?? null);
 
         return in_array($folder, self::WIDE_FOLDERS, true) ? self::WIDE_MAX_WIDTH : self::MAX_WIDTH;

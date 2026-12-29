@@ -91,7 +91,7 @@ class ImageUpload
         }
     }
 
-    /** Store a previously validated file and return its path relative to public/. */
+    /** Store a previously validated file and return its path relative to public/ (in the current store's own folder). */
     public static function store(UploadedFile $file, string $directory, string $field, ?int $webpEdge = null): string
     {
         $path = $file->getRealPath();
@@ -102,6 +102,7 @@ class ImageUpload
             throw ValidationException::withMessages([$field => 'The selected file is not a supported image.']);
         }
 
+        $directory = StoreFiles::folder($directory);
         $name = Str::uuid().'.'.$extension;
         $target = public_path($directory.'/'.$name);
         try {

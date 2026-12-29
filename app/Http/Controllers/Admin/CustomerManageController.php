@@ -13,6 +13,7 @@ use App\Models\IpBlock;
 use App\Models\Payment;
 use App\Models\Shipping;
 use App\Support\BdPhone;
+use App\Support\StoreFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -85,7 +86,7 @@ class CustomerManageController extends Controller
 
             $image = $request->file('image');
             if ($image) {
-                $imageUrl = 'public/uploads/customer/' . time() . '-' . Str::lower(Str::random(8)) . '.webp';
+                $imageUrl = StoreFiles::folder('public/uploads/customer') . '/' . time() . '-' . Str::lower(Str::random(8)) . '.webp';
                 File::ensureDirectoryExists(dirname($imageUrl));
                 $img = Image::make($image->getRealPath());
                 $img->encode('webp', 90);
@@ -96,9 +97,7 @@ class CustomerManageController extends Controller
                     $constraint->aspectRatio();
                 });
                 $img->save($imageUrl);
-                if ($update_data->image && ! str_contains($update_data->image, '/default/')) {
-                    File::delete($update_data->image);
-                }
+                StoreFiles::delete($update_data->image);
                 $input['image'] = $imageUrl;
             }
         }
@@ -244,9 +243,7 @@ class CustomerManageController extends Controller
 
     protected function removeCustomer(Customer $customer): void
     {
-        if ($customer->image && File::exists($customer->image)) {
-            File::delete($customer->image);
-        }
+        StoreFiles::delete($customer->image);
 
         Payment::where('customer_id', $customer->id)->delete();
         Shipping::where('customer_id', $customer->id)->delete();

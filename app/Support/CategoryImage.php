@@ -56,15 +56,15 @@ class CategoryImage
     {
         foreach ($paths as $path) {
             $local = self::localPath($path);
-            if ($local && str_starts_with($local, 'uploads/'.$folder.'/')) {
-                File::delete(public_path($local));
+            if ($local && str_starts_with(StoreFiles::common($local), 'uploads/'.$folder.'/')) {
+                StoreFiles::delete($local);
             }
         }
     }
 
     private static function store(UploadedFile $file, string $folder, string $field): string
     {
-        $directory = 'uploads/'.$folder;
+        $directory = StoreFiles::folder('uploads/'.$folder);
         $relativePath = $directory.'/'.$field.'-'.Str::uuid().'.webp';
         $target = public_path($relativePath);
 

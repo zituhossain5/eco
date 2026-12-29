@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
+use App\Platform\Platform;
 use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -119,7 +120,7 @@ class SocialAuthController extends Controller
 
     private function abortIfUnsupportedProvider(string $provider): void
     {
-        abort_unless(in_array($provider, $this->allowedProviders, true), 404);
+        abort_unless(Platform::hasSocialLogin() && in_array($provider, $this->allowedProviders, true), 404);
     }
 
     private function rememberIntendedUrl(Request $request): void

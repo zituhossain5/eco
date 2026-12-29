@@ -14,6 +14,12 @@ class Platform
         return config('platform.enabled') ? null : $value;
     }
 
+    /** The Google and Facebook login apps in .env belong to the store from before the platform (no storage_key). */
+    public static function hasSocialLogin(): bool
+    {
+        return ! config('platform.enabled') || app(MerchantContext::class)->current()?->storage_key === null;
+    }
+
     /** The address of the system admin panel, or null while there is none. */
     public static function panelHost(): ?string
     {

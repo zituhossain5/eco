@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Complaint;
+use App\Support\StoreFiles;
 use Illuminate\Support\Facades\Storage;
 
 class AdminComplaintController extends Controller
@@ -71,12 +72,8 @@ class AdminComplaintController extends Controller
 
         // ✅ Image delete (public/complaints folder)
         if ($complaint->image) {
-            if (!Storage::disk('private')->delete($complaint->image)) {
-                $legacyPath = public_path($complaint->image);
-                if (is_file($legacyPath)) {
-                    unlink($legacyPath);
-                }
-            }
+            Storage::disk('private')->delete($complaint->image);
+            StoreFiles::delete($complaint->image);
         }
 
         $complaint->delete();

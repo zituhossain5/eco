@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\ImageUpload;
+use App\Support\StoreFiles;
 use App\Models\Blog;
 use App\Rules\RichTextImagesHaveAlt;
 use App\Support\BlogSlug;
@@ -108,9 +109,9 @@ class BlogController extends Controller
             'status'            => $request->status ?? 1,
         ]);
 
-        if ($previous !== $blog->image && preg_match('~^uploads/blogs/[^/\\\\]+$~D', (string) $previous)
+        if ($previous !== $blog->image && preg_match('~^uploads/blogs/[^/\\\\]+$~D', StoreFiles::common($previous))
             && ! Blog::where('image', $previous)->exists()) {
-            \Illuminate\Support\Facades\File::delete(public_path($previous));
+            StoreFiles::delete($previous);
         }
 
         return redirect()
@@ -146,10 +147,7 @@ class BlogController extends Controller
     {
         $blog = Blog::findOrFail($id);
 
-        if ($blog->image && file_exists(public_path($blog->image))) {
-            unlink(public_path($blog->image));
-        }
-
+        StoreFiles::delete($blog->image);
         $blog->delete();
 
         return back()->with('success', 'Blog deleted successfully');

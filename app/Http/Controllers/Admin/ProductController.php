@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Product;
 use App\Models\Productimage;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use App\Support\ProductVideo;
 use App\Support\ShortName;
 use App\Models\Productcolor;
@@ -702,13 +703,10 @@ class ProductController extends Controller
         $paths = [];
         try {
             foreach ($files as $field => $file) {
-                $folder = $field === 'meta_image' ? 'uploads/product/meta' : 'uploads/product';
-                $paths[$field] = ImageUpload::store($file, $folder, $field);
+                $paths[$field] = ImageUpload::store($file, $field === 'meta_image' ? 'uploads/product/meta' : 'uploads/product', $field);
             }
         } catch (\Throwable $exception) {
-            foreach ($paths as $path) {
-                \Illuminate\Support\Facades\File::delete(public_path($path));
-            }
+            StoreFiles::delete(...array_values($paths));
             throw $exception;
         }
 
@@ -766,18 +764,7 @@ class ProductController extends Controller
         // Delete all Productimage rows with same image path (variant images saved per size share same path)
         $allSame = Productimage::where('product_id', $productId)->where('image', $imagePath)->get();
 
-        // Try delete from public disk if stored via storage/app/public/...
-        $possiblePublicPath = str_replace('storage/', '', $imagePath); // if DB stores 'storage/uploads/...'
-        if ($possiblePublicPath && Storage::disk('public')->exists($possiblePublicPath)) {
-            Storage::disk('public')->delete($possiblePublicPath);
-        } else {
-            // fallback: if absolute or relative path present on filesystem
-            if (file_exists(public_path($imagePath))) {
-                @unlink(public_path($imagePath));
-            } elseif (file_exists($imagePath)) {
-                @unlink($imagePath);
-            }
-        }
+        StoreFiles::delete($imagePath);
 
         foreach ($allSame as $m) {
             $m->delete();
@@ -915,8 +902,8 @@ class ProductController extends Controller
 
         if ($videoType === 'upload') {
             if ($request->hasFile('pro_video_file')) {
-                // Image pattern অনুসরণ করে — CWD (htdocs) relative path; extension taken from the file's contents
-                $dir       = 'public/uploads/product/videos/';
+                // The extension is taken from the file's contents
+                $dir       = StoreFiles::folder('public/uploads/product/videos').'/';
                 $fileName  = SafeUpload::move($request->file('pro_video_file'), $dir, 'video-', SafeUpload::VIDEOS, 'pro_video_file');
 
                 $input['pro_video']      = null;
@@ -971,7 +958,7 @@ class ProductController extends Controller
         }
 
         if ($request->hasFile('video_poster_file')) {
-            $directory = 'public/uploads/product/video-posters/';
+            $directory = StoreFiles::folder('public/uploads/product/video-posters').'/';
             $filename = SafeUpload::move(
                 $request->file('video_poster_file'),
                 $directory,

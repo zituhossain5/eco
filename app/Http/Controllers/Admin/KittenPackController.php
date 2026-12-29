@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\ImageUpload;
+use App\Support\StoreFiles;
 use App\Models\KittenPack;
 use App\Models\KittenPackAddon;
 use App\Models\OrderDetails;
@@ -249,8 +250,8 @@ class KittenPackController extends Controller
     private function deleteImage(?string $path): void
     {
         // Seeded packs point at the shared frontEnd artwork, which must survive.
-        if ($path && Str::startsWith($path, self::UPLOAD_DIR) && file_exists(public_path($path))) {
-            unlink(public_path($path));
+        if (Str::startsWith(StoreFiles::common($path), self::UPLOAD_DIR.'/')) {
+            StoreFiles::delete($path);
         }
     }
 }

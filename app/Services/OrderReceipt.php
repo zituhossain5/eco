@@ -171,6 +171,9 @@ class OrderReceipt
         foreach (array_unique([base_path($normalized), public_path($publicRelative)]) as $candidate) {
             if (is_file($candidate) && is_readable($candidate)) {
                 $mime = mime_content_type($candidate) ?: 'image/png';
+                if (! preg_match('~^(image|font)/|font~', $mime)) {
+                    return null; // never put another kind of file (such as .env) into a receipt
+                }
 
                 return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($candidate));
             }

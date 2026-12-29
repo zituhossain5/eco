@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\ImageUpload;
+use App\Support\StoreFiles;
 use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\CampaignReview;
 use App\Models\Campaign;
 use Toastr;
 use Str;
-use File;
 use Illuminate\Support\Facades\DB;
 
 class CampaignController extends Controller
@@ -246,7 +246,7 @@ class CampaignController extends Controller
     public function imgdestroy(Request $request)
     { 
         $delete_data = CampaignReview::find($request->id);
-        File::delete($delete_data->image);
+        StoreFiles::delete($delete_data->image);
         $delete_data->delete();
         Toastr::success('Success','Data delete successfully');
         return redirect()->back();

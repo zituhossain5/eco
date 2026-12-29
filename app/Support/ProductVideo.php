@@ -41,7 +41,7 @@ class ProductVideo
 
     public static function uploadPath(?string $path): ?string
     {
-        return is_string($path) && preg_match('~^public/uploads/product/videos/[A-Za-z0-9_-]+\.(?:mp4|webm|ogv|mov|m4v)$~iD', $path)
+        return is_string($path) && preg_match('~^public/uploads/product/videos/[A-Za-z0-9_-]+\.(?:mp4|webm|ogv|mov|m4v)$~iD', StoreFiles::common($path))
             ? $path : null;
     }
 
@@ -58,7 +58,7 @@ class ProductVideo
 
     public static function posterPath(?string $path): ?string
     {
-        return is_string($path) && preg_match('~^public/uploads/product/video-posters/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$~iD', $path)
+        return is_string($path) && preg_match('~^public/uploads/product/video-posters/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$~iD', StoreFiles::common($path))
             ? $path : null;
     }
 
@@ -66,10 +66,7 @@ class ProductVideo
     {
         $path = self::posterPath($path);
         if ($path && !Product::where('video_poster', $path)->exists()) {
-            $absolutePath = base_path($path);
-            if (is_file($absolutePath)) {
-                unlink($absolutePath);
-            }
+            StoreFiles::delete($path);
         }
     }
 
@@ -77,10 +74,7 @@ class ProductVideo
     {
         $path = self::uploadPath($path);
         if ($path && !Product::where('pro_video_path', $path)->exists()) {
-            $absolutePath = base_path($path);
-            if (is_file($absolutePath)) {
-                unlink($absolutePath);
-            }
+            StoreFiles::delete($path);
         }
     }
 }

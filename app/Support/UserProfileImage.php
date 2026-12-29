@@ -17,7 +17,8 @@ class UserProfileImage
     public static function store(UploadedFile $file): string
     {
         $filename = 'profile-'.Str::uuid().'.webp';
-        $path = public_path(self::DIRECTORY.'/'.$filename);
+        $folder = StoreFiles::folder(self::DIRECTORY);
+        $path = public_path($folder.'/'.$filename);
 
         try {
             File::ensureDirectoryExists(dirname($path));
@@ -36,29 +37,29 @@ class UserProfileImage
             throw ValidationException::withMessages(['image' => 'The profile image could not be saved. Try a valid JPG, PNG or WebP image up to 5 MB.']);
         }
 
-        return 'public/'.self::DIRECTORY.'/'.$filename;
+        return 'public/'.$folder.'/'.$filename;
     }
 
     public static function removeUnused(?string $stored): void
     {
         $relative = ltrim(rawurldecode((string) $stored), '/');
-        if (! preg_match('~^(?:public/)?uploads/users/((?:profile-[0-9a-f-]+|[0-9]{10,}-[^/\\\\]+)\.webp)$~iD', $relative, $matches)) {
+        if (! preg_match('~^(?:public/)?uploads/users/((?:profile-[0-9a-f-]+|[0-9]{10,}-[^/\\\\]+)\.webp)$~iD', StoreFiles::common($relative), $matches)) {
             return;
         }
 
-        $relative = self::DIRECTORY.'/'.$matches[1];
+        $relative = StoreFiles::folder(self::DIRECTORY).'/'.$matches[1];
         $references = [$stored, $relative, '/'.$relative, 'public/'.$relative, '/public/'.$relative];
         $encoded = str_replace('%2F', '/', rawurlencode($relative));
         $references = [...$references, $encoded, '/'.$encoded, 'public/'.$encoded, '/public/'.$encoded];
         if (! User::whereIn('image', $references)->exists()) {
-            File::delete(public_path($relative));
+            StoreFiles::delete($relative);
         }
     }
 
     public static function discard(string $stored): void
     {
-        if (preg_match('~^public/uploads/users/profile-[0-9a-f-]+\.webp$~D', $stored)) {
-            File::delete(public_path(self::DIRECTORY.'/'.basename($stored)));
+        if (preg_match('~^public/uploads/users/profile-[0-9a-f-]+\.webp$~D', StoreFiles::common($stored))) {
+            StoreFiles::delete($stored);
         }
     }
 }

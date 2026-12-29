@@ -44,7 +44,8 @@ class BannerImage
             return null;
         }
 
-        $directories = [public_path(self::DIRECTORY), base_path(self::DIRECTORY)];
+        // The store's own folder first; the shared one still holds pictures saved before stores had their own.
+        $directories = [public_path(StoreFiles::folder(self::DIRECTORY)), public_path(self::DIRECTORY), base_path(self::DIRECTORY)];
         $documentRoot = request()->server('DOCUMENT_ROOT');
         if (is_string($documentRoot) && $documentRoot !== '') {
             $directories[] = $documentRoot.'/public/'.self::DIRECTORY;
@@ -93,11 +94,12 @@ class BannerImage
         }
 
         $name = Str::uuid().'.'.$extension;
-        $reference = 'public/'.self::DIRECTORY.'/'.$name;
+        $directory = StoreFiles::folder(self::DIRECTORY);
+        $reference = 'public/'.$directory.'/'.$name;
 
         try {
-            File::ensureDirectoryExists(public_path(self::DIRECTORY));
-            $file->move(public_path(self::DIRECTORY), $name);
+            File::ensureDirectoryExists(public_path($directory));
+            $file->move(public_path($directory), $name);
         } catch (\Throwable $exception) {
             self::discard($reference);
             report($exception);
@@ -116,7 +118,7 @@ class BannerImage
         }
 
         if (! Banner::whereNotNull('image')->pluck('image')->contains(fn ($image) => in_array(self::filename($image), [$name, $name.'.webp'], true))) {
-            self::discard('public/'.self::DIRECTORY.'/'.$name);
+            self::discard($reference);
         }
     }
 
@@ -124,8 +126,8 @@ class BannerImage
     {
         $name = self::filename($reference);
         if ($name && Str::isUuid(pathinfo($name, PATHINFO_FILENAME))) {
-            $path = public_path(self::DIRECTORY.'/'.$name);
-            File::delete([$path, $path.'.webp']);
+            $path = StoreFiles::folder(self::DIRECTORY).'/'.$name;
+            StoreFiles::delete($path, $path.'.webp');
         }
     }
 
@@ -136,7 +138,7 @@ class BannerImage
             $reference = (string) parse_url($reference, PHP_URL_PATH);
         }
 
-        return preg_match('~^/?(?:public/)?uploads/banner/([^/\\\\\x00-\x1f\x7f]+)$~D', rawurldecode($reference), $parts)
+        return preg_match('~^/?(?:public/)?uploads/banner/([^/\\\\\x00-\x1f\x7f]+)$~D', StoreFiles::common(rawurldecode($reference)), $parts)
             ? $parts[1]
             : null;
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\GeneralSetting;
 use App\Support\ImageUpload;
 use App\Support\SettingImage;
+use App\Support\StoreFiles;
 use App\Support\StorefrontColors;
 use File;
 use Illuminate\Http\Request;
@@ -114,7 +115,6 @@ class GeneralSettingController extends Controller
     public function destroy(Request $request)
     {
         $delete_data = GeneralSetting::find($request->hidden_id);
-        File::delete($delete_data->image);
         $delete_data->delete();
         Toastr::success('Success', 'Data delete successfully');
 
@@ -192,9 +192,7 @@ class GeneralSettingController extends Controller
                 return $settings;
             });
         } catch (\Throwable $exception) {
-            foreach ($staged as $reference) {
-                File::delete(public_path(SettingImage::DIRECTORY.'/'.basename($reference)));
-            }
+            StoreFiles::delete(...array_values($staged));
             throw $exception;
         }
     }
@@ -213,7 +211,7 @@ class GeneralSettingController extends Controller
                 }
             }
         }
-        File::delete(public_path(SettingImage::DIRECTORY.'/'.$name));
+        StoreFiles::delete(StoreFiles::folder(SettingImage::DIRECTORY).'/'.$name);
     }
 
     private function storeSettingImage(
@@ -223,7 +221,8 @@ class GeneralSettingController extends Controller
         ?int $width = null,
         ?int $height = null
     ): string {
-        $directory = public_path('uploads/settings');
+        $folder = StoreFiles::folder(SettingImage::DIRECTORY);
+        $directory = public_path($folder);
 
         try {
             if (! File::isDirectory($directory)) {
@@ -268,6 +267,6 @@ class GeneralSettingController extends Controller
             ]);
         }
 
-        return 'public/uploads/settings/'.$filename;
+        return 'public/'.$folder.'/'.$filename;
     }
 }
