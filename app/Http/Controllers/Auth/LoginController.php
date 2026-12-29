@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Support\Facades\Auth;
+use App\Platform\Activity;
 use App\Platform\SupportSession;
 use App\Subscriptions\CurrentStore;
 use App\Support\AdminOrderNotification;
@@ -46,9 +47,11 @@ class LoginController extends Controller
         // Deactivated accounts and the old vendor/reseller accounts stay out.
         if (! $this->mayUseDashboard($user)) {
             Auth::guard('admin')->logout();
+            app(Activity::class)->inStore('staff.login_failed', $user->email);
             return redirect()->back()->with('error', 'You do not have permission to access this system.');
         }
 
+        app(Activity::class)->inStore('staff.login', $user->email);
         AdminOrderNotification::flagAfterLogin();
         return redirect()->intended($this->redirectPath());
     }
@@ -123,6 +126,8 @@ class LoginController extends Controller
             'errors' => ['email' => trans('auth.failed')]
         ]);
         
+        app(Activity::class)->inStore('staff.login_failed', (string) $request->input('email'));
+
         return redirect()->back()
             ->withInput($request->only('email', 'remember'))
             ->withErrors(['email' => trans('auth.failed')]);

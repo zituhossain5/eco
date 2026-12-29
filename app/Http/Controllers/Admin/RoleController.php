@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Access\AccessControl;
+use App\Access\StaffLog;
 use App\Access\StaffRules;
 use App\Http\Controllers\Controller;
+use App\Platform\Activity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -13,7 +15,7 @@ use Toastr;
 
 class RoleController extends Controller
 {
-    public function __construct(private readonly AccessControl $access, private readonly StaffRules $rules)
+    public function __construct(private readonly AccessControl $access, private readonly StaffRules $rules, private readonly StaffLog $log)
     {
     }
 
@@ -36,8 +38,11 @@ class RoleController extends Controller
     public function store(Request $request)
     {
         $input = $this->validated($request);
-        $role = Role::create(['name' => $input['name'], 'guard_name' => 'admin']);
-        $this->rules->savePermissions($request->user('admin'), $role, $input['permission']);
+        DB::transaction(function () use ($request, $input) {
+            $role = Role::create(['name' => $input['name'], 'guard_name' => 'admin']);
+            $this->rules->savePermissions($request->user('admin'), $role, $input['permission']);
+            $this->log->created($role);
+        });
 
         Toastr::success('Role saved', 'Success');
 
@@ -67,15 +72,17 @@ class RoleController extends Controller
     {
         $role = $this->changeable($request, $request->input('hidden_id'));
         $input = $this->validated($request, $role);
-        $role->update(['name' => $input['name']]);
-        $this->rules->savePermissions($request->user('admin'), $role, $input['permission']);
+        DB::transaction(fn () => $this->log->change($role, function () use ($request, $role, $input) {
+            $role->update(['name' => $input['name']]);
+            $this->rules->savePermissions($request->user('admin'), $role, $input['permission']);
+        }));
 
         Toastr::success('Role updated', 'Success');
 
         return redirect()->route('roles.index');
     }
 
-    public function destroy(Request $request)
+    public function destroy(Request $request, Activity $activity)
     {
         $role = $this->changeable($request, $request->input('hidden_id'));
         if (DB::table(config('permission.table_names.model_has_roles'))->where('role_id', $role->id)->exists()) {
@@ -84,6 +91,7 @@ class RoleController extends Controller
             return redirect()->back();
         }
         $role->delete();
+        $activity->inStore('role.deleted', $role->name);
         Toastr::success('Role deleted', 'Success');
 
         return redirect()->back();

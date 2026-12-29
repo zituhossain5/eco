@@ -3,6 +3,7 @@
 namespace Tests\Feature\Subscriptions;
 
 use App\Models\Platform\SubscriptionPayment;
+use App\Models\User;
 use Tests\Concerns\MakesStaff;
 use Tests\Concerns\MakesSubscriptions;
 use Tests\Concerns\UsesTwoStores;
@@ -42,6 +43,21 @@ class MySubscriptionTest extends TestCase
 
         $this->dhaka('2026-07-01 00:00');
         $this->get(self::PAGE)->assertOk()->assertSee('Expired')->assertSee('9,500')->assertSee('01700-000001 (Merchant)');
+    }
+
+    public function test_the_page_shows_how_much_of_the_plan_is_used(): void
+    {
+        $owner = $this->onStore('a', function () {
+            User::query()->update(['status' => 0]); // the shared test database may hold accounts
+            $this->staffWith('orders.view');
+
+            return $this->owner();
+        });
+        $this->actingAsAt('a', $owner)->get(self::PAGE)->assertOk()->assertDontSee('Staff accounts');
+
+        \App\Models\Platform\Plan::query()->update(['max_staff' => 3, 'max_products' => 100]);
+        $products = $this->onStore('a', fn () => \App\Models\Product::count());
+        $this->get(self::PAGE)->assertSeeInOrder(['Staff accounts', '1 of 3', 'Products', "{$products} of 100"]);
     }
 
     public function test_an_owner_of_a_locked_store_can_send_a_payment_and_stays_locked(): void

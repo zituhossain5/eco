@@ -151,6 +151,9 @@ Route::prefix('admin/subscription')->name('admin.subscription.')->middleware(['a
     Route::post('payments', [App\Http\Controllers\Admin\SubscriptionController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
 });
 
+// What happened in this store, for its owner (multi-store platform)
+Route::get('admin/activity-log', App\Http\Controllers\Admin\ActivityLogController::class)->middleware(['auth:admin', 'admin', 'demo_mode'])->name('admin.activity_log');
+
 Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth:admin', 'admin', 'demo_mode']], function () {
 
     // Popup Routes
@@ -794,7 +797,7 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('users/update', [UserController::class,'update'])->name('users.update');
     Route::post('users/inactive', [UserController::class,'inactive'])->name('users.inactive');
     Route::post('users/active', [UserController::class,'active'])->name('users.active');
-    Route::post('users/destroy', [UserController::class,'destroy'])->name('users.destroy');
+    Route::post('users/link', [UserController::class,'link'])->middleware('throttle:20,1')->name('users.link');
     
     // roles
     Route::get('roles/manage', [RoleController::class,'index'])->name('roles.index');

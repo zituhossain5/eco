@@ -630,6 +630,16 @@
 </li>
 @endcanany
 
+{{-- Activity log: the store owner's own page --}}
+@if(auth('admin')->user() && app(\App\Access\AccessControl::class)->allowsRoute(auth('admin')->user(), 'admin.activity_log'))
+<li @class(['menuitem-active' => $on('admin.activity_log')])>
+  <a href="{{ route('admin.activity_log') }}">
+    <i data-feather="list"></i>
+    <span> Activity Log </span>
+  </a>
+</li>
+@endif
+
 {{-- CRM / HR --}}
 @canany(['hr_employees.view', 'hr_attendance.view', 'hr_leaves.view', 'hr_salaries.view', 'hr_bonuses.view', 'hr_salary_payments.view'])
 @php $act = $on('admin.employees.*', 'admin.attendances.*', 'admin.leaves.*', 'admin.salaries.*', 'admin.bonuses.*', 'admin.salary_payments.*'); @endphp

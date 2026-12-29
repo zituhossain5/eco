@@ -31,12 +31,15 @@ class SupportSession
     /** Store permissions a visit does not have. Accounts are changed on the panel, by a system admin. */
     private const CLOSED = [
         'settings.email', 'settings.payment_gateways', 'settings.sms_gateway', 'settings.courier', 'settings.facebook_capi', 'settings.fraud_api',
-        'staff.create', 'staff.edit', 'staff.deactivate', 'staff.delete', 'roles.create', 'roles.edit', 'roles.delete', 'hr_employees.edit',
+        'staff.create', 'staff.edit', 'staff.deactivate', 'roles.create', 'roles.edit', 'roles.delete', 'hr_employees.edit',
         'customers.login_as',
     ];
 
-    /** Routes that need no permission. */
-    private const CLOSED_ROUTES = ['change_password', 'new_password', 'admin.subscription.pay'];
+    /** Open again when a system admin visits: roles, and which role or permissions somebody has (UserController::update). */
+    private const OPEN_FOR_ADMIN = ['staff.edit', 'roles.create', 'roles.edit', 'roles.delete'];
+
+    /** Closed whatever permission they need. */
+    private const CLOSED_ROUTES = ['change_password', 'new_password', 'admin.subscription.pay', 'users.link'];
 
     /** Form fields that set a password or a key, on pages that are open otherwise. */
     private const SECRET_FIELDS = '/password|passwd|secret|access_token|refresh_token|api_?key|api_?token/i';
@@ -128,7 +131,14 @@ class SupportSession
 
     public function closesPermission(string $permission): bool
     {
-        return in_array($permission, self::CLOSED, true) && $this->current() !== null;
+        return in_array($permission, self::CLOSED, true) && $this->current() !== null
+            && ! ($this->isByAdmin() && in_array($permission, self::OPEN_FOR_ADMIN, true));
+    }
+
+    /** A visit by a system admin, who may change every role and permission of a store. */
+    public function isByAdmin(): bool
+    {
+        return (bool) $this->current()?->platformUser->isAdmin();
     }
 
     public function closesRoute(?string $route): bool

@@ -112,6 +112,36 @@ class SupportLoginTest extends TestCase
         $this->assertSame(0, ActivityLog::where('action', 'support.saved')->count());
     }
 
+    /** Prompt §3: a system admin can override any role or staff permission in any store. */
+    public function test_a_system_admin_may_change_roles_and_permissions_but_not_accounts(): void
+    {
+        [$worker, $role, $other] = $this->onStore('a', fn () => [$this->staffWith('orders.view'), $this->roleWith('products.view'), $this->owner()]);
+        $this->helper = $this->systemUser('admin', [], ['name' => 'Boss']);
+        $this->enter();
+
+        $this->post(self::SHOP.route('roles.update', [], false), ['hidden_id' => $role->id, 'name' => $role->name, 'permission' => ['orders.view', 'settings.courier']])->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing(['orders.view', 'settings.courier'], $this->onStore('a', fn () => $role->fresh()->permissions->pluck('name')->all()));
+        $line = ActivityLog::where('action', 'role.updated')->sole();
+        $this->assertEquals(['Boss', true], [$line->actor_name, $line->via_support]);
+
+        $this->get(self::SHOP.route('users.edit', $worker->id, false))->assertOk()->assertDontSee('name="email"', false)->assertDontSee('Send password link');
+        $this->post(self::SHOP.route('users.update', [], false), [
+            'hidden_id' => $worker->id, 'name' => 'Taken', 'email' => 'mine@example.com', 'status' => 0, 'roles' => [$role->name], 'permissions_sent' => 1, 'permissions' => ['reports.orders'],
+        ])->assertSessionHasNoErrors();
+        $fresh = $this->onStore('a', fn () => User::with('roles', 'permissions')->find($worker->id));
+        $this->assertSame(['Staff', $worker->email, 1, $role->name, 'reports.orders'],
+            [$fresh->name, $fresh->email, (int) $fresh->status, $fresh->roles->sole()->name, $fresh->permissions->sole()->name]);
+
+        // Not the account the visit works as, no links, no new accounts.
+        $this->get(self::SHOP.route('users.edit', $this->owner->id, false))->assertForbidden();
+        $this->post(self::SHOP.route('users.update', [], false), ['hidden_id' => $this->owner->id, 'email' => 'mine@example.com'])->assertForbidden();
+        $this->post(self::SHOP.route('users.update', [], false), ['hidden_id' => $other->id, 'email' => 'mine@example.com'])->assertSessionHasNoErrors();
+        $this->assertSame($other->email, $this->onStore('a', fn () => $other->fresh()->email));
+        $this->post(self::SHOP.route('users.link', [], false), ['hidden_id' => $worker->id])->assertForbidden();
+        $this->post(self::SHOP.route('users.store', [], false), [])->assertForbidden();
+        $this->post(self::SHOP.route('users.inactive', [], false), ['hidden_id' => $worker->id])->assertForbidden();
+    }
+
     public function test_it_works_in_a_locked_store_while_the_store_stays_locked_for_others(): void
     {
         $this->period($this->storeA, '2026-01-01', '2026-06-30');

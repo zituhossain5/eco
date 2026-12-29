@@ -2,24 +2,35 @@
 
 namespace App\Http\Controllers\Admin;
 use App\Access\AccessControl;
+use App\Access\StaffLog;
 use App\Access\StaffRules;
 use App\Http\Controllers\Controller;
+use App\Platform\Activity;
+use App\Platform\StaffInvites;
+use App\Platform\SupportSession;
+use App\Subscriptions\PlanLimits;
 use App\Support\ImageUpload;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Support\UserProfileImage;
 use App\Models\User;
 use Toastr;
-use File;
 use DB;
 use Hash;
 class UserController extends Controller
 {
-    public function __construct(private readonly AccessControl $access, private readonly StaffRules $rules)
-    {
+    public function __construct(
+        private readonly AccessControl $access,
+        private readonly StaffRules $rules,
+        private readonly StaffLog $log,
+        private readonly Activity $activity,
+        private readonly StaffInvites $invites,
+        private readonly SupportSession $support,
+    ) {
     }
 
-    public function index(Request $request)
+    public function index(Request $request, PlanLimits $limits)
     {
         // Old vendor/reseller accounts are not staff; owners are listed only for an owner.
         $actor = $request->user('admin');
@@ -29,7 +40,9 @@ class UserController extends Controller
             ->values();
         $editable = $data->filter(fn (User $user) => $this->rules->canChangeUser($actor, $user))->modelKeys();
 
-        return view('backEnd.users.index', compact('data', 'editable'));
+        return view('backEnd.users.index', compact('data', 'editable') + [
+            'invites' => $this->invites->enabled(), 'waiting' => $this->invites->waiting($data), 'usage' => $limits->usage()['staff'] ?? null,
+        ]);
     }
 
     public function create(Request $request)
@@ -37,7 +50,7 @@ class UserController extends Controller
         $roles = $this->rules->assignableRoles($request->user('admin'));
         $offered = $this->access->grantableBy($request->user('admin'));
 
-        return view('backEnd.users.create', compact('roles', 'offered'));
+        return view('backEnd.users.create', compact('roles', 'offered') + ['invites' => $this->invites->enabled()]);
     }
 
     public function store(Request $request)
@@ -46,29 +59,38 @@ class UserController extends Controller
         $input = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:8|max:72|same:confirm-password',
+            // With a one-time link the person chooses it; a password sent anyway is not used.
+            ...($this->invites->enabled() ? [] : ['password' => 'required|string|min:8|max:72|same:confirm-password']),
             'status' => 'nullable|boolean',
-            'image' => ImageUpload::rules('profile', true),
+            'image' => ImageUpload::rules('profile'),
             ...$this->accessRules($actor, 'required'),
         ], $this->accessMessages());
 
-        $image = UserProfileImage::store($request->file('image'));
+        $image = $request->hasFile('image') ? UserProfileImage::store($request->file('image')) : null;
 
         try {
-            DB::transaction(function () use ($actor, $input, $image, $request) {
+            $user = DB::transaction(function () use ($actor, $input, $image, $request) {
                 $user = User::create([
                     'name' => $input['name'],
                     'email' => $input['email'],
-                    'password' => Hash::make($input['password']),
+                    'password' => Hash::make($input['password'] ?? Str::random(40)),
                     'status' => $request->boolean('status') ? 1 : 0,
-                    'image' => $image,
-                ]);
+                ] + ($image === null ? [] : ['image' => $image]));
                 $user->syncRoles($input['roles']);
                 $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
+                $this->log->created($user);
+
+                return $user;
             });
         } catch (\Throwable $exception) {
-            UserProfileImage::discard($image);
+            if ($image !== null) {
+                UserProfileImage::discard($image);
+            }
             throw $exception;
+        }
+
+        if ($this->invites->enabled() && $this->access->isActive($user)) {
+            return $this->invites->send(redirect()->route('users.index'), "{$user->name} is added.", $user, $actor);
         }
 
         Toastr::success('Success','Data insert successfully');
@@ -79,12 +101,13 @@ class UserController extends Controller
     {
         $actor = $request->user('admin');
         $edit_data = User::findOrFail($id);
-        abort_unless($actor->is($edit_data) || $this->rules->canChangeUser($actor, $edit_data), 403);
+        $visiting = $this->support->current() !== null;
+        abort_unless($actor->is($edit_data) ? ! $visiting : $this->rules->canChangeUser($actor, $edit_data), 403);
 
         $roles = $actor->is($edit_data) ? $edit_data->roles : $this->rules->assignableRoles($actor);
         $offered = $this->access->grantableBy($actor);
 
-        return view('backEnd.users.edit', compact('edit_data', 'roles', 'offered'));
+        return view('backEnd.users.edit', compact('edit_data', 'roles', 'offered', 'visiting') + ['invites' => $this->invites->enabled()]);
     }
 
     public function update(Request $request)
@@ -93,7 +116,9 @@ class UserController extends Controller
         $user = User::findOrFail($id);
         $actor = $request->user('admin');
         $editingSelf = $actor->is($user);
-        abort_unless($editingSelf || $this->rules->canChangeUser($actor, $user), 403);
+        // "Log in as merchant": roles and permissions of others only, never who somebody is or how they log in.
+        $visiting = $this->support->current() !== null;
+        abort_unless($editingSelf ? ! $visiting : $this->rules->canChangeUser($actor, $user), 403);
 
         if ($request->exists('confirm-password')) {
             if (! $request->exists('password_confirmation')) {
@@ -109,6 +134,11 @@ class UserController extends Controller
             'password_confirmation' => 'nullable|required_with:password|string|same:password',
             'image' => ImageUpload::rules('profile'),
         ];
+        if ($visiting) {
+            $rules = [];
+        } elseif (! $editingSelf && $this->invites->enabled()) {
+            $rules['password'] = 'prohibited';
+        }
         if (! $editingSelf) {
             if ($actor->can('staff.deactivate')) {
                 $rules['status'] = 'sometimes|required|boolean';
@@ -119,6 +149,7 @@ class UserController extends Controller
         $input = $request->validate($rules, [
             'password_confirmation.required_with' => 'Confirm the new password.',
             'password_confirmation.same' => 'The new passwords do not match.',
+            'password.prohibited' => 'Send a password link instead; everybody chooses their own password.',
             ...$this->accessMessages(),
         ]);
 
@@ -127,22 +158,27 @@ class UserController extends Controller
             $attributes['password'] = Hash::make($input['password']);
         }
 
-        $image = $request->hasFile('image') ? UserProfileImage::store($request->file('image')) : null;
+        $image = isset($input['image']) ? UserProfileImage::store($request->file('image')) : null;
 
         try {
             DB::transaction(function () use ($actor, $user, $input, $attributes, $image) {
                 $user = User::lockForUpdate()->findOrFail($user->id);
                 $previousImage = $user->image;
 
-                if (! $user->update($image === null ? $attributes : [...$attributes, 'image' => $image])) {
-                    throw new \RuntimeException('User update was cancelled.');
-                }
+                $this->log->change($user, function () use ($actor, $user, $input, $attributes, $image) {
+                    if (! $user->update($image === null ? $attributes : [...$attributes, 'image' => $image])) {
+                        throw new \RuntimeException('User update was cancelled.');
+                    }
 
-                if (isset($input['roles'])) {
-                    $user->syncRoles($input['roles']);
-                }
-                if (! empty($input['permissions_sent'])) {
-                    $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
+                    if (isset($input['roles'])) {
+                        $user->syncRoles($input['roles']);
+                    }
+                    if (! empty($input['permissions_sent'])) {
+                        $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
+                    }
+                });
+                if (isset($attributes['password'])) {
+                    $this->activity->inStore('staff.password_changed', $user->email);
                 }
 
                 if ($image !== null && $previousImage !== null) {
@@ -169,31 +205,29 @@ class UserController extends Controller
     public function inactive(Request $request)
     {
         $inactive = $this->changeableUser($request);
-        $inactive->status = 0;
-        $inactive->save();
+        $this->log->change($inactive, fn () => $inactive->update(['status' => 0]));
         Toastr::success('Success','Data inactive successfully');
         return redirect()->back();
     }
     public function active(Request $request)
     {
         $active = $this->changeableUser($request);
-        $active->status = 1;
-        $active->save();
+        $this->log->change($active, fn () => $active->update(['status' => 1]));
         Toastr::success('Success','Data active successfully');
         return redirect()->back();
     }
-    public function destroy(Request $request)
+
+    /** Reset access: a new one-time link to choose a password. The old password works until then. */
+    public function link(Request $request)
     {
-        $delete_data = $this->changeableUser($request);
-        if($delete_data->id!=1){
-           File::delete($delete_data->image);
-            $delete_data->delete();
-            Toastr::success('Success','Data delete successfully'); 
-        }else{
-            Toastr::success('error','Data delete unsuccessfully'); 
+        abort_unless($this->invites->enabled(), 404);
+        $user = $this->changeableUser($request);
+        if (! $this->access->isActive($user)) {
+            return redirect()->route('users.index')->with('warning', "{$user->name} is switched off. Activate the account first.");
         }
-        
-        return redirect()->back();
+        $this->activity->inStore('staff.link_sent', $user->email);
+
+        return $this->invites->send(redirect()->route('users.index'), 'A new password link is made; older links no longer work.', $user, $request->user('admin'));
     }
 
     /** The account a list button points at, if this person may change it. */

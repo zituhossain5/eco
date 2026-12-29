@@ -62,7 +62,6 @@
     }
     .btn-icon:hover { transform: translateY(-2px); }
     .btn-edit:hover { background: var(--spice-selected); color: var(--spice-hover); }
-    .btn-delete:hover { background: #fee2e2; color: #ef4444; }
     .btn-toggle-on:hover { background: #fee2e2; color: #ef4444; }
     .btn-toggle-off:hover { background: #dcfce7; color: #16a34a; }
 </style>
@@ -77,12 +76,14 @@
             <h4 class="mb-1 fw-bold text-dark">
                 <i data-feather="users" class="text-primary me-2"></i> Manage Users
             </h4>
-            <p class="text-muted small mb-0">Overview of all registered users and their roles.</p>
+            <p class="text-muted small mb-0">Your staff and their roles.@if($usage) {{ $usage['used'] }} of {{ $usage['limit'] }} staff accounts of your plan are in use.@endif</p>
         </div>
         <a href="{{ route('users.create') }}" class="btn btn-primary px-4 py-2 rounded-pill shadow-sm">
             <i data-feather="plus" class="me-1" style="width: 16px;"></i> Create User
         </a>
     </div>
+
+    @include('backEnd.users.link')
 
     <div class="card card-modern">
         <div class="card-body">
@@ -91,10 +92,11 @@
                 <thead>
                     <tr>
                         <th width="5%">#</th>
-                        <th width="30%">User Name</th>
-                        <th width="30%">Email Address</th>
+                        <th width="25%">User Name</th>
+                        <th width="25%">Email Address</th>
+                        <th width="15%">Role</th>
                         <th width="15%">Status</th>
-                        <th width="20%" class="text-end">Actions</th>
+                        <th width="15%" class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -119,12 +121,18 @@
                             {{-- Email --}}
                             <td>{{ $value->email }}</td>
 
+                            {{-- Role --}}
+                            <td>{{ $value->roles->pluck('name')->map(fn ($name) => $name === 'Admin' ? 'Admin (store owner)' : $name)->implode(', ') ?: ($value->id === 1 ? 'Admin (store owner)' : 'No role') }}</td>
+
                             {{-- Status --}}
                             <td>
                                 @if($value->status == 1)
                                     <span class="badge-soft badge-active"><span class="status-dot"></span> Active</span>
                                 @else
                                     <span class="badge-soft badge-inactive"><span class="status-dot"></span> Inactive</span>
+                                @endif
+                                @if(in_array($value->id, $waiting, true))
+                                    <br><small class="text-muted">Link not used yet</small>
                                 @endif
                             </td>
 
@@ -151,13 +159,13 @@
                                     </a>
                                     @endif
 
-                                    {{-- Delete --}}
-                                    @if($changeable && auth('admin')->user()->can('staff.delete'))
-                                    <form method="post" action="{{ route('users.destroy') }}" class="d-inline">
+                                    {{-- Password link --}}
+                                    @if($invites && $changeable && $value->status == 1 && app(\App\Access\AccessControl::class)->allowsRoute(auth('admin')->user(), 'users.link', false))
+                                    <form method="post" action="{{ route('users.link') }}" class="d-inline">
                                         @csrf
                                         <input type="hidden" value="{{ $value->id }}" name="hidden_id">
-                                        <button type="submit" class="btn-icon btn-delete delete-confirm" title="Delete">
-                                            <i data-feather="trash-2" style="width:14px;"></i>
+                                        <button type="submit" class="btn-icon btn-edit" title="Send password link" aria-label="Send {{ $value->name }} a password link">
+                                            <i data-feather="key" style="width:14px;"></i>
                                         </button>
                                     </form>
                                     @endif

@@ -62,6 +62,12 @@
                         {{ $status->period ? 'No end date' : 'No dates set yet' }}
                     @endif
                 </dd>
+                @foreach(['staff' => 'Staff accounts', 'products' => 'Products'] as $what => $label)
+                @isset($usage[$what])
+                <dt class="col-sm-3 col-lg-2">{{ $label }}</dt>
+                <dd class="col-sm-9 col-lg-10">{{ $usage[$what]['used'] }} of {{ $usage[$what]['limit'] }}@if($usage[$what]['used'] >= $usage[$what]['limit']) <span class="badge bg-warning text-dark">Full</span>@endif</dd>
+                @endisset
+                @endforeach
                 @if($canPay && $price > 0)
                 <dt class="col-sm-3 col-lg-2">{{ $status->isLocked() ? 'Amount due' : 'Next renewal' }}</dt>
                 <dd class="col-sm-9 col-lg-10">{{ $money($price) }}{{ $plan ? ' for '.$plan->length() : '' }}</dd>

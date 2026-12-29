@@ -107,6 +107,7 @@
 {{-- Pay, bank and ID details: for payroll staff and whoever may edit them. --}}
 @php $seesPay = auth('admin')->user()->canAny(['hr_salaries.view', 'hr_employees.edit']); @endphp
 <div class="container-fluid py-4">
+    @include('backEnd.users.link')
 
     {{-- PAGE HEADER --}}
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">

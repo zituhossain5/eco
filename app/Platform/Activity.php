@@ -36,6 +36,12 @@ class Activity
         'staff.link_sent' => 'Store account: password link made',
         'staff.password_set' => 'Store account: password chosen with a link',
         'staff.updated' => 'Store account changed',
+        'staff.password_changed' => 'Store account: password changed',
+        'staff.login' => 'Store account logged in',
+        'staff.login_failed' => 'Wrong login on a store dashboard',
+        'role.created' => 'Role created',
+        'role.updated' => 'Role changed',
+        'role.deleted' => 'Role deleted',
         'support.started' => 'Logged in as merchant',
         'support.saved' => 'Saved something as merchant',
         'support.failed' => 'Tried to save something as merchant, but the page failed',
@@ -69,6 +75,14 @@ class Activity
             'new_values' => $this->clean($new) ?: null,
             'ip' => $this->isWeb() ? request()->ip() : null,
         ] + $this->actor($actor, $viaSupport));
+    }
+
+    /** A line about the store of this request. Without the platform there is no store and no log. */
+    public function inStore(string $action, ?string $subject = null, array $old = [], array $new = []): void
+    {
+        if ($merchant = $this->merchants->current()) {
+            $this->record($action, $merchant, $subject, $old, $new);
+        }
     }
 
     private function actor(?PlatformUser $actor, bool $viaSupport): array

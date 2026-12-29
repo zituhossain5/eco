@@ -221,7 +221,7 @@
                                     @error('user_role')<div class="text-danger small">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="alert alert-soft-primary bg-light border p-2 rounded small text-muted">
-                                    <i data-feather="info" style="width: 12px;"></i> The login has no password until you set one under Users → Edit.
+                                    <i data-feather="info" style="width: 12px;"></i> {{ app(\App\Platform\StaffInvites::class)->enabled() ? 'The person gets a link by email to choose a password.' : 'The login has no password until you set one under Users → Edit.' }}
                                 </div>
                             </div>
                         </div>

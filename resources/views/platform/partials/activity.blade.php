@@ -3,7 +3,7 @@
     use App\Support\PanelFormat as Show;
     $text = function (mixed $value) {
         if (is_array($value)) {
-            $value = implode(', ', array_map(fn ($item) => is_scalar($item) ? (string) $item : json_encode($item), $value));
+            $value = implode(', ', array_map(fn ($item) => is_scalar($item) ? \App\Access\PermissionCatalog::label((string) $item) : json_encode($item), $value));
         }
         return match ($value) { null, '' => 'empty', true => 'yes', false => 'no', default => \Illuminate\Support\Str::limit((string) $value, 300) };
     };

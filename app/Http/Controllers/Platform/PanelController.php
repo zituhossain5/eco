@@ -3,15 +3,13 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Http\Controllers\Controller;
-use App\Mail\PasswordLinkMail;
 use App\Models\Platform\PlatformUser;
-use App\Platform\PlatformMail;
+use App\Platform\Invitations;
 use App\Platform\PlatformProblem;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /** What the pages of the system admin panel share. */
 abstract class PanelController extends Controller
@@ -41,14 +39,9 @@ abstract class PanelController extends Controller
         if ($this->me()->isAdmin()) {
             $response->with('link', $link);
         }
-        try {
-            PlatformMail::send($email, new PasswordLinkMail($link, $for));
 
-            return $response->with('success', "{$done} We emailed {$email} a link to choose a password.");
-        } catch (Throwable $e) {
-            report($e);
-
-            return $response->with('warning', "{$done} The email to {$email} could not be sent. ".($this->me()->isAdmin() ? 'Copy the link below and send it yourself.' : 'Ask a system admin to send the link.'));
-        }
+        return app(Invitations::class)->mail($link, $email, $for)
+            ? $response->with('success', "{$done} We emailed {$email} a link to choose a password.")
+            : $response->with('warning', "{$done} The email to {$email} could not be sent. ".($this->me()->isAdmin() ? 'Copy the link below and send it yourself.' : 'Ask a system admin to send the link.'));
     }
 }

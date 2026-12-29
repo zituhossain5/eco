@@ -46,9 +46,12 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    /** The database fills in uploads/default/user.png, which is not part of the code and is often missing. */
     public function profileImageUrl(): string
     {
-        return asset($this->image ?: 'public/backEnd/assets/images/users/user-1.jpg');
+        $own = $this->image && $this->image !== 'public/uploads/default/user.png';
+
+        return asset($own ? $this->image : 'public/backEnd/assets/images/default-user.svg');
     }
 
     // Laravel 12: Use casts() method instead of $casts property

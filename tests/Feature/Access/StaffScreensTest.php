@@ -118,7 +118,7 @@ class StaffScreensTest extends TestCase
         $strong = $this->staffWith('orders.view', 'funds.view');
         $bigger = $this->roleWith('funds.view');
         $removed = Role::findOrCreate('reseller', 'admin');
-        $this->actingAs($this->staffWith('staff.view', 'staff.edit', 'staff.deactivate', 'staff.delete', 'orders.view'), 'admin');
+        $this->actingAs($this->staffWith('staff.view', 'staff.edit', 'staff.deactivate', 'orders.view'), 'admin');
 
         foreach (['Admin', $bigger->name, $removed->name] as $role) {
             $this->post(route('users.update'), ['hidden_id' => $worker->id, 'name' => 'X', 'roles' => [$role]])->assertSessionHasErrors();
@@ -130,7 +130,6 @@ class StaffScreensTest extends TestCase
             $this->get(route('users.edit', $target->id))->assertForbidden();
             $this->post(route('users.update'), ['hidden_id' => $target->id, 'name' => 'Taken', 'password' => 'new-password', 'password_confirmation' => 'new-password'])->assertForbidden();
             $this->post(route('users.inactive'), ['hidden_id' => $target->id])->assertForbidden();
-            $this->post(route('users.destroy'), ['hidden_id' => $target->id])->assertForbidden();
             $this->assertSame([1, 'Staff'], [(int) $target->fresh()->status, $target->fresh()->name]);
         }
         $this->get(route('users.index'))->assertOk()->assertDontSee($owner->email)->assertSee($worker->email);
@@ -152,7 +151,7 @@ class StaffScreensTest extends TestCase
         $this->assertTrue($worker->fresh()->can('products.view'));
     }
 
-    public function test_the_last_admin_cannot_be_demoted_deactivated_or_deleted(): void
+    public function test_the_last_admin_cannot_be_demoted_or_deactivated(): void
     {
         User::query()->update(['status' => 0]);
         $owner = $this->owner();
@@ -165,7 +164,6 @@ class StaffScreensTest extends TestCase
 
         // $second is now the last one; nobody (not even themselves) can remove them.
         $this->post(route('users.inactive'), ['hidden_id' => $second->id])->assertForbidden();
-        $this->post(route('users.destroy'), ['hidden_id' => $second->id])->assertForbidden();
         $this->post(route('users.update'), ['hidden_id' => $second->id, 'name' => 'S', 'roles' => [$role->name], 'status' => 0]);
         $this->assertTrue($second->fresh()->hasRole('Admin'));
         $this->assertSame(1, (int) $second->fresh()->status);
@@ -211,6 +209,22 @@ class StaffScreensTest extends TestCase
         $user = User::where('email', $data['email'])->firstOrFail();
         $this->assertTrue($user->hasRole($small->name));
         $this->assertFalse(Hash::check('password123', $user->password));
+    }
+
+    /** Without the platform there is no log and there are no one-time links, so a password is typed as before. */
+    public function test_without_the_platform_staff_are_made_with_a_password_and_nothing_is_logged(): void
+    {
+        $lines = \App\Models\Platform\ActivityLog::count();
+        $worker = $this->staffWith('orders.view');
+        $this->actingAs($this->owner(), 'admin')->get(route('users.create'))->assertOk()->assertSee('name="password"', false);
+        $this->get(route('users.edit', $worker->id))->assertOk()->assertSee('name="password"', false)->assertDontSee('Send password link');
+        $this->get(route('users.index'))->assertOk()->assertDontSee('Send password link');
+        $this->post(route('users.link'), ['hidden_id' => $worker->id])->assertNotFound();
+        $this->post(route('users.update'), ['hidden_id' => $worker->id, 'name' => 'New', 'password' => 'typed-here', 'password_confirmation' => 'typed-here'])->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('typed-here', $worker->fresh()->password));
+        $this->post(route('roles.store'), ['name' => 'Packer', 'permission' => ['orders.view']])->assertSessionHasNoErrors();
+        $this->get('/admin/activity-log')->assertForbidden();
+        $this->assertSame($lines, \App\Models\Platform\ActivityLog::count());
     }
 
     public function test_deactivating_needs_its_own_permission_on_the_edit_form_too(): void

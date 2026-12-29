@@ -32,6 +32,9 @@ class PermissionCatalog
      */
     public const STORE_OWNER = ['admin.subscription.show', 'admin.subscription.pay'];
 
+    /** Pages only the store owner sees, whatever the plan includes. Closed with the rest of a locked store. Platform only. */
+    public const OWNER_PAGES = ['admin.activity_log'];
+
     /** Open to every active staff account: their own password. */
     public const ANY_STAFF = ['change_password', 'new_password'];
 
@@ -363,9 +366,8 @@ class PermissionCatalog
             'staff' => self::module('Staff', $team, [
                 'view' => ['View staff', ['users.index']],
                 'create' => ['Add staff', ['users.create', 'users.store']],
-                'edit' => ['Edit staff and their roles', ['users.edit', 'users.update']],
+                'edit' => ['Edit staff and their roles', ['users.edit', 'users.update', 'users.link']],
                 'deactivate' => ['Activate or deactivate staff', ['users.active', 'users.inactive']],
-                'delete' => ['Delete staff', ['users.destroy']],
             ]),
             'roles' => self::module('Roles', $team, [
                 'view' => ['View roles', ['roles.index', 'roles.show']],

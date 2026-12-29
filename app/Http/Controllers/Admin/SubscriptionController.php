@@ -7,6 +7,7 @@ use App\Models\Platform\SubscriptionPayment;
 use App\Platform\PlatformSettings;
 use App\Subscriptions\CurrentStore;
 use App\Subscriptions\PaymentDesk;
+use App\Subscriptions\PlanLimits;
 use App\Subscriptions\SubscriptionProblem;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -25,7 +26,7 @@ class SubscriptionController extends Controller
     {
     }
 
-    public function show()
+    public function show(PlanLimits $limits)
     {
         $status = $this->store->status();
         $period = $status->period;
@@ -33,6 +34,7 @@ class SubscriptionController extends Controller
         return view('backEnd.subscription.show', [
             'status' => $status,
             'plan' => $period?->plan,
+            'usage' => $limits->usage(),
             'price' => $period?->plan?->price ?? $period?->price,
             'canPay' => $this->canPay(),
             'methods' => config('platform.subscription.methods'),

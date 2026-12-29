@@ -111,7 +111,9 @@ class AccessControl
     public function grantableBy(User $user): array
     {
         return array_values(array_filter(PermissionCatalog::names(),
-            fn (string $permission) => PermissionCatalog::isGrantable($permission) && $this->allows($user, $permission)));
+            fn (string $permission) => PermissionCatalog::isGrantable($permission)
+                // A system admin gives what the store has, also what the visit itself may not open.
+                && ($this->allows($user, $permission) || ($this->support->isByAdmin() && $this->storeAllows($permission)))));
     }
 
     /**
@@ -126,6 +128,9 @@ class AccessControl
         }
         if ($routeName !== null && in_array($routeName, PermissionCatalog::STORE_OWNER, true)) {
             return config('platform.enabled') && $this->isActive($user) && $this->isOwner($user);
+        }
+        if ($routeName !== null && in_array($routeName, PermissionCatalog::OWNER_PAGES, true)) {
+            return config('platform.enabled') && $this->isActive($user) && $this->isOwner($user) && (! $this->isLocked() || $this->store->isViewOnly());
         }
         if (! $reading && $this->isLocked()) {
             return false;
@@ -154,7 +159,7 @@ class AccessControl
         $list = [];
         foreach (Route::getRoutes()->getRoutes() as $route) {
             $name = $route->getName();
-            if (PermissionCatalog::forRoute($name) !== null || in_array($name, [...PermissionCatalog::ANY_STAFF, ...PermissionCatalog::STORE_OWNER], true)) {
+            if (PermissionCatalog::forRoute($name) !== null || in_array($name, [...PermissionCatalog::ANY_STAFF, ...PermissionCatalog::STORE_OWNER, ...PermissionCatalog::OWNER_PAGES], true)) {
                 $methods = array_values(array_diff($route->methods(), ['HEAD']));
                 $list[] = [$methods, $route->uri(), (int) $this->allowsRoute($user, $name, in_array('GET', $methods, true))];
             }

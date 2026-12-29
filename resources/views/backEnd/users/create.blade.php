@@ -49,6 +49,9 @@
                         </div>
                     </div>
                     <!-- col-end -->
+                    @if($invites)
+                    <div class="col-12"><p class="text-muted">The person gets a link by email to choose their own password. The link works once, for {{ intdiv(\App\Platform\Invitations::HOURS, 24) }} days.</p></div>
+                    @else
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="password" class="form-label">Password *</label>
@@ -73,6 +76,7 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    @endif
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="roles" class="form-label">Role *</label>
@@ -95,8 +99,8 @@
                     <!-- col end -->
                     <div class="col-sm-6 mb-3">
                         <div class="form-group">
-                            <label for="image" class="form-label">Image *</label>
-                            <input type="file" data-image-purpose="profile" class="form-control @error('image') is-invalid @enderror" name="image" value="{{ old('image') }}"  id="image" required="">
+                            <label for="image" class="form-label">Image</label>
+                            <input type="file" data-image-purpose="profile" class="form-control @error('image') is-invalid @enderror" name="image" id="image" accept="image/jpeg,image/png,image/webp">
                             @error('image')
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>

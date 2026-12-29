@@ -2,6 +2,7 @@
 
 namespace App\Platform;
 
+use App\Mail\PasswordLinkMail;
 use App\Models\Platform\Invitation;
 use App\Models\Platform\Merchant;
 use App\Models\Platform\PlatformUser;
@@ -9,6 +10,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * One-time links with which a person chooses their own password: new system accounts, store
@@ -71,6 +73,20 @@ class Invitations
 
             return true;
         });
+    }
+
+    /** Emails a link; false when that failed (the reason is in the error log). */
+    public function mail(string $link, string $email, string $for): bool
+    {
+        try {
+            PlatformMail::send($email, new PasswordLinkMail($link, $for));
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     private function create(array $for, ?PlatformUser $by): string

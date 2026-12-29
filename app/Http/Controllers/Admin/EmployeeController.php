@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\StaffLog;
 use App\Access\StaffRules;
+use App\Platform\StaffInvites;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\User;
@@ -73,7 +75,7 @@ class EmployeeController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, StaffRules $rules)
+    public function store(Request $request, StaffRules $rules, StaffLog $log, StaffInvites $invites)
     {
         // A login made here follows the same rules as the Users page.
         $actor = $request->user('admin');
@@ -116,12 +118,19 @@ class EmployeeController extends Controller
             // Assign role
             $user->assignRole($roles->firstWhere('id', (int) $request->user_role));
 
+            $log->created($user);
+
             $data['user_id'] = $user->id;
-            Toastr::info('The login has no password yet. Set one under Users → Edit.');
+            if (! $invites->enabled()) {
+                Toastr::info('The login has no password yet. Set one under Users → Edit.');
+            }
         }
 
         Employee::create($data);
 
+        if (isset($user) && $invites->enabled()) {
+            return $invites->send(redirect()->route('admin.employees.index'), 'Employee created with a login.', $user, $actor);
+        }
         Toastr::success('Employee created successfully!');
         return redirect()->route('admin.employees.index');
     }

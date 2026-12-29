@@ -288,7 +288,7 @@ class DashboardController extends Controller
     {
         $this->validate($request, [
             'old_password'     => 'required',
-            'new_password'     => 'required',
+            'new_password'     => 'required|string|min:8|max:72',
             'confirm_password' => 'required_with:new_password|same:new_password|'
         ]);
 
@@ -297,6 +297,7 @@ class DashboardController extends Controller
 
         if (Hash::check($request->old_password, $hashPass)) {
             $user->fill(['password' => Hash::make($request->new_password)])->save();
+            app(\App\Platform\Activity::class)->inStore('staff.password_changed', $user->email);
             Toastr::success('Success', 'Password changed successfully!');
             return redirect()->route('admin.dashboard');
         }

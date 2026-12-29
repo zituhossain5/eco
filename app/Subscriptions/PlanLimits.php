@@ -28,9 +28,7 @@ class PlanLimits
             return;
         }
 
-        $active = User::where('status', 1)->where('id', '!=', 1)
-            ->whereDoesntHave('roles', fn ($role) => $role->whereIn('name', ['Admin', ...AccessControl::REMOVED_ROLES]))->count();
-        if ($active >= $limit) {
+        if ($this->activeStaff() >= $limit) {
             $this->refuse("Your plan allows {$limit} staff accounts. Turn one off first, or ask for a bigger plan.");
         }
     }
@@ -41,6 +39,23 @@ class PlanLimits
         if ($limit !== null && Product::count() >= $limit) {
             $this->refuse("Your plan allows {$limit} products. Delete one first, or ask for a bigger plan.");
         }
+    }
+
+    /** @return array<string, array{used: int, limit: int}> "staff" and "products", only where the plan has a limit */
+    public function usage(): array
+    {
+        $plan = $this->plan();
+
+        return array_filter([
+            'staff' => $plan?->max_staff === null ? null : ['used' => $this->activeStaff(), 'limit' => (int) $plan->max_staff],
+            'products' => $plan?->max_products === null ? null : ['used' => Product::count(), 'limit' => (int) $plan->max_products],
+        ]);
+    }
+
+    private function activeStaff(): int
+    {
+        return User::where('status', 1)->where('id', '!=', 1)
+            ->whereDoesntHave('roles', fn ($role) => $role->whereIn('name', ['Admin', ...AccessControl::REMOVED_ROLES]))->count();
     }
 
     private function plan(): ?Plan
