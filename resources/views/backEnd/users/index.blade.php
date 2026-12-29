@@ -153,7 +153,7 @@
                                     @endif
 
                                     {{-- Edit --}}
-                                    @if(($changeable || $self) && auth('admin')->user()->can('staff.edit'))
+                                    @if(($changeable || ($self && ! $visiting)) && auth('admin')->user()->can('staff.edit'))
                                     <a href="{{ route('users.edit', $value->id) }}" class="btn-icon btn-edit" title="Edit">
                                         <i data-feather="edit-2" style="width:14px;"></i>
                                     </a>

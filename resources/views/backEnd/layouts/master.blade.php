@@ -480,7 +480,7 @@
         $accessUser = auth('admin')->user();
         $accessControl = app(\App\Access\AccessControl::class);
     @endphp
-    @if($accessUser && (! $accessControl->isOwner($accessUser) || app(\App\Subscriptions\CurrentStore::class)->isLocked()))
+    @if($accessUser && (! $accessControl->isOwner($accessUser) || app(\App\Subscriptions\CurrentStore::class)->isLocked() || app(\App\Platform\SupportSession::class)->current()))
     @php
         $accessData = ['base' => rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/'), 'list' => $accessControl->routeList($accessUser)];
     @endphp

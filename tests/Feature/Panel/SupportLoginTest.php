@@ -132,6 +132,10 @@ class SupportLoginTest extends TestCase
         $this->assertSame(['Staff', $worker->email, 1, $role->name, 'reports.orders'],
             [$fresh->name, $fresh->email, (int) $fresh->status, $fresh->roles->sole()->name, $fresh->permissions->sole()->name]);
 
+        // Buttons that would be refused are hidden, as for staff.
+        $list = $this->get(self::SHOP.route('users.index', [], false))->assertOk()->assertSee('id="admin-access"', false);
+        $list->assertSee(route('users.edit', $worker->id, false).'"', false)->assertDontSee(route('users.edit', $this->owner->id, false).'"', false);
+
         // Not the account the visit works as, no links, no new accounts.
         $this->get(self::SHOP.route('users.edit', $this->owner->id, false))->assertForbidden();
         $this->post(self::SHOP.route('users.update', [], false), ['hidden_id' => $this->owner->id, 'email' => 'mine@example.com'])->assertForbidden();

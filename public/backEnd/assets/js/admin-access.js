@@ -1,7 +1,7 @@
 /*
  * Hides buttons, links and forms the logged-in staff member cannot use. The layout prints
  * the list of dashboard routes (App\Access\AccessControl::routeList) for everyone except
- * the store owner. This is only for show: the server checks every request itself.
+ * the store owner, and during "Log in as merchant". This is only for show: the server checks every request itself.
  */
 (function () {
     'use strict';

@@ -42,6 +42,7 @@ class UserController extends Controller
 
         return view('backEnd.users.index', compact('data', 'editable') + [
             'invites' => $this->invites->enabled(), 'waiting' => $this->invites->waiting($data), 'usage' => $limits->usage()['staff'] ?? null,
+            'visiting' => $this->support->current() !== null,
         ]);
     }
 
