@@ -12,8 +12,8 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 2 Roles and permissions | done, checked by the owner (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
 | 3 Subscription and lock | done, checked by the owner (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
 | 4 System admin panel | done, checked by the owner (§16) | `saas/phase-4` (from `saas/phase-3`) | `docs/superpowers/plans/2026-12-28-saas-phase-4-system-admin-panel.md` |
-| 5 Merchant staff screens | done, waiting for the owner's check (§17) | `saas/phase-5` (from `saas/phase-4`) | `docs/superpowers/plans/2026-12-29-saas-phase-5-merchant-staff-screens.md` |
-| 6 | not started | — | — |
+| 5 Merchant staff screens | done, the owner gave the go-ahead for Phase 6 (§17) | `saas/phase-5` (from `saas/phase-4`) | `docs/superpowers/plans/2026-12-29-saas-phase-5-merchant-staff-screens.md` |
+| 6 Final check | done, waiting for the owner's check (§18, [go-live guide](go-live-guide.md)) | `saas/phase-6` (from `saas/phase-5`) | `docs/superpowers/plans/2026-12-29-saas-phase-6-final-check.md` |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
 
@@ -784,3 +784,97 @@ Needs SSH, in `~/public_html/eco`, after the steps of §12 to §16 (or together 
 ### Rollback
 
 `php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again. The database needs nothing: accounts, roles and links made in the meantime keep working, and the new log lines stay readable on the panel. **But the older code does not know items switched off for one person: those people then have everything their role has.** Give them a smaller role or switch them off first.
+
+---
+
+## 18. Phase 6 result (2026-12-29)
+
+Branch `saas/phase-6`, made from `saas/phase-5`; it contains all earlier phases. **No database changes** of its own. Nothing was pushed, merged or deployed.
+
+**To go live, follow [go-live-guide.md](go-live-guide.md).** It replaces the "Production steps" of §12 to §17.
+
+### What was checked
+
+The 544 dashboard addresses go through one permission check (tested in Phases 2 and 5). The other 226 (shop, payments, courier messages, riders, customers, panel) were read one by one. This was found and fixed, each with a test:
+
+| Problem | Now | On the live site until you deploy? |
+|---|---|---|
+| Anybody could open an order page by its number and see name, phone and address | Needs the customer's own link or account; others go to the tracking page | yes |
+| Tracking with only a 5-digit invoice number showed name, phone and address | Shown only when invoice number and phone both match; limit on tries | yes |
+| A small bKash payment could mark another order as paid | The payment must belong to that order and be the full amount | yes, if bKash is on |
+| The amount to pay came from the browser session (bKash, aamarPay, UddoktaPay) | Comes from the order | yes, if they are on |
+| Opening an old payment link of a paid order set it back to "pending" | Paid stays paid | yes, if they are on |
+| UddoktaPay's background message always failed | Works, and is confirmed with UddoktaPay's own server | yes, if it is on |
+| Steadfast messages were believed from anybody when no token was saved | Without a token the shop asks Steadfast itself | only without a saved token |
+| Unfinished orders took product prices from the browser | Prices come from the server's cart | yes |
+| No limit on tries: rider login, staff password reset, coupon, complaint, newsletter, unfinished order | Limited | yes |
+| Rider photo and payment logo kept any file ending | Pictures only (SVG no longer) | yes |
+| Laravel's own old password pages were open | Not found | yes (they only gave an error) |
+| All stores shared one picture folder, and one could delete another's file | Own folder per store; only own files can be deleted. Eco Earth BD's addresses stay the same | only with a second store |
+| Google/Facebook login used Eco Earth BD's keys in every store | Only in the store that owns the keys | only with a second store |
+
+### The 15 checks of the prompt's §8
+
+| # | Check | Test |
+|---|---|---|
+| 1 | Store A cannot view, edit, delete, export or download anything of store B, also by a changed number | `StoreSeparationTest`, `MerchantIsolationTest` |
+| 2 | Two stores can use the same SKU, coupon code and customer phone | `MerchantIsolationTest` |
+| 3 | Staff without `orders.view` cannot open orders | `AccessControlTest` |
+| 4 | A permission the store does not have is refused | `StaffScreensTest`, `PlanAccessTest` |
+| 5 | Removing a module takes it from the staff on the next request | `AccessControlTest` |
+| 6 | An address without a permission is denied, and new addresses are caught | `RouteCoverageTest`, `PublicRoutesTest`, `PanelRoutesTest` |
+| 7 | Open at 23:59:59 on the end date, locked at 00:00:00, without cron | `ShopLockTest`, `StoreStatusTest` |
+| 8 | Somebody already logged in is blocked when the store expires | `DashboardLockTest` |
+| 9 | Works during the grace days, locks after them | `StoreStatusTest` |
+| 10 | Early and late renewal; approving twice extends once | `SubscriptionManagerTest`, `PaymentDeskTest` |
+| 11 | A payment does not unlock a suspended store | `PaymentDeskTest` |
+| 12 | Payment and courier updates are saved while the store is locked | `ShopLockTest` |
+| 13 | Staff cannot raise their own access; store accounts cannot open the panel | `StaffScreensTest`, `SystemAccountsTest`, `PanelLoginTest` |
+| 14 | A deactivated user is out at once | `AccessControlTest` |
+| 15 | Eco Earth BD has the same numbers, order totals and addresses after the move | `StoreSnapshotTest` and the rehearsal below |
+
+For check 1, about 230 dashboard and 30 customer addresses were opened in store A with record numbers of store B. No data of B was shown, and B's database was never asked. 42 of the dashboard addresses answer with an error page instead of "not found" when the number does not exist. That is old code and shows nothing.
+
+### Rehearsal of the move
+
+Done on a copy of the local Eco Earth BD database, set back to today's live structure, with 300 made-up orders added.
+
+- All commands of the guide's section 4 ran without an error. `store:snapshot` said "Nothing is different."
+- 42 public pages, old code against new code: same addresses and same answers. The only differences are texts and picture copies changed on purpose.
+- Going back (guide, section 7 B): the database was as before, a new order placed in between was kept, and the old code showed the same 42 pages.
+- **Not rehearsed:** the real cPanel server, `artisan down`/`up`, and real payments, courier messages and emails. The local copy has 7 products and is not a fresh copy of the live database.
+
+### Tests
+
+Full suite on the last code of this branch:
+
+```
+Tests: 637, Assertions: 4965
+Failing: 74, the same 74 as before Phase 1. New failures: none
+Blade check: 452 views, 0 with errors
+```
+
+The 74 old failures come from the older code of the shop. The payment and courier companies are imitated in the tests; no real money or parcel was used.
+
+**No separate reviewer:** I read the whole change again myself, which is weaker than a fresh pair of eyes.
+
+### Hand-check
+
+I walked through the demo store in Chrome: picture upload, cart, checkout, order page, tracking, unfinished order. To check it yourself, start Laragon:
+
+1. `http://demo.saas.localhost`: place an order with cash on delivery. You see the order page; its address ends with a long key.
+2. Copy that address into a private window: it opens. Remove everything from the `?` on: you come to the tracking page instead.
+3. On the tracking page enter only the invoice number: status, but no full name, phone or address. Enter invoice number and phone: everything is shown.
+4. Log in at `http://demo.saas.localhost/login` and upload a picture for a category. The file is in `public/uploads/stores/demo/category`.
+5. `http://demo.saas.localhost/customer/login` has no Google button; `http://eco.localhost/customer/login` still has it.
+6. `http://demo.saas.localhost/password/reset` shows "not found". `/admin/forgot-password` still works.
+
+### Known limits
+
+- **The automatic Google Drive backup holds only the Eco Earth BD database**, not the platform or other stores (guide, section 6).
+- "Bilai Para" is still a link in the footer and a button on the home page of every store.
+- A new store shows a broken picture until its logo is uploaded.
+- Invoice numbers are random with 5 digits and can repeat.
+- Calls to the SMS and courier companies do not check the other side's certificate.
+- Staff who may edit pages can put any HTML in them.
+- The staff "forgot password" form tells whether an email address exists.
