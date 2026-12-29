@@ -43,8 +43,8 @@
 
 **Files:** Modify `ReadsPeriodForm`, `StoreController`, `StoreSubscriptionController`, `PaymentController`, views `period-fields`, `stores/subscription`, `payments/show`. Test `tests/Feature/Panel/StaffDatesTest.php`, `CreateStoreTest`.
 
-- [ ] Tests: staff with every right get an error for trial, never, length, date when creating, adding, approving; correcting may shorten, not lengthen past the normal length, not empty the end, not raise extra days; the forms do not offer it; a system admin can do all of it.
-- [ ] Implement, run, commit.
+- [x] Tests: staff with every right get an error for trial, never, length, date when creating, adding, approving; correcting may shorten, not lengthen past the normal length, not empty the end, not raise extra days; the forms do not offer it; a system admin can do all of it.
+- [x] Implement, run, commit.
 
 ### Task 2: Store log lines and the log page
 
@@ -52,8 +52,8 @@
 
 **Produces:** `Activity::inStore(string $action, ?string $subject, array $old = [], array $new = []): void`; `StaffLog::created(User): void`, `StaffLog::change(User|Role $holder, Closure $change): mixed`.
 
-- [ ] Tests: logins (right, wrong, switched off), role made, changed, deleted, staff made and changed, password changed: who, before and after; no passwords; the page shows only this store, hides company names and reasons, filters; owner only; nothing written with the platform off.
-- [ ] Implement, run, commit.
+- [x] Tests: logins (right, wrong, switched off), role made, changed, deleted, staff made and changed, password changed: who, before and after; no passwords; the page shows only this store, hides company names and reasons, filters; owner only; nothing written with the platform off.
+- [x] Implement, run, commit.
 
 ### Task 3: Invite and reset access
 
@@ -61,16 +61,16 @@
 
 **Produces:** `StaffInvites::enabled(): bool`, `StaffInvites::send(User $user, User $by): array{sent: bool, link: ?string}`; route `users.link`.
 
-- [ ] Tests: new person gets a link and no password; the person chooses one and logs in; owner sees the link, other staff do not; a password for somebody else is refused; reset access follows StaffRules; the plan's staff limit; HR form sends a link too; no delete route; platform off keeps the password form.
-- [ ] Implement, run, commit.
+- [x] Tests: new person gets a link and no password; the person chooses one and logs in; owner sees the link, other staff do not; a password for somebody else is refused; reset access follows StaffRules; the plan's staff limit; HR form sends a link too; no delete route; platform off keeps the password form.
+- [x] Implement, run, commit.
 
 ### Task 4: Usage, and roles during a support visit
 
 **Files:** Modify `PlanLimits` (`usage()`), `SubscriptionController`, `subscription/show`, `users/index`, `SupportSession`, `UserController`. Test `MySubscriptionTest`, `SupportLoginTest`.
 
-- [ ] Tests: "3 of 5"; a system admin's visit changes a role and a person's permissions, never name, email or password, nor the owner's own account; system staff cannot.
-- [ ] Implement, run, commit.
+- [x] Tests: "3 of 5"; a system admin's visit changes a role and a person's permissions, never name, email or password, nor the owner's own account; system staff cannot.
+- [x] Implement, run, commit.
 
 ### Task 5: Check and hand over
 
-- [ ] Full suite with no new failures, Blade lint, browser check with dark mode and phone width, one fresh review, fixes with tests, `docs/saas-plan.md` §17 with production steps and rollback, commit.
+- [x] Full suite with no new failures, Blade lint, browser check with dark mode and phone width, one fresh review, fixes with tests, `docs/saas-plan.md` §17 with production steps and rollback, commit.

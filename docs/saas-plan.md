@@ -12,7 +12,8 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 2 Roles and permissions | done, checked by the owner (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
 | 3 Subscription and lock | done, checked by the owner (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
 | 4 System admin panel | done, checked by the owner (§16) | `saas/phase-4` (from `saas/phase-3`) | `docs/superpowers/plans/2026-12-28-saas-phase-4-system-admin-panel.md` |
-| 5–6 | not started | — | — |
+| 5 Merchant staff screens | done, waiting for the owner's check (§17) | `saas/phase-5` (from `saas/phase-4`) | `docs/superpowers/plans/2026-12-29-saas-phase-5-merchant-staff-screens.md` |
+| 6 | not started | — | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
 
@@ -695,3 +696,82 @@ Lost phone and recovery codes: `php artisan platform:user-link <email> --reset-2
 1. **Close only the panel:** remove the `admin` subdomain in cPanel. The stores are not affected.
 2. **Go back to the Phase 3 code:** `php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. The new tables can stay; the older code does not use them. Later `git checkout master` there again. Payment numbers then come from `.env` again.
 3. Only if the new tables must go too, before going back to the old code: `php artisan migrate:rollback --database=platform --path=database/migrations/platform/2026_12_28_000002_create_panel_tables.php --force`. **This deletes the activity log, the platform settings and everybody's two-step login**, so export the platform database first.
+
+## 17. Phase 5 result (2026-12-29)
+
+Branch `saas/phase-5`, made from `saas/phase-4`, so the earlier phases must go live first (or together). **No database changes**: no migration, no new table, no new package.
+
+### What changed
+
+- **Dates by system staff** (your answer of 2026-12-29): only the plan's normal length. Free trial, no end date, another length or a fixed date are for system admins. This counts for a new store, an extra period, approving a payment and "Change dates" (never longer than the normal length or than the period already is, no extra days on top).
+- **Adding staff:** the owner fills in name, email and role; the person gets a one-time link by email (3 days) and chooses the password. The owner also sees the link once, to copy. The same for a login made in CRM / HR → Employees.
+- **Reset access:** a key button in Users → User, and "Send password link" on the edit page. A new link stops the older ones; the old password works until a new one is chosen. The list says "Link not used yet".
+- **Staff list:** shows the role, and how many staff accounts of the plan are in use. A picture is optional; without one a neutral picture is shown.
+- **My Subscription:** shows "1 of 3" for staff accounts and products when the plan has a limit.
+- **Activity Log** (menu "Team & Access", store owner only): logins, wrong logins, staff made, changed, switched on or off, passwords changed, roles made, changed and deleted, menu access, dates, payments and visits by your company. With who, when, before and after, and filters. It shows only that store's lines and cannot be changed.
+- **Roles during "Log in as merchant":** a system admin may change roles, and somebody's role and extra permissions. System staff may not. Names, emails, passwords and the owner's own account stay closed. Buttons that do not work during a visit are now hidden.
+
+### Decisions I made (tell me if you want another)
+
+1. Staff are switched off, never deleted, so old orders and log lines keep their name. The Delete button is gone, also with `PLATFORM_ENABLED=false`.
+2. The Activity Log is for the store owner only and does not depend on the plan. It stays open in a "view only" store and is closed in a closed one.
+3. A store sees "Platform team" instead of the names and IP addresses of your people, and not the reasons they write for dates or suspending. It does see the reason of a "Log in as merchant" visit.
+4. Only the store owner sees a link to copy. Other staff who may edit staff only hear whether the email went out.
+5. Your own new password must have at least 8 characters, also with `PLATFORM_ENABLED=false`.
+
+### Tests
+
+Full suite on the last code of this branch:
+
+```
+Tests: 584, Assertions: 4418
+Failing: 74, the same 74 as before Phase 1. New failures: none
+Blade check: 451 views, 0 with errors
+```
+
+That is 28 tests more than in Phase 4, mostly in `tests/Feature/Staff/` and `tests/Feature/Panel/StaffDatesTest.php`; all of them pass. The 74 old failures come from the older code of the shop.
+
+**No separate reviewer this time:** I read the whole change again myself, which is weaker than a fresh pair of eyes. It found three things, all fixed with a test that failed first: staff logins tried on the shop's customer form were missing from the log, accounts without a picture showed a broken one, and a visit showed buttons that were refused.
+
+Not tested: real email sending, and Laravel's form protection (CSRF), which is switched off in tests.
+
+### Hand-check
+
+I opened the pages locally in Chrome, wide and on phone width, light and dark: Users, new user, edit, My Subscription, Activity Log, the system staff forms on the panel, and a system admin's visit to the demo store.
+
+To check it yourself, start Laragon:
+
+1. Open `http://demo.saas.localhost/login` and log in as the owner (`admin@demo.saas.localhost`).
+2. **Users → User → Create User:** name, email, role, Submit. The yellow box shows a one-time link (emails are not sent from your computer, so it says that the email failed; that is right here). Copy it.
+3. Open the link in a private window, choose a password and log in. Only the pages of that role are there. Open the link again: it no longer works.
+4. As the owner: "Link not used yet" is gone. Click the key button: a new link appears.
+5. Open **Activity Log:** the new account, the logins and the link are there. The person from step 3 does not have this menu item.
+6. On the panel (`http://admin.saas.localhost`) make a system account with the role "System staff", ticked for stores and subscriptions, and log in with it in a private window. Open a store → Subscription: "How long" offers only the plan's length. As system admin you still see all choices.
+7. As system admin: **Demo Store → Log in as merchant → Users → Roles:** you can change a role. Then look in the Activity Log.
+
+If a page shows an error once when you open it, reload it: that is Laragon losing the `.env` values for a moment (§16).
+
+### Known limits
+
+- Without `PLATFORM_MAIL_*` in `.env`, links are not emailed. The owner copies the link.
+- Somebody who may edit staff can change a colleague's login email, and so take over that account. This works only for colleagues with no more rights than they have, never for the owner, and it is in the log.
+- System staff who may change subscriptions can still add a period of the normal length without a payment. It is in the log.
+- The login form of the shop refuses all staff accounts, as before. Staff log in at `/login`.
+- With `PLATFORM_ENABLED=false` nothing is logged, there is no Activity Log page, and staff are still made with a typed password.
+- A second step (code on the phone) for store accounts is optional in the prompt (§6). It needs one new table in the platform database, so it is **not built and waits for your yes**.
+- Found, old, not changed: the UddoktaPay and Steadfast points of §15.
+
+### Production steps
+
+Needs SSH, in `~/public_html/eco`, after the steps of §12 to §16 (or together with them).
+
+1. **Back up:** export the platform database and the store database in phpMyAdmin (Export → Quick → SQL), and zip `public_html/eco`, `.env` included. Write down the live commit.
+2. For emailed links, fill in the `PLATFORM_MAIL_*` values in `.env` (§15).
+3. `php artisan down`
+4. Merge `saas/phase-5` into `master` on your computer and push. Then cPanel → Git Version Control → Update from Remote → Deploy HEAD Commit. "Last Deployed SHA" must be the new commit.
+5. `php artisan optimize:clear`, then `php artisan up`. No migration.
+6. **Check:** log in as the owner of Eco Earth BD, open Users and Activity Log (your login is the first line), add a test person, use the link, then switch the person off.
+
+### Rollback
+
+`php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again. The database needs nothing: accounts, roles and links made in the meantime keep working, and the new log lines stay readable on the panel.
