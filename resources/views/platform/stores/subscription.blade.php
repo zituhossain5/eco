@@ -2,6 +2,7 @@
 @php
     use App\Support\PanelFormat as Show;
     $store = $status->merchant;
+    $free = auth('platform')->user()->isAdmin();
     $kinds = ['paid' => 'Paid', 'trial' => 'Trial', 'manual' => 'By hand', 'extension' => 'Corrected'];
 @endphp
 
@@ -34,7 +35,7 @@
                     <input type="hidden" name="period" value="{{ $period->id }}">
                     <div class="row">
                         <x-panel.field group="col-sm-6 mb-3" id="fix_starts_on_{{ $period->id }}" name="starts_on" label="First day" type="date" :value="$period->starts_on" :again="$again" required />
-                        <x-panel.field group="col-sm-6 mb-3" id="fix_ends_on_{{ $period->id }}" name="ends_on" label="Last day" type="date" :value="$period->ends_on" :again="$again" help="Empty means no end date." />
+                        <x-panel.field group="col-sm-6 mb-3" id="fix_ends_on_{{ $period->id }}" name="ends_on" label="Last day" type="date" :value="$period->ends_on" :again="$again" :help="$free ? 'Empty means no end date.' : 'Not longer than the plan\'s normal length.'" />
                     </div>
                     <x-panel.field id="fix_grace_days_{{ $period->id }}" name="grace_days" label="Extra days after the end" type="number" min="0" max="365" :value="$period->grace_days" :again="$again" required />
                     <x-panel.field id="fix_reason_{{ $period->id }}" name="reason" label="Reason" :again="$again" required maxlength="500" />
@@ -48,7 +49,7 @@
         <div class="card">
             <div class="card-body">
                 <h2 class="h5 mt-0">Add a period</h2>
-                <p>Without a payment, for example a gift or a trial.</p>
+                <p>Without a payment{{ $free ? ', for example a gift or a trial' : '' }}.</p>
                 <form method="POST" action="{{ route('platform.stores.periods.store', $store) }}">
                     @csrf
                     @include('platform.partials.period-fields', ['start' => $nextStart, 'planText' => 'As long as the plan ('.($status->period?->plan?->length() ?? config('platform.subscription.default_length')).')', 'again' => old('period') === null])

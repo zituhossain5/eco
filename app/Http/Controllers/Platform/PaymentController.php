@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 /** What stores paid: check, approve, reject. Recording one is on the store's own page. */
 class PaymentController extends PanelController
 {
+    use ReadsPeriodForm;
+
     public const FILTERS = ['pending' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'All'];
 
     public function index(Request $request)
@@ -38,7 +40,7 @@ class PaymentController extends PanelController
 
         return view('platform.payments.show', [
             'payment' => $payment->load('subscription'), 'status' => $status,
-            'length' => $status->period?->plan?->length() ?? Length::parse(config('platform.subscription.default_length')),
+            'length' => $this->normalLength($status->period?->plan),
             'price' => $status->period?->plan?->price ?? $status->period?->price,
             'decidedBy' => $payment->decided_by ? PlatformUser::find($payment->decided_by)?->name : null,
             'methods' => config('platform.subscription.methods'),
@@ -48,11 +50,11 @@ class PaymentController extends PanelController
     public function approve(Request $request, SubscriptionPayment $payment, PaymentDesk $desk)
     {
         $input = $request->validate([
-            'ends' => 'required|in:plan,length,date',
+            'ends' => $this->endsRule('plan,length,date'),
             'length_count' => 'nullable|required_if:ends,length|integer|min:1|max:1000', 'length_unit' => 'nullable|required_if:ends,length|in:day,month,year',
             'ends_on' => 'nullable|required_if:ends,date|date_format:Y-m-d',
             'note' => 'nullable|string|max:500',
-        ], ['ends_on.required_if' => 'Choose the last day.', 'length_count.required_if' => 'Write how long.']);
+        ], $this->periodMessages());
         if ($payment->status === 'approved') {
             return redirect()->route('platform.payments.show', $payment)->with('warning', 'This payment was already approved. Nothing was changed.');
         }

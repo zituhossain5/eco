@@ -35,12 +35,14 @@
                 <form method="POST" action="{{ route('platform.payments.approve', $payment) }}">
                     @csrf
                     <div data-period-fields>
-                        <x-panel.field name="ends" label="Extend" :options="['plan' => 'By '.$length, 'length' => 'By another length', 'date' => 'Until a date']" />
+                        <x-panel.field name="ends" label="Extend" :options="['plan' => 'By '.$length] + (auth('platform')->user()->isAdmin() ? ['length' => 'By another length', 'date' => 'Until a date'] : [])" />
+                        @if(auth('platform')->user()->isAdmin())
                         <div class="row" data-ends="length">
                             <x-panel.field group="col-6 mb-3" name="length_count" label="Number" type="number" min="1" max="1000" />
                             <x-panel.field group="col-6 mb-3" name="length_unit" label="Unit" value="month" :options="['day' => 'days', 'month' => 'months', 'year' => 'years']" />
                         </div>
                         <div data-ends="date"><x-panel.field name="ends_on" label="Last day" type="date" /></div>
+                        @endif
                     </div>
                     <x-panel.field id="approve_note" name="note" label="Note (optional)" maxlength="500" help="The store owner can see it." />
                     <button type="submit" class="btn btn-primary">Approve payment</button>

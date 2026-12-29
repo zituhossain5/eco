@@ -52,6 +52,7 @@ class StoreSubscriptionController extends PanelController
             'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
             'grace_days' => 'required|integer|min:0|max:365', 'reason' => 'required|string|max:500',
         ], ['ends_on.after_or_equal' => 'The last day cannot be before the first day.']);
+        $this->checkCorrection($subscription, $input['starts_on'], $input['ends_on'] ?? null, (int) $input['grace_days']);
         $this->guarded(fn () => $subscriptions->correct($subscription, [
             'starts_on' => $input['starts_on'], 'ends_on' => $input['ends_on'] ?? null, 'grace_days' => (int) $input['grace_days'],
         ], $input['reason'], $this->me()));
