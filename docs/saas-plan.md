@@ -11,7 +11,7 @@ Source: `docs/saas-roles-subscription-prompt.md`. Phase 0 inspected on 2026-12-2
 | 1b Remove vendor, reseller and mobile app | done, waiting for the owner's check (§13) | `saas/phase-1b` (from `saas/phase-1`) | `docs/superpowers/plans/2026-12-27-saas-phase-1b-remove-vendor-reseller-app.md` |
 | 2 Roles and permissions | done, checked by the owner (§14) | `saas/phase-2` (from `saas/phase-1b`) | `docs/superpowers/plans/2026-12-27-saas-phase-2-roles-permissions.md` |
 | 3 Subscription and lock | done, checked by the owner (§15) | `saas/phase-3` (from `saas/phase-2`) | `docs/superpowers/plans/2026-12-27-saas-phase-3-subscription-lock.md` |
-| 4 System admin panel | done, waiting for the owner's check (§16) | `saas/phase-4` (from `saas/phase-3`) | `docs/superpowers/plans/2026-12-28-saas-phase-4-system-admin-panel.md` |
+| 4 System admin panel | done, checked by the owner (§16) | `saas/phase-4` (from `saas/phase-3`) | `docs/superpowers/plans/2026-12-28-saas-phase-4-system-admin-panel.md` |
 | 5–6 | not started | — | — |
 
 The "Bilai Ghor" texts and `bilaighor.bd` links were fixed on `master` before Phase 1 (commit 926749b).
