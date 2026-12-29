@@ -6,6 +6,7 @@ use App\Mail\PasswordLinkMail;
 use App\Models\Platform\ActivityLog;
 use App\Models\Platform\Invitation;
 use App\Models\User;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -71,6 +72,21 @@ class InviteStaffTest extends TestCase
             $this->assertFileExists(base_path(ltrim($path, '/')));
         }
         $this->assertStringEndsWith('/public/uploads/users/me.webp', (new User(['image' => 'public/uploads/users/me.webp']))->profileImageUrl());
+    }
+
+    /** An item the store lost is not on the list; switched off for somebody, it stays off when the store gets it back. */
+    public function test_an_item_the_list_does_not_show_stays_switched_off(): void
+    {
+        $person = $this->onStore('a', fn () => $this->staffWith('orders.view', 'products.view'));
+        $save = fn (array $ticked) => $this->as($this->owner)->post(self::A.'/admin/users/update', ['hidden_id' => $person->id, 'name' => 'X', 'permissions_sent' => 1, 'permissions' => $ticked])->assertSessionHasNoErrors();
+        $save(['products.view']);
+        $this->assertSame(0, Artisan::call('merchant:access', ['slug' => 'store-a', '--remove' => ['orders.*']]));
+        $save(['products.view']);
+        $this->assertSame(0, Artisan::call('merchant:access', ['slug' => 'store-a', '--allow' => ['orders.*']]));
+
+        $this->as($person)->get(self::A.'/admin/orders')->assertForbidden();
+        $save(['products.view', 'orders.view']);
+        $this->as($person)->get(self::A.'/admin/orders')->assertOk();
     }
 
     public function test_a_typed_password_is_not_used(): void

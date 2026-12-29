@@ -5,6 +5,7 @@ namespace App\Access;
 use App\Models\User;
 use App\Platform\Activity;
 use Closure;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -41,15 +42,20 @@ class StaffLog
         return $result;
     }
 
-    /** Read again from the database, so it is what was really saved. A person's permissions are the extra ones, besides the role. */
+    /**
+     * Read again from the database, so it is what was really saved. A person's permissions are the
+     * extra ones, besides the role; "not_allowed" is what the role has but this person may not do.
+     */
     private function describe(User|Role $holder): array
     {
         $holder = $holder->fresh('permissions');
+        $off = $holder->permissions->pluck('name')->filter(fn (string $name) => str_starts_with($name, AccessControl::OFF))
+            ->map(fn (string $name) => Str::after($name, AccessControl::OFF))->sort()->values()->all();
         $permissions = ['permissions' => $holder->permissions->pluck('name')->filter(fn (string $name) => PermissionCatalog::has($name))->sort()->values()->all()];
 
         return $holder instanceof Role
             ? ['name' => $holder->name] + $permissions
-            : ['name' => $holder->name, 'email' => $holder->email, 'role' => $holder->roles->pluck('name')->sort()->implode(', '), 'active' => (int) $holder->status === 1] + $permissions;
+            : ['name' => $holder->name, 'email' => $holder->email, 'role' => $holder->roles->pluck('name')->sort()->implode(', '), 'active' => (int) $holder->status === 1, 'not_allowed' => $off] + $permissions;
     }
 
     private function kind(User|Role $holder): string

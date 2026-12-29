@@ -706,6 +706,7 @@ Branch `saas/phase-5`, made from `saas/phase-4`, so the earlier phases must go l
 - **Dates by system staff** (your answer of 2026-12-29): only the plan's normal length. Free trial, no end date, another length or a fixed date are for system admins. This counts for a new store, an extra period, approving a payment and "Change dates" (never longer than the normal length or than the period already is, no extra days on top).
 - **Adding staff:** the owner fills in name, email and role; the person gets a one-time link by email (3 days) and chooses the password. The owner also sees the link once, to copy. The same for a login made in CRM / HR → Employees.
 - **Reset access:** a key button in Users → User, and "Send password link" on the edit page. A new link stops the older ones; the old password works until a new one is chosen. The list says "Link not used yet".
+- **What one person may do:** the list on the user form shows everything the person can do. Choosing a role ticks what the role has; an item you untick is closed for this person, also when the role has it.
 - **Staff list:** shows the role, and how many staff accounts of the plan are in use. A picture is optional; without one a neutral picture is shown.
 - **My Subscription:** shows "1 of 3" for staff accounts and products when the plan has a limit.
 - **Activity Log** (menu "Team & Access", store owner only): logins, wrong logins, staff made, changed, switched on or off, passwords changed, roles made, changed and deleted, menu access, dates, payments and visits by your company. With who, when, before and after, and filters. It shows only that store's lines and cannot be changed.
@@ -719,17 +720,25 @@ Branch `saas/phase-5`, made from `saas/phase-4`, so the earlier phases must go l
 4. Only the store owner sees a link to copy. Other staff who may edit staff only hear whether the email went out.
 5. Your own new password must have at least 8 characters, also with `PLATFORM_ENABLED=false`.
 
+### Bug found by the owner, fixed on 2026-12-29
+
+A new user got the role Manager, and Dashboard, Orders and other items were unticked for them. The person could still open everything. Cause: the list only held *extra* permissions on top of the role, so unticking could never take away something the role has. The check in front of every page was right, but got the wrong answer.
+
+Now an unticked item is saved as "not allowed for this person" (a personal permission row like `off:orders.view`, so no table changed) and goes before the role. It counts for the menu, the page, a typed address, Save and Delete, and for what this person may give to others. Later changes of the role still count, but do not bring an unticked item back. The Activity Log shows it as "not allowed".
+
+Accounts made before this fix have what their role has. Open them once under Users → Edit and untick again. When a system admin changes somebody's role on the panel, the items switched off for that person stay off.
+
 ### Tests
 
 Full suite on the last code of this branch:
 
 ```
-Tests: 584, Assertions: 4418
+Tests: 591, Assertions: 4467
 Failing: 74, the same 74 as before Phase 1. New failures: none
-Blade check: 451 views, 0 with errors
+Blade check: 452 views, 0 with errors
 ```
 
-That is 28 tests more than in Phase 4, mostly in `tests/Feature/Staff/` and `tests/Feature/Panel/StaffDatesTest.php`; all of them pass. The 74 old failures come from the older code of the shop.
+That is 35 tests more than in Phase 4, mostly in `tests/Feature/Staff/` and `tests/Feature/Panel/StaffDatesTest.php`; all of them pass. The 74 old failures come from the older code of the shop.
 
 **No separate reviewer this time:** I read the whole change again myself, which is weaker than a fresh pair of eyes. It found three things, all fixed with a test that failed first: staff logins tried on the shop's customer form were missing from the log, accounts without a picture showed a broken one, and a visit showed buttons that were refused.
 
@@ -758,7 +767,7 @@ If a page shows an error once when you open it, reload it: that is Laragon losin
 - System staff who may change subscriptions can still add a period of the normal length without a payment. It is in the log.
 - The login form of the shop refuses all staff accounts, as before. Staff log in at `/login`.
 - With `PLATFORM_ENABLED=false` nothing is logged, there is no Activity Log page, and staff are still made with a typed password.
-- A second step (code on the phone) for store accounts is optional in the prompt (§6). It needs one new table in the platform database, so it is **not built and waits for your yes**.
+- A second step (code on the phone) for store accounts is optional in the prompt (§6). Not built: the owner does not want it for now (2026-12-29).
 - Found, old, not changed: the UddoktaPay and Steadfast points of §15.
 
 ### Production steps
@@ -774,4 +783,4 @@ Needs SSH, in `~/public_html/eco`, after the steps of §12 to §16 (or together 
 
 ### Rollback
 
-`php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again. The database needs nothing: accounts, roles and links made in the meantime keep working, and the new log lines stay readable on the panel.
+`php artisan down`; in `~/repositories/eco` `git checkout <commit from step 1>`, then Deploy HEAD Commit in cPanel, `php artisan optimize:clear`, `php artisan up`. Later `git checkout master` there again. The database needs nothing: accounts, roles and links made in the meantime keep working, and the new log lines stay readable on the panel. **But the older code does not know items switched off for one person: those people then have everything their role has.** Give them a smaller role or switch them off first.

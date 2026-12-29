@@ -135,12 +135,12 @@ class StaffScreensTest extends TestCase
         $this->get(route('users.index'))->assertOk()->assertDontSee($owner->email)->assertSee($worker->email);
     }
 
-    public function test_personal_permissions_add_to_the_role_and_keep_hidden_rows(): void
+    public function test_personal_permissions_come_with_the_role_and_keep_hidden_rows(): void
     {
         $worker = $this->staffWith('orders.view');
         $worker->givePermissionTo(Permission::findOrCreate('blog-create', 'admin'));
         $this->actingAs($this->owner(), 'admin')->post(route('users.update'), [
-            'hidden_id' => $worker->id, 'name' => 'Worker', 'permissions_sent' => 1, 'permissions' => ['products.view'],
+            'hidden_id' => $worker->id, 'name' => 'Worker', 'permissions_sent' => 1, 'permissions' => ['orders.view', 'products.view'],
         ])->assertSessionHasNoErrors();
 
         $this->assertTrue($worker->fresh()->can('products.view'));

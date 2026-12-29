@@ -126,7 +126,7 @@ class SupportLoginTest extends TestCase
 
         $this->get(self::SHOP.route('users.edit', $worker->id, false))->assertOk()->assertDontSee('name="email"', false)->assertDontSee('Send password link');
         $this->post(self::SHOP.route('users.update', [], false), [
-            'hidden_id' => $worker->id, 'name' => 'Taken', 'email' => 'mine@example.com', 'status' => 0, 'roles' => [$role->name], 'permissions_sent' => 1, 'permissions' => ['reports.orders'],
+            'hidden_id' => $worker->id, 'name' => 'Taken', 'email' => 'mine@example.com', 'status' => 0, 'roles' => [$role->name], 'permissions_sent' => 1, 'permissions' => ['orders.view', 'settings.courier', 'reports.orders'],
         ])->assertSessionHasNoErrors();
         $fresh = $this->onStore('a', fn () => User::with('roles', 'permissions')->find($worker->id));
         $this->assertSame(['Staff', $worker->email, 1, $role->name, 'reports.orders'],

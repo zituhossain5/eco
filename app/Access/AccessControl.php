@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Route;
  *     for this one store;
  *  3. the store is not locked (App\Subscriptions\StoreStatus); an expired store may leave its
  *     owner the pages that only show something;
- *  4. the account is the store owner, or its role or personal permissions include it.
+ *  4. the account is the store owner, or its role or personal permissions include it and it is
+ *     not switched off for this one person (the OFF rows).
  *
  * "Log in as merchant" (App\Platform\SupportSession) also works in a locked store, but never has
  * the permissions that lead to passwords, keys and accounts.
@@ -28,6 +29,12 @@ use Illuminate\Support\Facades\Route;
  */
 class AccessControl
 {
+    /**
+     * "off:orders.view" as a personal permission: this person may not do it, also when the role
+     * can. Kept as a row like any other personal permission, so no table had to change.
+     */
+    public const OFF = 'off:';
+
     private const REQUEST_KEY = 'access.store_overrides';
 
     public function __construct(private readonly MerchantContext $merchants, private readonly CurrentStore $store, private readonly SupportSession $support)
@@ -46,7 +53,21 @@ class AccessControl
 
         // Server tools and owner-only settings: no role can carry them.
         return $this->isOwner($user)
-            || (PermissionCatalog::isGrantable($permission) && $user->checkPermissionTo($permission, 'admin'));
+            || (PermissionCatalog::isGrantable($permission) && ! $user->permissions->contains('name', self::OFF.$permission)
+                && $user->checkPermissionTo($permission, 'admin'));
+    }
+
+    /**
+     * What an account has through its role and personally, without what is switched off for this
+     * person. Also counts what the store lost at the moment: it works again when the store gets it back.
+     *
+     * @return Collection<int, string>
+     */
+    public function held(User $user): Collection
+    {
+        $names = $user->getAllPermissions()->pluck('name');
+
+        return $names->reject(fn (string $name) => str_starts_with($name, self::OFF) || $names->contains(self::OFF.$name))->values();
     }
 
     /** Locked for the person who is asking: support keeps working in a locked store. */

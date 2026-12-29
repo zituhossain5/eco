@@ -27,7 +27,8 @@
 5. **Activity log page: for the store owner, always.** Not a permission, so no plan can remove it and no role gets it. Also in a "view only" store, not in a closed one.
 6. **What a store sees of the company:** "Platform team" instead of a name and IP address, and no internal reasons for dates or suspension.
 7. **A system admin may change roles and personal permissions in "Log in as merchant"** (prompt §3: view and override any role). System staff may not. Names, emails and passwords stay closed.
-8. **Two-step login for stores** (prompt §6, optional) needs a new table, so it waits for the owner's yes.
+8. **Two-step login for stores** (prompt §6, optional): not for now (owner, 2026-12-29).
+9. **The list of one person shows what they can really do** (bug found by the owner, 2026-12-29). What is unticked is closed for that person, also when the role has it. Kept as a personal permission row `off:<name>`; test `tests/Feature/Staff/PersonalAccessTest.php`.
 
 ## Review Focus
 

@@ -78,7 +78,9 @@ class UserController extends Controller
                     'status' => $request->boolean('status') ? 1 : 0,
                 ] + ($image === null ? [] : ['image' => $image]));
                 $user->syncRoles($input['roles']);
-                $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
+                if (! empty($input['permissions_sent'])) {
+                    $this->rules->savePersonalAccess($actor, $user, $input['permissions'] ?? []);
+                }
                 $this->log->created($user);
 
                 return $user;
@@ -108,7 +110,9 @@ class UserController extends Controller
         $roles = $actor->is($edit_data) ? $edit_data->roles : $this->rules->assignableRoles($actor);
         $offered = $this->access->grantableBy($actor);
 
-        return view('backEnd.users.edit', compact('edit_data', 'roles', 'offered', 'visiting') + ['invites' => $this->invites->enabled()]);
+        return view('backEnd.users.edit', compact('edit_data', 'roles', 'offered', 'visiting') + [
+            'invites' => $this->invites->enabled(), 'held' => $this->access->held($edit_data)->all(),
+        ]);
     }
 
     public function update(Request $request)
@@ -144,7 +148,7 @@ class UserController extends Controller
             if ($actor->can('staff.deactivate')) {
                 $rules['status'] = 'sometimes|required|boolean';
             }
-            $rules += $this->accessRules($actor, 'sometimes|required') + ['permissions_sent' => 'sometimes|boolean'];
+            $rules += $this->accessRules($actor, 'sometimes|required');
         }
 
         $input = $request->validate($rules, [
@@ -175,7 +179,7 @@ class UserController extends Controller
                         $user->syncRoles($input['roles']);
                     }
                     if (! empty($input['permissions_sent'])) {
-                        $this->rules->savePermissions($actor, $user, $input['permissions'] ?? []);
+                        $this->rules->savePersonalAccess($actor, $user, $input['permissions'] ?? []);
                     }
                 });
                 if (isset($attributes['password'])) {
@@ -246,6 +250,8 @@ class UserController extends Controller
         return [
             'roles' => $presence.'|array',
             'roles.*' => ['required', 'string', 'distinct', Rule::in($this->rules->assignableRoles($actor)->pluck('name')->all())],
+            // The list was on the form: what is not ticked is switched off for this person.
+            'permissions_sent' => 'sometimes|boolean',
             'permissions' => 'sometimes|array',
             'permissions.*' => ['string', Rule::in($this->access->grantableBy($actor))],
         ];

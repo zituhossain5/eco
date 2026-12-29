@@ -108,8 +108,8 @@ class StoreActivityLogTest extends TestCase
         ])->assertSessionHasNoErrors();
         $log = $this->lastLog();
         $this->assertSame(['staff.updated', 'moved@shop.test'], [$log->action, $log->subject]);
-        $this->assertEquals(['name' => 'Staff', 'email' => $worker->email, 'role' => $before], $log->old_values);
-        $this->assertEquals(['name' => 'New Name', 'email' => 'moved@shop.test', 'role' => $role->name, 'added' => ['reports.orders']], $log->new_values);
+        $this->assertEquals(['name' => 'Staff', 'email' => $worker->email, 'role' => $before, 'not_allowed' => []], $log->old_values);
+        $this->assertEquals(['name' => 'New Name', 'email' => 'moved@shop.test', 'role' => $role->name, 'not_allowed' => ['products.view'], 'added' => ['reports.orders']], $log->new_values);
 
         $this->post(self::A.'/admin/users/inactive', ['hidden_id' => $worker->id]);
         $this->assertEquals([['active' => true], ['active' => false]], [$this->lastLog()->old_values, $this->lastLog()->new_values]);

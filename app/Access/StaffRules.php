@@ -4,6 +4,7 @@ namespace App\Access;
 
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -63,19 +64,38 @@ class StaffRules
     }
 
     /**
-     * Saves the ticked permissions on a role or a person. Rows the form does not show (old names,
-     * items removed from the store, items this person may not give) stay as they were.
+     * Saves the ticked permissions of a role. Rows the form does not show (old names, items
+     * removed from the store, items this person may not give) stay as they were.
      */
-    public function savePermissions(User $actor, Role|User $holder, array $ticked): void
+    public function savePermissions(User $actor, Role $role, array $ticked): void
     {
         $offered = $this->access->grantableBy($actor);
-        $ticked = array_values(array_intersect($offered, $ticked));
-        $hidden = $holder->permissions()->pluck('name')->diff($offered)->all();
+        $this->sync($role, [...array_intersect($offered, $ticked), ...$role->permissions()->pluck('name')->diff($offered)]);
+    }
 
+    /**
+     * Saves the tick list of a person, after their role. It shows everything they can do, so what
+     * is ticked besides the role is given to them, and what the role has but is not ticked is
+     * switched off for them. Rows the form does not show stay as they were.
+     */
+    public function savePersonalAccess(User $actor, User $user, array $ticked): void
+    {
+        $user = $user->fresh('roles.permissions');
+        $offered = collect($this->access->grantableBy($actor));
+        $ticked = $this->access->isOwner($user) ? $offered : $offered->intersect($ticked);
+        $role = $user->roles->flatMap->permissions->pluck('name');
+
+        $hidden = $user->permissions()->pluck('name')
+            ->reject(fn (string $name) => $offered->contains(Str::after($name, AccessControl::OFF)));
+        $off = $offered->intersect($role)->diff($ticked)->map(fn (string $name) => AccessControl::OFF.$name);
+        $extra = $this->access->isOwner($user) ? [] : $ticked->diff($role);
+        $this->sync($user, [...$extra, ...$off, ...$hidden]);
+    }
+
+    private function sync(Role|User $holder, array $names): void
+    {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $holder->syncPermissions(array_map(
-            fn (string $name) => Permission::findOrCreate($name, 'admin'), [...$ticked, ...$hidden]
-        ));
+        $holder->syncPermissions(array_map(fn (string $name) => Permission::findOrCreate($name, 'admin'), array_values(array_unique($names))));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
@@ -92,6 +112,6 @@ class StaffRules
     {
         return $this->access->isOwner($actor)
             || $names->filter(fn (string $name) => PermissionCatalog::isGrantable($name))
-                ->diff($actor->getAllPermissions()->pluck('name'))->isEmpty();
+                ->diff($this->access->held($actor))->isEmpty();
     }
 }
