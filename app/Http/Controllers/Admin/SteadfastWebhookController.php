@@ -7,6 +7,7 @@ use App\Models\Courierapi;
 use App\Models\Order;
 use App\Services\CourierTracking\OrderStatusGate;
 use App\Services\CourierTracking\ParcelRecorder;
+use App\Services\CourierTracking\RefreshService;
 use App\Services\CourierWebhookOrderService;
 use App\Support\SteadfastWebhookStatus;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +20,7 @@ class SteadfastWebhookController extends Controller
         private readonly CourierWebhookOrderService $webhookOrders,
         private readonly ParcelRecorder $recorder,
         private readonly OrderStatusGate $gate,
+        private readonly RefreshService $refresh,
     ) {}
 
     /**
@@ -34,6 +36,9 @@ class SteadfastWebhookController extends Controller
 
             if (! $this->authorizeWebhook($request)) {
                 return $this->jsonError('Unauthorized', 401);
+            }
+            if ($this->token() === null) {
+                return $this->askSteadfast($request);
             }
 
             $type = strtolower(trim((string) $request->input('notification_type', '')));
@@ -52,6 +57,24 @@ class SteadfastWebhookController extends Controller
 
             return $this->jsonError('Internal server error', 500);
         }
+    }
+
+    /**
+     * No token is saved, so anybody could have sent this message. Nothing in it is used: for a parcel
+     * the store already knows, the status is asked from Steadfast's own server.
+     */
+    private function askSteadfast(Request $request): JsonResponse
+    {
+        $consignmentId = trim((string) $request->input('consignment_id', ''));
+        if ($consignmentId !== '') {
+            $order = $this->findOrder($consignmentId, null);
+            $parcel = $order ? $this->recorder->forOrder($order) : $this->recorder->find('steadfast', $consignmentId);
+            if ($parcel && $parcel->courier === 'steadfast') {
+                $this->refresh->refresh($parcel, 'sync');
+            }
+        }
+
+        return $this->jsonSuccess();
     }
 
     private function handleDeliveryStatus(Request $request): JsonResponse
@@ -252,17 +275,21 @@ class SteadfastWebhookController extends Controller
         return null;
     }
 
-    private function authorizeWebhook(Request $request): bool
+    /** The token this store saved for Steadfast's messages, or null. */
+    private function token(): ?string
     {
         $cfg = Courierapi::where('type', 'steadfast')->where('status', 1)->first()
             ?? Courierapi::where('type', 'steadfast')->first();
 
-        if (! $cfg || empty(trim((string) $cfg->token))) {
-            return true;
-        }
+        return preg_replace('/^Bearer\s+/i', '', trim((string) $cfg?->token)) ?: null;
+    }
 
-        $expected = trim((string) $cfg->token);
-        $expected = preg_replace('/^Bearer\s+/i', '', $expected);
+    private function authorizeWebhook(Request $request): bool
+    {
+        $expected = $this->token();
+        if ($expected === null) {
+            return true; // see askSteadfast()
+        }
 
         $provided = $request->bearerToken();
         if ($provided === null) {

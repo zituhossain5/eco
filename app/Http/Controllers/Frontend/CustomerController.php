@@ -19,6 +19,7 @@ use App\Models\PaymentGateway;
 use App\Models\ManualPaymentGateway;
 use App\Models\DeliveryDivision;
 use App\Support\DeliveryLocation;
+use App\Support\OrderLink;
 use App\Support\SafeUpload;
 use App\Models\SmsGateway;
 use App\Helpers\SmsHelper;
@@ -1024,10 +1025,7 @@ public function order_save(Request $request)
         // ⭐ পেমেন্ট গেটওয়ে রিডাইরেক্ট (FIXED)
         // =========================================================
 
-        // Bkash এবং UddoktaPay এর জন্য সেশনে এমাউন্ট সেট করে দিচ্ছি
-        // যাতে ওই কন্ট্রোলারগুলো সঠিক এমাউন্ট পায়
-        Session::put('payable_amount', $payable_amount);
-
+        // The payment pages take the amount from the order itself (GatewayPayment::amountToPay).
         if($request->payment_method == 'bkash'){
             Session::forget('coupon_code');
             Session::forget('discount');
@@ -1119,7 +1117,7 @@ public function order_save(Request $request)
 
             Session::forget('coupon_code');
             Session::forget('discount');
-            return redirect('customer/order-success/'.$order->id);
+            return redirect(OrderLink::url($order));
 
         } else {
             Toastr::error('পেমেন্ট মেথড সঠিক নয়।', 'Failed!');
@@ -1467,11 +1465,19 @@ public function order_save(Request $request)
         return view('frontEnd.layouts.customer.order_details', compact('order', 'recentOrders'));
     }
 
-    public function order_success($id)
+    public function order_success(Request $request, $id)
     {
         $order = Order::with(['orderdetails.size', 'orderdetails.color', 'shipping'])
             ->where('id', $id)
-            ->firstOrFail();
+            ->first();
+
+        // Name, phone and address: only for the customer's own link or account.
+        if (! $order || ! OrderLink::opens($request, $order)) {
+            Toastr::info('Please enter your invoice number and mobile number to see your order.', 'Order');
+
+            return redirect()->route('customer.order_track');
+        }
+
         return view('frontEnd.layouts.customer.order_success', compact('order'));
     }
 
@@ -1637,6 +1643,9 @@ public function order_save(Request $request)
         // latest() দিলে নতুন অর্ডার আগে দেখাবে
         $order = $query->with(['shipping', 'status', 'orderdetails'])->latest()->get();
 
+        // An invoice number is short and easy to guess: personal details only when both match.
+        $showPersonal = $phone && $invoice_id;
+
         // ৪. যদি কোনো অর্ডার না পাওয়া যায়
         if ($order->count() == 0) {
             Toastr::error('দুঃখিত! কোনো অর্ডার পাওয়া যায়নি।', 'Failed');
@@ -1646,7 +1655,7 @@ public function order_save(Request $request)
         // ৫. ভিউতে ডাটা পাঠানো
         // আপনার কন্ট্রোলারে ভিউয়ের নাম 'tracking_result' দেওয়া আছে, তাই সেটিই রাখলাম।
         // কিন্তু নিশ্চিত হোন আপনার ব্লেড ফাইলের নাম tracking_result.blade.php নাকি track_order.blade.php
-        return view('frontEnd.layouts.customer.tracking_result', compact('order'));
+        return view('frontEnd.layouts.customer.tracking_result', compact('order', 'showPersonal'));
     }
 // এই ফাংশনটি মিসিং থাকার কারণেই এরর আসছিল
     public function order_track()

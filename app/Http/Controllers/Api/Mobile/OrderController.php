@@ -280,7 +280,7 @@ class OrderController extends Controller
     /**
      * Track Order
      * 
-     * GET /api/v1/mobile/orders/track/{invoiceId}
+     * GET /api/v1/mobile/orders/track/{invoiceId}?phone=...
      */
     public function track($invoiceId, Request $request)
     {
@@ -295,10 +295,18 @@ class OrderController extends Controller
             ], 404);
         }
 
+        $data = $this->formatOrder($order, true);
+
+        // An invoice number is short and easy to guess: name, phone and address only when the phone matches too.
+        $phone = $request->query('phone');
+        if (! is_string($phone) || $phone === '' || $phone !== (string) $order->shipping?->phone) {
+            $data['shipping'] = null;
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Order retrieved successfully',
-            'data' => $this->formatOrder($order, true)
+            'data' => $data
         ], 200);
     }
 

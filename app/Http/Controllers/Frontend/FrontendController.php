@@ -700,11 +700,10 @@ $brands = Brand::where('status', 1)
                 'name'           => 'nullable|string|max:255',
                 'phone'          => 'nullable|string|max:55',
                 'address'        => 'nullable|string|max:1000',
-                'items'          => 'nullable|array',
                 'checkout_meta'  => 'nullable|array',
-                'product_image'  => 'nullable|string',
-                'product_link'   => 'nullable|string',
-                'total_amount'   => 'nullable|numeric',
+                'checkout_meta.order_note'     => 'nullable|string|max:1000',
+                'checkout_meta.post_code'      => 'nullable|string|max:20',
+                'checkout_meta.location_label' => 'nullable|string|max:255',
             ]);
 
             $phone = \App\Support\IncompleteOrderPayload::normalizePhone($validated['phone'] ?? '');
@@ -715,21 +714,23 @@ $brands = Brand::where('status', 1)
                 ]);
             }
 
-            $lineItems = \App\Support\IncompleteOrderPayload::lineItems($validated['items'] ?? []);
-            if ($lineItems === []) {
-                return response()->json([
-                    'status'  => 'ignore',
-                    'message' => 'No cart items',
-                ]);
-            }
-
-            $meta = is_array($request->input('checkout_meta')) ? $request->input('checkout_meta') : [];
-
-            $total = isset($validated['total_amount'])
-                ? (float) $validated['total_amount']
-                : \App\Support\IncompleteOrderPayload::subtotalFromLineItems($lineItems)
-                    + (float) ($meta['shipping_charge'] ?? 0)
-                    - (float) ($meta['discount'] ?? 0);
+            // Products, prices and discount come from the server's cart; staff turn this record into an order.
+            ShoppingController::refreshCartWholesalePrices();
+            $lineItems = \App\Support\IncompleteOrderPayload::fromCart();
+            $input = is_array($request->input('checkout_meta')) ? $request->input('checkout_meta') : [];
+            $thanaId = (int) (is_scalar($input['thana_id'] ?? null) ? $input['thana_id'] : 0);
+            $subtotal = \App\Support\IncompleteOrderPayload::subtotalFromLineItems($lineItems);
+            $meta = [
+                'subtotal'        => $subtotal,
+                'discount'        => (float) \Illuminate\Support\Facades\Session::get('discount', 0),
+                'shipping_charge' => \App\Helpers\KittenPackCart::hasAllFreeDelivery() ? 0.0 : \App\Support\DeliveryLocation::chargeForThanaId($thanaId),
+                'order_note'      => $input['order_note'] ?? null,
+                'district_id'     => is_scalar($input['district_id'] ?? null) ? (int) $input['district_id'] : null,
+                'thana_id'        => $thanaId ?: null,
+                'post_code'       => $input['post_code'] ?? null,
+                'location_label'  => $input['location_label'] ?? null,
+            ];
+            $total = $subtotal + $meta['shipping_charge'] - $meta['discount'];
 
             $first = $lineItems[0] ?? [];
 
@@ -739,8 +740,8 @@ $brands = Brand::where('status', 1)
                     'name'          => $validated['name'] ?? null,
                     'address'       => $validated['address'] ?? null,
                     'items'         => \App\Support\IncompleteOrderPayload::pack($lineItems, $meta),
-                    'product_image' => $validated['product_image'] ?? ($first['image'] ?? null),
-                    'product_link'  => $validated['product_link'] ?? ($first['link'] ?? null),
+                    'product_image' => $first['image'] ?? null,
+                    'product_link'  => $first['link'] ?? null,
                     'total_amount'  => max(0, $total),
                 ]
             );

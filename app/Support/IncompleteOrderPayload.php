@@ -51,6 +51,30 @@ class IncompleteOrderPayload
         return $rows;
     }
 
+    /** The shopping cart as line items. The server's cart, so the prices are never the browser's. */
+    public static function fromCart(): array
+    {
+        $rows = [];
+        foreach (\Gloudemans\Shoppingcart\Facades\Cart::instance('shopping')->content() as $item) {
+            $product = \App\Models\Product::find($item->id);
+            $rows[] = [
+                'id'               => $item->id,
+                'name'             => $item->name,
+                'qty'              => $item->qty,
+                'price'            => (float) $item->price,
+                'image'            => asset($item->options->image ?? ''),
+                'link'             => \App\Helpers\KittenPackCart::itemUrl($item),
+                'is_digital'       => (int) ($product->is_digital ?? 0),
+                'free_delivery'    => (int) ($product->free_delivery ?? 0),
+                'color_id'         => $item->options->color_id ?? null,
+                'size_id'          => $item->options->size_id ?? null,
+                'variant_price_id' => $item->options->variant_price_id ?? null,
+            ];
+        }
+
+        return $rows;
+    }
+
     /**
      * @param  mixed  $items
      * @return array<string, mixed>

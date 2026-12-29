@@ -112,7 +112,8 @@ Route::get('admin', function () {
 })->name('admin');
 
 // No public sign-up: /register made an account in the staff table. Admins add staff under Users.
-Auth::routes(['register' => false]);
+// The framework's own password pages are off too: staff use admin/forgot-password.
+Auth::routes(['register' => false, 'reset' => false, 'confirm' => false, 'verify' => false]);
 
 Route::middleware('guest:admin')->group(function () {
     Route::get('/super/7575', [SuperLoginController::class, 'showLoginForm'])->name('super.login');
@@ -129,13 +130,13 @@ Route::get('/super/7575/clear', [SuperLoginController::class, 'clearCaches'])
 
 // Admin Forgot Password Routes
 Route::get('admin/forgot-password', [App\Http\Controllers\Admin\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])->name('admin.password.request');
-Route::post('admin/forgot-password', [App\Http\Controllers\Admin\Auth\ForgotPasswordController::class, 'sendResetLinkEmail'])->name('admin.password.email');
+Route::post('admin/forgot-password', [App\Http\Controllers\Admin\Auth\ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:10,10,staff-forgot')->name('admin.password.email');
 
 // Admin Reset Password Routes
 Route::get('admin/reset-password/{token}', [App\Http\Controllers\Admin\Auth\ResetPasswordController::class, 'showResetForm'])
     ->name('admin.password.reset');
 Route::post('admin/reset-password', [App\Http\Controllers\Admin\Auth\ResetPasswordController::class, 'reset'])
-    ->name('admin.password.update');
+    ->middleware('throttle:10,10,staff-reset')->name('admin.password.update');
 
 Route::post('/admin/fraud-check', [App\Http\Controllers\Admin\OrderController::class, 'fraudCheck'])
     ->middleware(['auth:admin', 'admin', 'demo_mode'])
@@ -186,7 +187,7 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
 });
 
 Route::post('/incomplete-order/store', [\App\Http\Controllers\Frontend\FrontendController::class, 'storeIncompleteOrder'])
-    ->name('incomplete.order.store');
+    ->middleware('throttle:60,1,unfinished')->name('incomplete.order.store');
 
 // Production serves this file directly from public_html. This fallback keeps
 // the same canonical URL available when the web root points to /public.
@@ -457,7 +458,7 @@ Route::prefix('admin')
 Route::get('/complaint', [ComplaintController::class, 'create'])->name('complaint');
 
 Route::post('/complaint-store', [ComplaintController::class, 'store'])
-    ->name('complaint.store');
+    ->middleware('throttle:10,10,complaint')->name('complaint.store');
 // Admin complaints
 Route::get('/admin/complaints', [AdminComplaintController::class, 'index'])
     ->middleware(['auth:admin', 'admin'])->name('backEnd.complaints.index');
@@ -472,7 +473,7 @@ Route::delete('/admin/complaints/{id}', [AdminComplaintController::class, 'destr
     ->middleware(['auth:admin', 'admin', 'demo_mode'])->name('backEnd.complaints.destroy');
 
 
-Route::post('cart/apply-coupon', [ShoppingController::class, 'applyCoupon'])->name('coupon.apply');
+Route::post('cart/apply-coupon', [ShoppingController::class, 'applyCoupon'])->middleware('throttle:20,1,coupon')->name('coupon.apply');
 Route::get('cart/remove-coupon', [ShoppingController::class, 'removeCoupon'])->name('coupon.remove');
 Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(function () {
     Route::get('/backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])
@@ -688,7 +689,7 @@ Route::group(['prefix'=>'customer','namespace'=>'Frontend', 'middleware' => ['ip
     Route::get('/order-success/{id}', [CustomerController::class, 'order_success'])->name('customer.order_success');
 
    Route::get('/order-track', [CustomerController::class, 'order_track'])->name('customer.order_track');
-    Route::get('/order-track/result', [CustomerController::class, 'order_track_result'])->name('customer.order_track_result');
+    Route::get('/order-track/result', [CustomerController::class, 'order_track_result'])->middleware('throttle:order-track')->name('customer.order_track_result');
 
     // Social auth (Google / Facebook via Laravel Socialite)
     Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])
@@ -745,7 +746,7 @@ Route::post('contact/store',
     // Newsletter subscribe (footer)
 Route::post('newsletter/subscribe',
     [\App\Http\Controllers\Frontend\NewsletterController::class, 'store']
-)->name('frontend.newsletter.subscribe');
+)->middleware('throttle:10,1,newsletter')->name('frontend.newsletter.subscribe');
 Route::any('bkash/checkout-url/create',[BkashController::class,'create'])->name('url-create');
 Route::get('bkash/checkout-url/callback',[BkashController::class,'callback'])->name('url-callback');
     // Route::get('/payment-success', [ShurjopayControllers::class, 'payment_success'])->name('payment_success');
@@ -1454,7 +1455,7 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 Route::prefix('delivery')->name('delivery.')->group(function () {
     Route::middleware('guest:delivery_boy')->group(function () {
         Route::get('login', [DeliveryBoyAuthController::class, 'showLogin'])->name('login');
-        Route::post('login', [DeliveryBoyAuthController::class, 'login'])->name('login.post');
+        Route::post('login', [DeliveryBoyAuthController::class, 'login'])->middleware('throttle:rider-login')->name('login.post');
         Route::get('forgot-password', [DeliveryBoyAuthController::class, 'showForgotPasswordForm'])->name('password.request');
         Route::post('forgot-password', [DeliveryBoyAuthController::class, 'sendResetOtp'])->middleware('throttle:5,1')->name('password.email');
         Route::get('verify-otp', [DeliveryBoyAuthController::class, 'showVerifyOtpForm'])->name('password.verify');

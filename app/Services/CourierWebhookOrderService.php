@@ -87,7 +87,7 @@ class CourierWebhookOrderService
 
     public function appendCourierNote(Order $order, string $message, string $prefix = 'Steadfast'): void
     {
-        $line = '['.$prefix.' '.now()->format('Y-m-d H:i').'] '.trim($message);
+        $line = '['.$prefix.' '.now()->format('Y-m-d H:i').'] '.trim(strip_tags($message)); // shown as HTML with the staff's own note
         $existing = trim((string) ($order->admin_note ?? ''));
         $order->admin_note = $existing !== '' ? $existing."\n".$line : $line;
         $order->save();

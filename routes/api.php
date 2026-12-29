@@ -38,7 +38,7 @@ Route::prefix('v1/mobile')->group(function () {
     // Authentication (Public)
     Route::prefix('auth')->group(function () {
         Route::post('register', [AuthController::class, 'register']);
-        Route::post('login', [AuthController::class, 'login']);
+        Route::post('login', [AuthController::class, 'login'])->middleware('throttle:customer-signin');
     });
 
     // Products (Public)
@@ -51,7 +51,7 @@ Route::prefix('v1/mobile')->group(function () {
     });
 
     // Order Tracking (Public)
-    Route::get('orders/track/{invoiceId}', [OrderController::class, 'track']);
+    Route::get('orders/track/{invoiceId}', [OrderController::class, 'track'])->middleware('throttle:order-track');
 });
 
 // Protected Routes (Require Authentication)

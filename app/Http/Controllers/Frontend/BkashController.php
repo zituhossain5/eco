@@ -10,6 +10,10 @@ use App\Models\PaymentGateway;
 use App\Models\DigitalDownload;
 use App\Models\Customer;
 use App\Services\FacebookCapiService;
+use App\Services\GatewayPayment;
+use App\Support\OrderLink;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Session;
 use Toastr;
 use Illuminate\Support\Str;
@@ -55,20 +59,27 @@ class BkashController extends Controller
     }
           
     public function curlWithBody($url,$header,$method,$body_data_json){
-        $curl = curl_init($this->base_url.$url);
-        curl_setopt($curl,CURLOPT_HTTPHEADER, $header);
-        curl_setopt($curl,CURLOPT_CUSTOMREQUEST, $method);
-        curl_setopt($curl,CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($curl,CURLOPT_POSTFIELDS, $body_data_json);
-        curl_setopt($curl,CURLOPT_FOLLOWLOCATION, 1);
-        curl_setopt($curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
-        $response = curl_exec($curl);
-        curl_close($curl);
-        return $response;
+        // Header lines ("Name:value") as an array of name => value
+        $headers = [];
+        foreach ($header as $line) {
+            [$name, $value] = explode(':', $line, 2);
+            $headers[$name] = $value;
+        }
+
+        return Http::withHeaders($headers)
+            ->withOptions(['force_ip_resolve' => 'v4'])
+            ->connectTimeout(10)->timeout(30)
+            ->withBody($body_data_json, 'application/json')
+            ->send($method, $this->base_url.$url)
+            ->body();
     }
 
     public function grant()
     {
+        if (blank($this->app_key) || blank($this->app_secret)) {
+            return null;
+        }
+
         $header = [
             'Content-Type:application/json',
             'username:'.$this->username,
@@ -93,14 +104,10 @@ class BkashController extends Controller
     {      
         $order = Order::where('id',$request->order_id)->firstOrFail();
 
-        if (Session::has('payable_amount') && Session::get('payable_amount') > 0) {
-            $amount = Session::get('payable_amount');
-        } elseif ($order->customer_payable_amount) {
-            // Reseller order: use customer_payable_amount (includes shipping charge)
-            $amount = $order->customer_payable_amount;
-        } else {
-            $amount = $order->amount;
+        if (GatewayPayment::isPaid($order)) {
+            return redirect(OrderLink::url($order));
         }
+        $amount = GatewayPayment::amountToPay($order);
 
         $orderId = $order->id;
         $token = $this->grant();
@@ -116,8 +123,8 @@ class BkashController extends Controller
             'X-APP-Key:'.$this->app_key
         ];
 
-        $baseUrl = rtrim(env('APP_URL'), '/');
-        $callbackURL = $baseUrl . '/bkash/checkout-url/callback?orderId=' . $orderId;
+        $baseUrl = rtrim(env('APP_URL') ?: request()->getSchemeAndHttpHost(), '/');
+        $callbackURL = $baseUrl . '/bkash/checkout-url/callback?orderId=' . $orderId . '&key=' . OrderLink::key($orderId);
 
         $body_data = [
             'mode'              => '0011',
@@ -126,7 +133,8 @@ class BkashController extends Controller
             'amount'            => $amount,
             'currency'          => 'BDT',
             'intent'            => 'sale',
-            'merchantInvoiceNumber' => "Inv" . Str::random(10),
+            // bKash gives this number back with the payment: it says which order the money is for.
+            'merchantInvoiceNumber' => "Inv" . $orderId . 'x' . Str::random(10),
         ];
 
         $body_data_json = json_encode($body_data);
@@ -135,8 +143,7 @@ class BkashController extends Controller
         $res = json_decode($response);
 
         if (isset($res->paymentID) && isset($res->bkashURL)) {
-            Session::forget('paymentID');
-            Session::put('paymentID', $res->paymentID);
+            Session::put('bkash_payments', array_slice((array) Session::get('bkash_payments', []) + [$res->paymentID => $orderId], -5, null, true));
             return redirect($res->bkashURL);
         } else {
             Toastr::error('bKash payment create failed', 'Error!');
@@ -166,81 +173,75 @@ class BkashController extends Controller
         return $response;
     }
 
+    /**
+     * The payment as bKash's own server reports it, or null when it is not completed.
+     *
+     * @return array{amount: float, trx_id: ?string, invoice: string}|null
+     */
+    private function completedPayment(string $paymentID): ?array
+    {
+        if ($paymentID === '' || blank($this->app_key)) {
+            return null;
+        }
+
+        // execute() takes the money. No clear answer, or a page opened twice: ask for the status.
+        foreach (['execute', 'query'] as $question) {
+            $answer = json_decode((string) rescue(fn () => $this->{$question}($paymentID), '', true), true);
+            if (is_array($answer) && ($answer['statusCode'] ?? null) === '0000' && ($answer['transactionStatus'] ?? null) === 'Completed') {
+                return [
+                    'amount' => (float) ($answer['amount'] ?? 0),
+                    'trx_id' => $answer['trxID'] ?? null,
+                    'invoice' => (string) ($answer['merchantInvoiceNumber'] ?? $answer['merchantInvoice'] ?? ''),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /** The order this payment was made for: never the number in the address, which anybody can change. */
+    private function orderOf(string $paymentID, string $invoice): ?Order
+    {
+        $orderId = preg_match('/^Inv([0-9]+)x/', $invoice, $parts)
+            ? (int) $parts[1]
+            : (((array) Session::get('bkash_payments', []))[$paymentID] ?? null);
+
+        return $orderId ? Order::find($orderId) : null;
+    }
+
     public function callback(Request $request)
     {
-        $allRequest = $request->all();
-        
-        if(isset($allRequest['status']) && $allRequest['status'] == 'failure'){
+        $paymentID = is_string($request->paymentID) ? $request->paymentID : '';
+        $back = redirect()->route('customer.order_success', ['id' => (int) $request->orderId, 'key' => $request->query('key')]);
+
+        if ($request->status == 'failure') {
             Toastr::error('Opps, Your bkash payment failed', 'Failed!');
-            $order = Order::find($allRequest['orderId']);
-            $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $allRequest['orderId']);
 
-        }else if(isset($allRequest['status']) && $allRequest['status'] == 'cancel'){
+            return $back;
+        }
+        if ($request->status == 'cancel') {
             Toastr::error('Opps, Your bkash payment cancelled', 'Cancelled!');
-            $order = Order::find($allRequest['orderId']);
-            $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $allRequest['orderId']);
 
-        }else{
-            
-            $response = $this->execute($allRequest['paymentID']);
-            $arr = json_decode($response,true);
+            return $back;
+        }
 
-            if(array_key_exists("statusCode",$arr) && $arr['statusCode'] != '0000'){
-                Toastr::error('Opps, Your bkash payment failed', 'Failed!');
-                $order = Order::find($allRequest['orderId']);
-                $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-                return redirect()->route($redirectRoute, $allRequest['orderId']);
+        $paid = $this->completedPayment($paymentID);
+        if (! $paid) {
+            Toastr::error('Opps, Your bkash payment failed', 'Failed!');
 
-            }else if(array_key_exists("message",$arr)){
-                sleep(1);
-                $queryResponse = $this->query($allRequest['paymentID']);
-                $order = Order::find($allRequest['orderId']);
-                $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-                return redirect()->route($redirectRoute, $allRequest['orderId']);
-            }
-            
-            // Payment Successful Logic
-            $queryResponse = $this->query($allRequest['paymentID']);
-            
-            // ✅ ফিক্স ১: Order Status Update
-            $order = Order::where('id',$allRequest['orderId'])->first();
-            
-            // আপনার ডাটাবেসে 'status' কলাম নেই, তাই 'order_status' ব্যবহার করা হয়েছে।
-            // যদি 'order_status' কলামও না থাকে, তবে নিচের লাইনটি কমেন্ট করে দিন।
-if($order) {
-    // আপনার ডাটাবেসের order_statuses টেবিলে দেখুন Pending এর ID কত। সাধারণত 1 হয়।
-    $order->order_status = 1; // ✅ সঠিক: সংখ্যা বসানো হয়েছে
-    $order->payment_status = 'paid';
-    $order->save();
-}
-            
-            // ✅ ফিক্স ২: Payment Update
-            $payment = Payment::where('order_id',$allRequest['orderId'])->first();
-            
-            if($payment){
-                $payment->trx_id = $allRequest['paymentID']; // এখানে bKash এর trxID ($arr['trxID']) রাখলে ভালো হয়
-                if(isset($arr['trxID'])) {
-                    $payment->trx_id = $arr['trxID'];
-                }
-                
-                $payment->payment_status = 'paid';
-                
-                if(isset($arr['amount'])){
-                    $payment->amount = $arr['amount'];
-                } elseif (Session::has('payable_amount')) {
-                    $payment->amount = Session::get('payable_amount');
-                } elseif ($order->customer_payable_amount) {
-                    // Reseller order: use customer_payable_amount (includes shipping charge)
-                    $payment->amount = $order->customer_payable_amount;
-                } else {
-                    // Fallback: use order amount
-                    $payment->amount = $order->amount;
-                }
-                
-                $payment->save();
-            }
+            return $back;
+        }
+
+        $order = $this->orderOf($paymentID, $paid['invoice']);
+        if (! $order) {
+            Log::error('bKash payment received, but its order is not known', ['payment_id' => $paymentID, 'trx_id' => $paid['trx_id'], 'amount' => $paid['amount'], 'invoice' => $paid['invoice'], 'order_in_address' => $request->orderId]);
+            Toastr::error('We received a bKash payment but could not find its order. Please contact us with your bKash TrxID '.$paid['trx_id'].'.', 'Error!');
+
+            return $back;
+        }
+
+        if (GatewayPayment::received($order, 'bkash', $paid['amount'], $paid['trx_id'] ?: $paymentID)) {
+            $payment = Payment::where('order_id', $order->id)->first();
 
             // Digital Download Create
             $this->createDigitalDownloads($order);
@@ -297,13 +298,15 @@ if($order) {
                 \Log::error('Facebook CAPI setup failed for order ' . $order->id . ': ' . $e->getMessage());
             }
             
-            Session::forget('payable_amount'); 
-            
-            Toastr::success('Thanks, Your bkash payment successfully done', 'Success!');
-            $order = Order::find($allRequest['orderId']);
-            $redirectRoute = ($order && $order->reseller_profit) ? 'reseller.order.success' : 'customer.order_success';
-            return redirect()->route($redirectRoute, $allRequest['orderId']);
         }
+
+        if (GatewayPayment::isPaid($order)) {
+            Toastr::success('Thanks, Your bkash payment successfully done', 'Success!');
+        } else {
+            Toastr::error('Your bKash payment is less than the order total. Please contact us.', 'Error!');
+        }
+
+        return redirect(OrderLink::url($order));
     }
  
     // Refund methods remain same...

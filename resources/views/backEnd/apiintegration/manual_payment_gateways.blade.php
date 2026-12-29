@@ -25,7 +25,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">লোগো (ঐচ্ছিক)</label>
-                            <input type="file" name="logo" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp,.svg,image/*">
+                            <input type="file" name="logo" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp">
                             <small class="text-muted">JPG, PNG, GIF, WebP, SVG — সর্বোচ্চ ~4 MB। চেকআউটে পেমেন্ট অপশনের পাশে দেখাবে।</small>
                         </div>
                         <div class="mb-3">
@@ -128,7 +128,7 @@
                                 @endif
                                 <div class="mb-3">
                                     <label class="form-label">নতুন লোগো (ঐচ্ছিক)</label>
-                                    <input type="file" name="logo" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp,.svg,image/*">
+                                    <input type="file" name="logo" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp">
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label">শিরোনাম</label>

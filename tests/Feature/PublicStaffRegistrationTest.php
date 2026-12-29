@@ -25,7 +25,7 @@ class PublicStaffRegistrationTest extends TestCase
 
     public function test_the_other_login_pages_stay(): void
     {
-        foreach (['login', 'password.request', 'password.update', 'customer.register', 'logout'] as $route) {
+        foreach (['login', 'admin.password.request', 'admin.password.update', 'customer.register', 'logout'] as $route) {
             $this->assertTrue(app('router')->has($route), $route);
         }
     }
