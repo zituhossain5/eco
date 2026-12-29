@@ -27,8 +27,9 @@ Do not start until every line is ticked.
 - [ ] **Web addresses.** In cPanel → Domains, `admin.mamunshaque.com` and `ecoearth.mamunshaque.com` (or `*.mamunshaque.com`) exist and use the **same folder** as the shop, `public_html/eco`. In SSL/TLS Status each has a valid certificate.
 - [ ] **Platform database.** cPanel → MySQL Databases → create `<prefix>_platform` and add the site's database user to it with ALL PRIVILEGES.
 - [ ] **Main admin account.** In phpMyAdmin → `<eco database>` → `users`, row 1 (your main admin) has `status` = 1, and so does everybody who must keep working. From now on 0 means "cannot log in".
-- [ ] **Google Drive backup works.** Site Settings → Backup Management: "Connection: Connected", "mysqldump status: Available", and "Last successful upload" is from last night. If not, set it up first (`GOOGLE_DRIVE_DATABASE_BACKUPS.md`).
-- [ ] **New return address for Google.** After the move this page is opened from the panel, on another address. In the Google Cloud console → Credentials → your OAuth client → Authorized redirect URIs, add `https://ecoearth.mamunshaque.com/admin/backups/google/callback`. Check that the app is "In production" there; in "Testing" Google ends the connection after 7 days.
+- [ ] **Switched-off accounts are checked.** The old code lets an account with `status` 0 log in. Everybody in that list who is not your staff is locked **before** the move, not on the day.
+- [ ] **No old database step is waiting.** `php artisan migrate:status | grep -i pending` shows nothing. If it does, run that step first, on another day than the move: section 7 B takes back everything that ran together.
+- [ ] **Backup by hand.** The move does not use Google Drive. cPanel → Backup (or "Backup Wizard" or "JetBackup") opens, and there is free space for a copy of the whole account (cPanel home page → Disk Usage). Nightly copies to Google Drive can be set up later: section 6.
 - [ ] **In the live `.env`:**
   - `APP_DEBUG=false` and `APP_ENV=production`.
   - `SESSION_DOMAIN` is empty or not there. With `ecoearthbd.com` in it nobody could log in to the panel.
@@ -44,6 +45,8 @@ Do not start until every line is ticked.
 
 ## 2. Close the shop and make the backup
 
+**In the afternoon, while the shop is open:** cPanel → Backup → Download a Full Account Backup → Home Directory → Generate Backup. It can take a long time, and the shop keeps working. cPanel sends an email when it is ready; download the file to your computer. It holds the pictures, private files, email and databases.
+
 Work over SSH in the live folder. Keep this window open until the end.
 
 ```
@@ -54,13 +57,18 @@ php artisan down --secret="<a long word only you know>"
 
 You can still look at the closed site yourself: open `https://ecoearthbd.com/<that long word>` once.
 
-Now the backup. It is taken **after** closing, so no order is missing in it.
+Now the backup of the database. It is taken **after** closing, so no order is missing in it.
 
-1. phpMyAdmin → `<eco database>` → Export → Quick → SQL. Download it and check that the file is not empty.
-2. `cp .env ~/env-before-platform`
-3. In cPanel File Manager: compress `public_html/eco` to a zip and download it. This also holds all pictures and private files.
+1. cPanel → Backup → "Download a MySQL Database Backup" → `<eco database>`. (Or phpMyAdmin → `<eco database>` → Export → Quick → SQL.) Check that the file is not empty: it is at least as big as the one inside your copy from this afternoon.
+2. In the Terminal, two files the move changes or removes:
+   ```
+   cp .env ~/env-before-platform
+   [ -f robots.txt ] && cp robots.txt ~/robots-before-platform.txt
+   ls -l ~/env-before-platform ~/robots-before-platform.txt
+   ```
+   "No such file" for `robots.txt` only means there was none.
 
-**Do not go on without these three files on your own computer.**
+**Do not go on without the full account copy and this database file on your own computer.** Both hold customer data and passwords, so keep them private.
 
 ## 3. Put the new code in place
 
@@ -70,8 +78,8 @@ Now the backup. It is taken **after** closing, so no order is missing in it.
    PLATFORM_DOMAIN=mamunshaque.com
    PLATFORM_DB_DATABASE=<prefix>_platform
 
-   # Change the line that is already there
-   GOOGLE_DRIVE_REDIRECT_URI=https://ecoearth.mamunshaque.com/admin/backups/google/callback
+   # Change this line if it is already there. No nightly copy to Google Drive for now (section 6)
+   GOOGLE_DRIVE_BACKUP_ENABLED=false
 
    # The mail account of your company, for reminders and password links
    PLATFORM_MAIL_HOST=
@@ -160,7 +168,7 @@ rm storage/app/before.json
 - [ ] If you use bKash, aamarPay or UddoktaPay: pay one small order. It becomes "paid" by itself.
 - [ ] `https://admin.mamunshaque.com`: log in, set up the code on your phone and **keep the recovery codes on paper**. Then add the second system admin.
 - [ ] In the panel: Settings → payment numbers and support contact. Stores → Eco Earth BD shows the right end date.
-- [ ] **Backups of all databases:** over SSH `php artisan backup:database-to-drive`. It must say "saved" for Platform and for Eco Earth BD, and the panel's Overview shows both as "Saved".
+- [ ] **First backup after the move:** cPanel → Backup → download `<eco database>` **and** `<prefix>_platform`. The panel's Overview says "Automatic backup is off" and "Never saved". That is right as long as Google Drive is not connected.
 - [ ] `https://ecoearthbd.com/system/login` and `https://ecoearthbd.com/register` show "not found".
 - [ ] Send one parcel by courier. Its status changes by itself within the next hour.
 - [ ] Log in as one ordinary staff member. They see only their own menus.
@@ -170,11 +178,20 @@ The cron line in cPanel (`schedule:run`, every minute) stays as it is.
 ## 6. The first week
 
 - Look once a day at the Orders page and at `storage/logs/laravel.log`.
-- **Backups.** Every night at 02:00 the platform and every store are saved in Google Drive, each in its own file: `platform-db-…`, `store-1-ecoearth-db-…`. Look at Backups on the panel's Overview once a week: every line must be green. "Late" means nothing was saved for 36 hours.
-- If Google asks to connect again: panel → Stores → Eco Earth BD → Log in as merchant → Site Settings → Backup Management. Only a system admin can open that page.
-- **Pictures are not in these backups**, and neither is `.env`. Keep your hosting company's backup of the files switched on, and keep `APP_KEY` safe: without it the saved keys inside a backup cannot be read.
-- To use a backup: download the file from Google Drive, make a new empty database, import the file there in phpMyAdmin and look at it before you replace anything.
+- **Backups. Nothing is saved by itself while Google Drive is off.** Once a day in the first week, and at least once a week after that: cPanel → Backup → download `<eco database>` and `<prefix>_platform`, both on the same day. An order placed after the last copy is lost if the database breaks. Ask your hosting company if they also make daily backups, and how many days they keep them.
+- Once a month, and before every update: a full account backup, which also holds the pictures.
+- **Pictures and `.env` are not in a database backup.** Keep `APP_KEY` safe: without it the saved keys inside a backup cannot be read.
+- To use a backup: make a new empty database, import the file there in phpMyAdmin and look at it before you replace anything.
 - Keep the backup from section 2 for at least three months.
+
+### Later: nightly copies in Google Drive
+
+**Do this before the second store opens.** Then every night at 02:00 the platform and every store are saved, each in its own file: `platform-db-…`, `store-1-ecoearth-db-…`.
+
+1. Google Cloud console → Credentials → your OAuth client → Authorized redirect URIs: add `https://ecoearth.mamunshaque.com/admin/backups/google/callback`. The app is "In production" there; in "Testing" Google ends the connection after 7 days.
+2. In the live `.env`: `GOOGLE_DRIVE_BACKUP_ENABLED=true` and `GOOGLE_DRIVE_REDIRECT_URI=https://ecoearth.mamunshaque.com/admin/backups/google/callback`, plus the client id and secret (`GOOGLE_DRIVE_DATABASE_BACKUPS.md`). Then `php artisan optimize:clear`.
+3. Panel → Stores → Eco Earth BD → Log in as merchant → Site Settings → Backup Management → connect. Only a system admin can open that page. If Google asks to connect again later, it is here too.
+4. `php artisan backup:database-to-drive` says "saved" for Platform and for every store, and the panel's Overview shows them as "Saved". Look there once a week. "Late" means nothing was saved for 36 hours.
 
 ## 7. Going back
 
@@ -198,8 +215,9 @@ It must name exactly the three steps from section 4. It turns the keys back into
 ```
 git -C ~/repositories/eco checkout <the old version from section 2>
 ```
-cPanel → Git Version Control → Deploy HEAD Commit. Then take `robots.txt` out of your zip and put it back, and:
+cPanel → Git Version Control → Deploy HEAD Commit. Then:
 ```
+[ -f ~/robots-before-platform.txt ] && cp ~/robots-before-platform.txt robots.txt
 php artisan optimize:clear
 php artisan up
 ```
@@ -212,7 +230,7 @@ If only the dates are wrong and the shop is closed because of it, you do not nee
 
 ## 8. Adding the next store
 
-Only after Eco Earth BD has run well for some days.
+Only after Eco Earth BD has run well for some days, **and the nightly copies in Google Drive work** (section 6). Backups by hand of many stores are easily forgotten.
 
 1. cPanel → MySQL Databases: make an **empty** database and add the site's database user with ALL PRIVILEGES.
 2. The store's own domain, if it has one: cPanel → Domains, the same folder `public_html/eco`, with an SSL certificate. `<name>.mamunshaque.com` works at once if `*.mamunshaque.com` is set up.
