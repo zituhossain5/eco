@@ -32,6 +32,8 @@ class GatewayPaymentTest extends TestCase
     protected function tearDown(): void
     {
         Customer::clearBootedModels();
+        // payment_gateways is a MyISAM table: the test transaction does not undo it.
+        DB::table('payment_gateways')->whereIn('type', ['bkash', 'aamarpay', 'uddoktapay'])->delete();
         parent::tearDown();
     }
 

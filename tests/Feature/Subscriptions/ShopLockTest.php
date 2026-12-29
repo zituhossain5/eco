@@ -112,12 +112,16 @@ class ShopLockTest extends TestCase
         [$order] = $this->onStore('a', function () {
             OrderStatus::query()->firstOrCreate(['id' => 6], ['name' => 'Completed', 'slug' => 'completed', 'status' => 1]);
 
+            DB::table('courierapis')->where('type', 'steadfast')->delete();
+            DB::table('courierapis')->insert(['type' => 'steadfast', 'status' => 1, 'token' => 'lock-token']);
+
             return [$this->order(['consignment_id' => 'CN-77'])];
         });
 
         $this->postJson('http://a.saas.test/api/steadfast/webhook', [
             'notification_type' => 'delivery_status', 'consignment_id' => 'CN-77', 'invoice' => $order->invoice_id, 'status' => 'delivered',
-        ])->assertOk();
+        ], ['Authorization' => 'Bearer lock-token'])->assertOk();
+        DB::connection('mysql')->table('courierapis')->where('type', 'steadfast')->delete(); // MyISAM: not undone by the test transaction
 
         $this->assertSame(6, (int) $this->onStore('a', fn () => Order::find($order->id)->order_status));
     }
