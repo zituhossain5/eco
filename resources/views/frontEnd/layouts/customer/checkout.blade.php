@@ -1090,25 +1090,8 @@ textarea.form-control-custom {
         $grand_total = $subtotal + $shipping - $discount;
 
         // ✅ JS ডেটা অ্যারে
-        $cartItemsForJs = [];
-        $hasDigital = false;
-        foreach (Cart::instance('shopping')->content() as $item) {
-            $p = \App\Models\Product::find($item->id);
-            if ($p && $p->is_digital == 1) { $hasDigital = true; }
-            $cartItemsForJs[] = [
-                'id'                => $item->id,
-                'name'              => $item->name,
-                'qty'               => $item->qty,
-                'price'             => (float) $item->price,
-                'image'             => asset($item->options->image ?? ''),
-                'link'              => \App\Helpers\KittenPackCart::itemUrl($item),
-                'is_digital'        => (int) ($p->is_digital ?? 0),
-                'free_delivery'     => (int) ($p->free_delivery ?? 0),
-                'color_id'          => $item->options->color_id ?? null,
-                'size_id'           => $item->options->size_id ?? null,
-                'variant_price_id'  => $item->options->variant_price_id ?? null,
-            ];
-        }
+        $cartItemsForJs = \App\Support\IncompleteOrderPayload::fromCart();
+        $hasDigital = in_array(1, array_column($cartItemsForJs, 'is_digital'), true);
 
         // Advance Payment has been fully retired from this checkout flow (order_save() always
         // charges the real grand total now). Variables kept at zero/false so nothing downstream

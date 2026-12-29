@@ -140,7 +140,10 @@
                                                 @if($order->product_image)
                                                 <img src="{{ asset($order->product_image) }}" alt="">
                                                 @endif
+                                                {{-- Older records carry a link sent by the browser: only a page of this shop is shown --}}
+                                                @if(\Illuminate\Support\Str::startsWith($order->product_link, url('/').'/'))
                                                 <a href="{{ $order->product_link }}" target="_blank" rel="noopener">পণ্য দেখুন</a>
+                                                @endif
                                             </div>
                                             @else
                                             <span class="text-muted small">কোনো পণ্যের বিস্তারিত নেই</span>

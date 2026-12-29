@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ManualPaymentGateway;
+use App\Support\SafeUpload;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 
 class ManualPaymentGatewayController extends Controller
 {
@@ -25,7 +25,8 @@ class ManualPaymentGatewayController extends Controller
     {
         $data = $request->validate([
             'title'        => ['required', 'string', 'max:191'],
-            'logo'         => ['nullable', 'file', 'max:4096', 'mimes:jpeg,jpg,png,gif,webp,svg'],
+            // No SVG: it can carry a script.
+            'logo'         => ['nullable', 'file', 'max:4096', 'mimes:jpeg,jpg,png,gif,webp'],
             'instructions' => ['nullable', 'string', 'max:20000'],
             'sort_order'   => ['nullable', 'integer', 'min:0', 'max:65535'],
             'status'       => ['nullable', 'boolean'],
@@ -53,7 +54,7 @@ class ManualPaymentGatewayController extends Controller
         $request->validate([
             'id'            => ['required', 'exists:manual_payment_gateways,id'],
             'title'         => ['required', 'string', 'max:191'],
-            'logo'          => ['nullable', 'file', 'max:4096', 'mimes:jpeg,jpg,png,gif,webp,svg'],
+            'logo'          => ['nullable', 'file', 'max:4096', 'mimes:jpeg,jpg,png,gif,webp'],
             'remove_logo'   => ['nullable', 'boolean'],
             'instructions'  => ['nullable', 'string', 'max:20000'],
             'sort_order'    => ['nullable', 'integer', 'min:0', 'max:65535'],
@@ -102,16 +103,7 @@ class ManualPaymentGatewayController extends Controller
             return null;
         }
 
-        $file = $request->file($field);
-        $dir  = public_path(self::UPLOAD_REL_DIR);
-        File::ensureDirectoryExists($dir);
-
-        $ext  = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'png');
-        $ext  = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'png';
-        $name = 'mpg_' . uniqid('', true) . '_' . time() . '.' . $ext;
-        $file->move($dir, $name);
-
-        return self::UPLOAD_REL_DIR . '/' . $name;
+        return self::UPLOAD_REL_DIR . '/' . SafeUpload::move($request->file($field), public_path(self::UPLOAD_REL_DIR), 'mpg_', SafeUpload::IMAGES, $field);
     }
 
     private function deleteStoredLogoFile(?string $relativePath): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\DeliveryBoy;
 
 use App\Http\Controllers\Controller;
+use App\Support\SafeUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -49,14 +50,7 @@ class ProfileController extends Controller
 
     private function uploadImage(\Illuminate\Http\UploadedFile $file): string
     {
-        $name = 'delivery_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
-        $dir = 'public/uploads/delivery_boys';
-        if (! is_dir(base_path($dir))) {
-            mkdir(base_path($dir), 0755, true);
-        }
-        $file->move(base_path($dir), $name);
-
-        return 'public/uploads/delivery_boys/'.$name;
+        return 'public/uploads/delivery_boys/'.SafeUpload::move($file, public_path('uploads/delivery_boys'), 'delivery_', SafeUpload::IMAGES, 'image');
     }
 
     private function deleteStoredImageIfSafe(?string $stored): void
