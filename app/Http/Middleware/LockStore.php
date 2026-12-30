@@ -7,6 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -51,6 +52,11 @@ class LockStore
             // The platform database failed: never guess that a store is open.
             report($e);
             $locked = true;
+        }
+        if (config('platform.enabled')) {
+            // Shop pages need nothing more from the platform, and the database server limits open
+            // connections. A page that does need it, such as the dashboard, opens it again by itself.
+            DB::disconnect('platform');
         }
         if (! $locked) {
             return $next($request);

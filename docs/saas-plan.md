@@ -932,3 +932,14 @@ Tests: 646, Assertions: 5039
 Failing: 74, the same 74 as before Phase 1. New failures: none
 Blade check: 452 views, 0 with errors
 ```
+
+### 2026-12-30
+
+- **Database connections.** The live server allows 100 connections for all its sites together, and that limit was reached: 252 times "Too many connections" in the shop's log, 16 to 18 December. There is no separate limit for this account. With the platform on, a shop page held two connections until it was finished. Now `LockStore` closes the platform connection as soon as it knows that the store is open. The dashboard opens it again when it needs it.
+- **Live site:** the waiting step `add_button_colors_and_footer_logo` has run. The one switched-off staff account (id 34, made on 2026-12-27) is locked; its old details are in `~/locked-accounts.json` on the server.
+- **Backups for now** are made by hand in cPanel; the go-live guide says when. Google Drive has to work before the second store.
+
+```
+Tests: 648, Assertions: 5045
+Failing: 74, the same 74 as before Phase 1. New failures: none
+```
