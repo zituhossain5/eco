@@ -8,11 +8,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
-use Laravel\Sanctum\HasApiTokens;
 
 class Customer extends Authenticatable
 {
-    use HasFactory, HasRoles, HasApiTokens, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
 
     protected $guard = 'customer';
     
@@ -142,6 +141,12 @@ class Customer extends Authenticatable
     public function addresses()
     {
         return $this->hasMany(CustomerAddress::class, 'customer_id');
+    }
+
+    /** Their own number, or the one on their default saved address. */
+    public function contactPhone(): ?string
+    {
+        return $this->phone ?: $this->addresses->sortByDesc(fn ($a) => [(int) $a->is_default, $a->id])->first()?->phone;
     }
 
     /**

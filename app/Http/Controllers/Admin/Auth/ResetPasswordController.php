@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Platform\Activity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +33,7 @@ class ResetPasswordController extends Controller
                 $user->password = Hash::make($password);
                 $user->save();
                 Auth::guard('admin')->login($user);
+                app(Activity::class)->inStore('staff.password_changed', $user->email);
             }
         );
 

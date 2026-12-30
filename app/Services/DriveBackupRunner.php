@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\BackupLog;
+use App\Platform\BackupTarget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -10,18 +11,50 @@ use Throwable;
 
 class DriveBackupRunner
 {
-    /** @return array{log: BackupLog, warning: ?string} */
-    public function run(?int $adminId = null): array
+    /**
+     * Saves every database (BackupTarget::all). One that fails does not stop the others; the
+     * exception at the end names it.
+     *
+     * @param  ?callable(string $name, ?string $problem): void  $report  called after each database
+     * @return array{log: BackupLog, warning: ?string}
+     */
+    public function run(?int $adminId = null, ?callable $report = null): array
     {
         if (! config('backups.drive.enabled')) {
             throw new RuntimeException('Automatic Google Drive backups are disabled');
         }
 
-        $lock = Cache::lock('admin-database-backup-generation', 1800);
+        $targets = BackupTarget::all();
+        $lock = Cache::lock('admin-database-backup-generation', 1800 * count($targets));
         if (! $lock->get()) {
             throw new RuntimeException('A database backup is already running');
         }
 
+        $results = $failed = [];
+        try {
+            foreach ($targets as $target) {
+                try {
+                    $results[] = $this->save($target, $adminId);
+                    $report && $report($target->name, null);
+                } catch (RuntimeException $e) {
+                    $failed[$target->name] = $e;
+                    $report && $report($target->name, $e->getMessage());
+                }
+            }
+        } finally {
+            $lock->release();
+        }
+
+        if ($failed !== []) {
+            throw count($targets) === 1 ? reset($failed) : new RuntimeException('Backup failed for: '.implode(', ', array_keys($failed)).'. The others were saved.');
+        }
+
+        return ['log' => end($results)['log'], 'warning' => implode(' ', array_unique(array_filter(array_column($results, 'warning')))) ?: null];
+    }
+
+    /** @return array{log: BackupLog, warning: ?string} */
+    private function save(BackupTarget $target, ?int $adminId): array
+    {
         $log = null;
         $compressed = null;
         $upload = null;
@@ -30,7 +63,7 @@ class DriveBackupRunner
             $log = BackupLog::create([
                 'type' => 'database',
                 'destination' => 'google_drive',
-                'filename' => 'bilaighor-db-'.now()->format('Y-m-d-H-i-s').'.sql.gz',
+                'filename' => $target->fileName(),
                 'status' => 'running',
                 'started_at' => now(),
                 'created_by' => $adminId,
@@ -51,7 +84,7 @@ class DriveBackupRunner
             $drive->checkAccess();
             $stage = 'dump';
 
-            $compressed = app(DatabaseBackupService::class)->generate(true);
+            $compressed = app(DatabaseBackupService::class)->generate(true, $target);
             $log->update(['filename' => $compressed['filename']]);
             Log::info('Drive database dump and compression complete', ['backup_log_id' => $log->id]);
 
@@ -87,7 +120,7 @@ class DriveBackupRunner
 
             try {
                 $drive->pruneOldBackups(
-                    (int) config('backups.retention_days'), $remote['id']
+                    (int) config('backups.retention_days'), $remote['id'], $target->fileNames
                 );
                 Log::info('Drive database backup retention complete', ['backup_log_id' => $log->id]);
             } catch (Throwable $e) {
@@ -137,8 +170,6 @@ class DriveBackupRunner
             }
             // Preserve the private compressed/encrypted file for a short retry window.
             throw new RuntimeException($safe, previous: $e);
-        } finally {
-            $lock->release();
         }
     }
 }

@@ -2,7 +2,7 @@
 @section('title','Blog')
 
 @push('seo')
-    <meta name="description" content="What you should know as a cat parent: cat care guides from {{ (optional($generalsetting)->name ?: config('app.name')) }} on food, health, vaccines and everyday care." />
+    <meta name="description" content="Guides, tips and news from {{ (optional($generalsetting)->name ?: config('app.name')) }}." />
 @endpush
 
 @push('css_after')
@@ -22,7 +22,7 @@
         </nav>
 
         <div class="bilai-blog-header">
-            <h1 class="bilai-testimonial-title">What You Should Know As<br>A Cat Parent</h1>
+            <h1 class="bilai-testimonial-title">Guides &amp; Tips<br>From Our Blog</h1>
         </div>
 
         @if($blogs->count())

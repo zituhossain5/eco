@@ -456,7 +456,7 @@
                     <div class="inv-party" style="text-align:right;">
                         <h6>ইনভয়েস প্রাপক</h6>
                         <p><strong>{{ $order->shipping ? $order->shipping->name : '—' }}</strong></p>
-                        @if($order->shipping && $order->shipping->phone)<p>{{ $order->shipping->phone }}</p>@endif
+                        @if($order->shipping && $order->shipping->phone)<p>{{ \App\Access\CustomerPhone::show($order->shipping->phone) }}</p>@endif
                         @if($order->shipping && $order->shipping->address)<p>{{ $order->shipping->address }}</p>@endif
                         @if($order->shipping && $order->shipping->area)<p>{{ $order->shipping->area }}</p>@endif
                     </div>
@@ -598,7 +598,7 @@
         <div class="fl"><span>Buyer &nbsp;&nbsp;: <strong>{{ $order->shipping->name }}</strong></span></div>
         @endif
         @if($order->shipping && $order->shipping->phone)
-        <div class="fl"><span>Phone &nbsp;&nbsp;: {{ $order->shipping->phone }}</span></div>
+        <div class="fl"><span>Phone &nbsp;&nbsp;: {{ \App\Access\CustomerPhone::show($order->shipping->phone) }}</span></div>
         @endif
         @if($order->shipping && ($order->shipping->address || $order->shipping->area))
         <div class="fl"><span>Address : {{ $order->shipping->address }}{{ $order->shipping->area ? ', '.$order->shipping->area : '' }}</span></div>

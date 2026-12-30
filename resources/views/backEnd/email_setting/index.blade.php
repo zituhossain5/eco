@@ -195,11 +195,12 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label">SMTP Password <span class="text-danger">*</span></label>
+                                <label class="form-label">SMTP Password @unless($passwordSaved)<span class="text-danger">*</span>@endunless</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-key"></i></span>
-                                    <input type="password" name="MAIL_PASSWORD" class="form-control border-start-0" 
-                                           value="{{ $mail['MAIL_PASSWORD'] ?? '' }}" required>
+                                    {{-- The saved password is never sent to the browser; blank keeps it. --}}
+                                    <input type="password" name="MAIL_PASSWORD" class="form-control border-start-0" autocomplete="new-password"
+                                           value="" @if($passwordSaved) placeholder="Saved — leave blank to keep" @else required @endif>
                                 </div>
                             </div>
 

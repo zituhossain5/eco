@@ -687,14 +687,6 @@
                         <a href="{{ route('customer.account') }}" class="bilai-topbar__account">
                             <i class="far fa-user" aria-hidden="true"></i> My Account
                         </a>
-                    @elseif(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1 && Auth::guard('admin')->check() && Auth::guard('admin')->user()->hasRole('vendor'))
-                        <a href="{{ route('vendor.dashboard') }}" class="bilai-topbar__account">
-                            <i class="fa-solid fa-store" aria-hidden="true"></i> Vendor Panel
-                        </a>
-                    @elseif(config('business.reseller_enabled') && ($generalsetting?->reseller_enabled ?? 1) == 1 && Auth::guard('admin')->check() && (Auth::guard('admin')->user()->hasRole('reseller') || (isset(Auth::guard('admin')->user()->role) && strtolower(Auth::guard('admin')->user()->role) === 'reseller')))
-                        <a href="{{ route('reseller.dashboard') }}" class="bilai-topbar__account">
-                            <i class="fa-solid fa-handshake" aria-hidden="true"></i> Dashboard
-                        </a>
                     @else
                         <a href="{{ route('customer.login') }}" class="bilai-topbar__account">
                             <i class="far fa-user" aria-hidden="true"></i> Login / Register
@@ -750,9 +742,6 @@
                     <nav class="bilai-main-header__actions" aria-label="Site links">
                         <ul class="bilai-nav__right-links">
                             <li><a href="{{ route('blogs') }}" @class(['active' => Route::is('blogs', 'blog.details')])>Blog</a></li>
-                            @if(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1)
-                                <li><a href="{{ route('sellers') }}" @class(['active' => Route::is('sellers')])>Sellers</a></li>
-                            @endif
                             <li><a href="{{ route('contact') }}" @class(['active' => Route::is('contact')])>Contact</a></li>
                             <li><a href="{{ route('customer.order_track') }}" @class(['active' => Route::is('customer.order_track')])>Track Order</a></li>
                         </ul>
@@ -846,7 +835,6 @@
         fn ($page) => strtolower(trim($page->name ?? '')) === strtolower($name)
     );
     $aboutPage = $findFooterPage('About Us');
-    $bilaiParaPage = $findFooterPage('Bilai Para');
 
     $footerSocialAsset = function ($social) {
         $identity = strtolower(($social->title ?? '') . ' ' . ($social->icon ?? ''));
@@ -933,7 +921,6 @@
                     <li><a href="{{ route('blogs') }}">Blog</a></li>
                     <li><a href="{{ route('hotdeals') }}">Best Deals</a></li>
                     <li><a href="{{ route('brands') }}">Brands</a></li>
-                    <li><a href="{{ $bilaiParaPage ? route('page', ['slug' => $bilaiParaPage->slug]) : route('blogs') }}">Bilai Para</a></li>
                     <li><a href="{{ route('privacy.policy') }}">Privacy Policy</a></li>
                     <li><a href="{{ route('terms') }}">Terms &amp; Conditions</a></li>
                     <li><a href="{{ route('return.policy') }}">Return &amp; Refund Policy</a></li>
@@ -1045,20 +1032,6 @@
                     <i class="fa-solid fa-user"></i>
                 </div>
                 <span class="nav_text">Account</span>
-            </a>
-        @elseif(config('business.vendor_enabled') && ($generalsetting?->vendor_enabled ?? 1) == 1 && Auth::guard('admin')->check() && Auth::guard('admin')->user()->hasRole('vendor'))
-            <a href="{{route('vendor.dashboard')}}" class="nav_item">
-                <div class="icon_box">
-                    <i class="fa-solid fa-store"></i>
-                </div>
-                <span class="nav_text">Vendor</span>
-            </a>
-        @elseif(config('business.reseller_enabled') && ($generalsetting?->reseller_enabled ?? 1) == 1 && Auth::guard('admin')->check() && (Auth::guard('admin')->user()->hasRole('reseller') || (isset(Auth::guard('admin')->user()->role) && strtolower(Auth::guard('admin')->user()->role) === 'reseller')))
-            <a href="{{route('reseller.dashboard')}}" class="nav_item">
-                <div class="icon_box">
-                    <i class="fa-solid fa-handshake"></i>
-                </div>
-                <span class="nav_text">Reseller</span>
             </a>
         @else
             <a href="{{route('customer.login')}}" class="nav_item {{ Route::is('customer.login') ? 'active' : '' }}">
@@ -1667,7 +1640,7 @@ window.addEventListener('pageshow', function (e) {
         <script src="{{ asset_v('public/frontEnd/js/wsit-menu.js') }}"></script>
         <script src="{{ asset_v('public/frontEnd/js/mobile-menu-init.js') }}"></script>
         {{-- Page-specific libraries are pushed by the pages that use them: wow.js + animate.css
-             (brand, childcategory, hotdeals, vendor-shop), feather (customer/verify), select2
+             (brand, childcategory, hotdeals), feather (customer/verify), select2
              (customer address partials), sweetalert2 (order-limit modal below). flatpickr was
              loaded here but never used. --}}
         <script src="{{ asset_v('public/backEnd/assets/js/toastr.min.js') }}"></script>

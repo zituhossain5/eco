@@ -1,240 +1,125 @@
 <?php
 
 namespace App\Http\Controllers\Admin;
+
+use App\Access\AccessControl;
+use App\Access\StaffLog;
+use App\Access\StaffRules;
 use App\Http\Controllers\Controller;
+use App\Platform\Activity;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
 use Toastr;
-use DB;
+
 class RoleController extends Controller
 {
-    function __construct()
+    public function __construct(private readonly AccessControl $access, private readonly StaffRules $rules, private readonly StaffLog $log)
     {
-         $this->middleware('permission:role-list|role-create|role-edit|role-delete', ['only' => ['index','store']]);
-         $this->middleware('permission:role-create', ['only' => ['create','store']]);
-         $this->middleware('permission:role-edit', ['only' => ['edit','update']]);
-         $this->middleware('permission:role-delete', ['only' => ['destroy']]);
     }
-    
+
     public function index(Request $request)
     {
-        $show_data = Role::orderBy('id','DESC')->get();
-        return view('backEnd.roles.index',compact('show_data'));
+        $user = $request->user('admin');
+        $show_data = $this->rules->visibleRoles($user);
+
+        return view('backEnd.roles.index', [
+            'show_data' => $show_data,
+            'editable' => $show_data->filter(fn (Role $role) => $this->rules->canChangeRole($user, $role))->pluck('id')->all(),
+        ]);
     }
-    
-    public function create()
+
+    public function create(Request $request)
     {
-        // ✅ Get all permissions for admin guard
-        // Clear cache first to ensure fresh data
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-        
-        // Try multiple queries to debug
-        $permissionQuery = Permission::where('guard_name', 'admin');
-        $permissionCount = $permissionQuery->count();
-        
-        $permission = $permissionQuery->orderBy('name', 'ASC')->get();
-        
-        // Debug: Log permission count and first few permissions
-        \Log::info('Role Create - Query Count: ' . $permissionCount);
-        \Log::info('Role Create - Collection Count: ' . $permission->count());
-        \Log::info('Role Create - First 5 Permissions: ' . $permission->take(5)->pluck('name')->implode(', '));
-        
-        // If no permissions found, try without guard filter
-        if ($permission->isEmpty()) {
-            \Log::warning('Role Create - No admin guard permissions found, trying all permissions');
-            $permission = Permission::orderBy('name', 'ASC')->get();
-            \Log::info('Role Create - All Permissions Count: ' . $permission->count());
-        }
-        
-        // Ensure we have a collection (not null)
-        if (!$permission) {
-            $permission = collect([]);
-        }
-        
-        // Debug: Add permission count to view
-        return view('backEnd.roles.create',compact('permission'))->with('permission_count', $permission->count());
+        return view('backEnd.roles.create', ['offered' => $this->access->grantableBy($request->user('admin'))]);
     }
-    
+
     public function store(Request $request)
     {
-        $this->validate($request, [
-            'name' => 'required|unique:roles,name,NULL,id,guard_name,admin',
-            'permission' => 'required',
-        ]);
-    
-        // ✅ Create role with admin guard_name (default for admin panel)
-        $role = Role::create([
-            'name' => $request->input('name'),
-            'guard_name' => 'admin'
-        ]);
-        
-        // ✅ Process permissions (handles both IDs and names)
-        $permissionInput = $request->input('permission', []);
-        $permissions = $this->processPermissions($permissionInput);
-        
-        if (empty($permissions)) {
-            Toastr::error('Error', 'No valid permissions found. Please check your permission selection.');
-            return redirect()->back()->withInput();
-        }
-        
-        // ✅ Sync permissions with error handling
-        try {
-            $role->syncPermissions($permissions);
-        } catch (\Exception $e) {
-            \Log::error('Permission sync error', [
-                'role_id' => $role->id,
-                'permissions' => $permissions,
-                'error' => $e->getMessage()
-            ]);
-            
-            // Try to sync again after clearing cache
-            app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-            $role->syncPermissions($permissions);
-        }
-        
-        // ✅ Clear permission cache after create
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-        
-        Toastr::success('Success','Data store successfully');
+        $input = $this->validated($request);
+        DB::transaction(function () use ($request, $input) {
+            $role = Role::create(['name' => $input['name'], 'guard_name' => 'admin']);
+            $this->rules->savePermissions($request->user('admin'), $role, $input['permission']);
+            $this->log->created($role);
+        });
+
+        Toastr::success('Role saved', 'Success');
+
         return redirect()->route('roles.index');
     }
-    
-    public function show($id)
+
+    public function show(Request $request, $id)
     {
-        $role = Role::find($id);
-        $rolePermissions = Permission::join("role_has_permissions","role_has_permissions.permission_id","=","permissions.id")
-            ->where("role_has_permissions.role_id",$id)
-            ->get();
-    
-        return view('backEnd.roles.show',compact('role','rolePermissions'));
+        $role = $this->rules->visibleRoles($request->user('admin'))->firstWhere('id', (int) $id);
+        abort_if($role === null, 404);
+
+        return view('backEnd.roles.show', [
+            'role' => $role,
+            'rolePermissions' => $role->permissions->pluck('name')->filter(fn (string $name) => $this->access->storeAllows($name))->values(),
+        ]);
     }
-    public function edit($id)
+
+    public function edit(Request $request, $id)
     {
-        // ✅ Load role with permissions (eager load)
-        $edit_data = Role::with('permissions')->findOrFail($id);
-        
-        // Clear cache first to ensure fresh data
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-        
-        // ✅ Get all permissions matching the role's guard_name
-        // If role doesn't have guard_name, default to 'admin'
-        $guardName = $edit_data->guard_name ?? 'admin';
-        $permission = Permission::where('guard_name', $guardName)
-            ->orderBy('name', 'ASC')
-            ->get();
-        
-        // Debug: Log permission count
-        \Log::info('Role Edit - Role ID: ' . $id . ', Guard: ' . $guardName . ', Permissions Count: ' . $permission->count());
-        
-        return view('backEnd.roles.edit',compact('edit_data','permission'));
+        return view('backEnd.roles.edit', [
+            'edit_data' => $this->changeable($request, $id),
+            'offered' => $this->access->grantableBy($request->user('admin')),
+        ]);
     }
-    
+
     public function update(Request $request)
     {
-        $this->validate($request, [
-            'name' => 'required',
-            'permission' => 'required',
-        ]);
-        $input = $request->except('hidden_id', 'permission');
-        $update_data = Role::find($request->hidden_id);
-        if (!$update_data) {
-            Toastr::error('Error','Record not found');
-            return redirect()->back();
-        }
-        $update_data->update($input);
-    
-        // ✅ Process permissions (handles both IDs and names)
-        $permissionInput = $request->input('permission', []);
-        $permissions = $this->processPermissions($permissionInput);
-        
-        if (empty($permissions)) {
-            Toastr::error('Error', 'No valid permissions found. Please check your permission selection.');
-            return redirect()->back()->withInput();
-        }
-        
-        // ✅ Clear permission cache before sync to avoid conflicts
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-        
-        // ✅ Sync permissions with error handling
-        try {
-            $update_data->syncPermissions($permissions);
-        } catch (\Exception $e) {
-            \Log::error('Permission sync error', [
-                'role_id' => $update_data->id,
-                'permissions' => $permissions,
-                'error' => $e->getMessage()
-            ]);
-            
-            // If duplicate error, manually sync using DB
-            if (str_contains($e->getMessage(), 'Duplicate entry')) {
-                DB::table('role_has_permissions')
-                    ->where('role_id', $update_data->id)
-                    ->delete();
-                $update_data->syncPermissions($permissions);
-            } else {
-                throw $e;
-            }
-        }
-        
-        // ✅ Clear permission cache after update
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-        
-        Toastr::success('Success','Data update successfully');
+        $role = $this->changeable($request, $request->input('hidden_id'));
+        $input = $this->validated($request, $role);
+        DB::transaction(fn () => $this->log->change($role, function () use ($request, $role, $input) {
+            $role->update(['name' => $input['name']]);
+            $this->rules->savePermissions($request->user('admin'), $role, $input['permission']);
+        }));
+
+        Toastr::success('Role updated', 'Success');
+
         return redirect()->route('roles.index');
     }
-    public function destroy(Request $request)
+
+    public function destroy(Request $request, Activity $activity)
     {
-        $delete_data = Role::find($request->hidden_id);
-        if (!$delete_data) {
-            Toastr::error('Error','Record not found');
+        $role = $this->changeable($request, $request->input('hidden_id'));
+        if (DB::table(config('permission.table_names.model_has_roles'))->where('role_id', $role->id)->exists()) {
+            Toastr::error('Give the staff with this role another role first.', 'Role is in use');
+
             return redirect()->back();
         }
-        $delete_data->delete();
-        Toastr::success('Success','Data delete successfully');
+        $role->delete();
+        $activity->inStore('role.deleted', $role->name);
+        Toastr::success('Role deleted', 'Success');
+
         return redirect()->back();
     }
-    
-    /**
-     * ✅ Helper method to process permission input (handles both IDs and names)
-     */
-    private function processPermissions($permissionInput)
+
+    private function changeable(Request $request, $id): Role
     {
-        $permissionNames = [];
-        
-        foreach ($permissionInput as $value) {
-            if (is_numeric($value)) {
-                // If numeric, treat as ID - check admin guard first, then any guard
-                $permission = Permission::where('id', (int)$value)
-                    ->where('guard_name', 'admin')
-                    ->first();
-                
-                // If not found with admin guard, try without guard check (for compatibility)
-                if (!$permission) {
-                    $permission = Permission::where('id', (int)$value)->first();
-                }
-                
-                if ($permission) {
-                    $permissionNames[] = $permission->name;
-                }
-            } elseif (is_string($value) && !empty(trim($value))) {
-                // If string, check if it's a valid permission name
-                $permission = Permission::where('name', trim($value))
-                    ->where('guard_name', 'admin')
-                    ->first();
-                
-                // If not found with admin guard, try without guard check
-                if (!$permission) {
-                    $permission = Permission::where('name', trim($value))->first();
-                }
-                
-                if ($permission) {
-                    $permissionNames[] = $permission->name;
-                }
-            }
-        }
-        
-        // Remove duplicates and return
-        return array_values(array_unique($permissionNames));
+        $role = Role::with('permissions')->where('guard_name', 'admin')->findOrFail((int) $id);
+        abort_unless($this->rules->canChangeRole($request->user('admin'), $role), 403, 'You cannot change this role.');
+
+        return $role;
+    }
+
+    /** @return array{name: string, permission: list<string>} */
+    private function validated(Request $request, ?Role $role = null): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:100', Rule::unique('roles', 'name')->where('guard_name', 'admin')->ignore($role?->id),
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (StaffRules::isReservedName((string) $value)) {
+                        $fail('This role name is reserved. Choose another name.');
+                    }
+                }],
+            'permission' => ['required', 'array'],
+            'permission.*' => ['string', Rule::in($this->access->grantableBy($request->user('admin')))],
+        ], [
+            'permission.required' => 'Choose at least one permission.',
+            'permission.*.in' => 'You can only give permissions that you have yourself.',
+        ]);
     }
 }

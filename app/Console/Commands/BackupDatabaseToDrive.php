@@ -9,12 +9,12 @@ use RuntimeException;
 class BackupDatabaseToDrive extends Command
 {
     protected $signature = 'backup:database-to-drive';
-    protected $description = 'Create and verify a private database backup in Google Drive';
+    protected $description = 'Create and verify a private backup of every database (the platform and all stores) in Google Drive';
 
     public function handle(DriveBackupRunner $runner): int
     {
         try {
-            $result = $runner->run();
+            $result = $runner->run(report: fn (string $name, ?string $problem) => $problem === null ? $this->line("{$name}: saved") : $this->error("{$name}: FAILED. {$problem}"));
             $this->info($result['warning']
                 ? 'Backup uploaded successfully, but '.$result['warning']
                 : 'Backup completed and uploaded to Google Drive.');

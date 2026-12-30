@@ -16,7 +16,8 @@ class SettingImage
         }
 
         $docroot = request()->server('DOCUMENT_ROOT');
-        $roots = [public_path(self::DIRECTORY), base_path(self::DIRECTORY)];
+        // The store's own folder first; the shared one still holds pictures saved before stores had their own.
+        $roots = [public_path(StoreFiles::folder(self::DIRECTORY)), public_path(self::DIRECTORY), base_path(self::DIRECTORY)];
         if ($docroot) {
             $roots[] = $docroot.'/public/'.self::DIRECTORY;
             $roots[] = $docroot.'/'.self::DIRECTORY;
@@ -45,7 +46,7 @@ class SettingImage
             $reference = (string) parse_url($reference, PHP_URL_PATH);
         }
 
-        return preg_match('~^/?(?:public/)?uploads/settings/([^/\\\\]+)$~D', rawurldecode($reference), $parts) ? $parts[1] : null;
+        return preg_match('~^/?(?:public/)?uploads/settings/([^/\\\\]+)$~D', StoreFiles::common(rawurldecode($reference)), $parts) ? $parts[1] : null;
     }
 
     public static function url(?string $reference): ?string

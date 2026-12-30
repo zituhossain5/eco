@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Access\CustomerPhone;
 use App\Models\Courierapi;
 use App\Models\CourierParcel;
 use App\Models\DeliveryThana;
@@ -162,7 +163,7 @@ class CourierDispatchService
             return 'শিপিং নাম/ফোন নেই';
         }
         if (strlen(self::phone($order->shipping->phone)) !== 11) {
-            return 'ফোন নম্বর সঠিক নয় (১১ ডিজিট লাগবে): ' . $order->shipping->phone;
+            return 'ফোন নম্বর সঠিক নয় (১১ ডিজিট লাগবে): ' . CustomerPhone::show($order->shipping->phone);
         }
 
         return null;

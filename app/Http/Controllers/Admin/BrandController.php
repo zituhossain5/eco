@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\ImageUpload;
+use App\Support\StoreFiles;
 use Illuminate\Http\Request;
 use App\Models\Brand;
-use File;
 use Toastr;
 class BrandController extends Controller
 {
@@ -69,9 +69,9 @@ class BrandController extends Controller
             : $previous;
         $input['status'] = $request->status?1:0;
         $update_data->update($input);
-        if ($previous !== $update_data->image && preg_match('~^public/uploads/brand/[^/\\\\]+$~D', (string) $previous)
+        if ($previous !== $update_data->image && preg_match('~^public/uploads/brand/[^/\\\\]+$~D', StoreFiles::common($previous))
             && ! Brand::where('image', $previous)->exists()) {
-            File::delete(base_path($previous));
+            StoreFiles::delete($previous);
         }
 
         Toastr::success('Success','Data update successfully');

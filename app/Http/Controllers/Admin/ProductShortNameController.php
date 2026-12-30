@@ -19,12 +19,6 @@ class ProductShortNameController extends Controller
     /** Rows shown per batch in the bulk tool. */
     private const BATCH = 100;
 
-    public function __construct()
-    {
-        $this->middleware('permission:product-create|product-edit', ['only' => ['suggest']]);
-        $this->middleware('permission:product-edit', ['only' => ['index', 'store']]);
-    }
-
     /** JSON: a suggested short name for the name typed on the product form. */
     public function suggest(Request $request): JsonResponse
     {

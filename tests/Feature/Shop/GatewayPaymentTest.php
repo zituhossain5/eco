@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** An online payment counts for its own order, its full amount, once, and is never undone. */
+/** Phase 6: an online payment counts for its own order, its full amount, once, and is never undone. */
 class GatewayPaymentTest extends TestCase
 {
     use DatabaseTransactions;
@@ -24,14 +24,13 @@ class GatewayPaymentTest extends TestCase
         DB::table('payment_gateways')->whereIn('type', ['bkash', 'aamarpay', 'uddoktapay'])->delete();
         PaymentGateway::forceCreate(['type' => 'bkash', 'status' => 1, 'app_key' => 'k', 'app_secret' => 's', 'username' => 'u', 'password' => 'p', 'base_url' => 'https://bkash.test']);
         PaymentGateway::forceCreate(['type' => 'aamarpay', 'status' => 1, 'app_key' => 'shop', 'app_secret' => 'sig', 'base_url' => 'https://sandbox.aamarpay.com/jsonpost.php']);
-        $this->uddoktaPay('uddokta-key', 'https://uddokta.test/api/checkout-v2');
+        PaymentGateway::forceCreate(['type' => 'uddoktapay', 'status' => 1, 'app_key' => 'uddokta-key', 'base_url' => 'https://uddokta.test/api/checkout-v2']);
         // Stops the controllers before they queue a Facebook event for the end of the PHP process.
         Customer::addGlobalScope('no-facebook-event', fn () => throw new \Exception('no Facebook event in this test'));
     }
 
     protected function tearDown(): void
     {
-        $this->uddoktaPay(null, null);
         Customer::clearBootedModels();
         // payment_gateways is a MyISAM table: the test transaction does not undo it.
         DB::table('payment_gateways')->whereIn('type', ['bkash', 'aamarpay', 'uddoktapay'])->delete();
@@ -198,7 +197,7 @@ class GatewayPaymentTest extends TestCase
     public function test_payment_addresses_of_a_gateway_that_is_not_set_up_do_not_crash(): void
     {
         DB::table('payment_gateways')->whereIn('type', ['bkash', 'aamarpay', 'uddoktapay'])->delete();
-        $this->uddoktaPay(null, null);
+        config(['services.uddoktapay.api_key' => null, 'services.uddoktapay.api_url' => null]);
         Http::fake();
         $order = $this->order(400);
 
@@ -210,14 +209,6 @@ class GatewayPaymentTest extends TestCase
     }
 
     // ---------------------------------------------------------------- helpers
-
-    /** The live site reads the UddoktaPay key from .env. */
-    private function uddoktaPay(?string $key, ?string $url): void
-    {
-        foreach (['UDDOKTAPAY_API_KEY' => $key, 'UDDOKTAPAY_API_URL' => $url] as $name => $value) {
-            $_ENV[$name] = $_SERVER[$name] = (string) $value;
-        }
-    }
 
     private function bkash(array $answer): void
     {

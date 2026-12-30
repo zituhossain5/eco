@@ -8,6 +8,8 @@
 @section('content')
 @include('backEnd.order.partials.index_header')
 <tbody>
+                                {{-- The check sends the customer's number from the page, so it needs both permissions. --}}
+                                @php $canCheckFraud = auth('admin')->user()->can('fraud.check') && \App\Access\CustomerPhone::visible(); @endphp
                                 @foreach($show_data as $key => $value)
                                     <tr>
                                         @php
@@ -23,7 +25,8 @@
                                                 aria-label="অর্ডার #{{ $value->invoice_id }} সিলেক্ট"
                                                 data-invoice="{{ $value->invoice_id }}"
                                                 data-name="{{ $value->shipping->name ?? '' }}"
-                                                data-phone="{{ $value->shipping->phone ?? '' }}"
+                                                data-phone="{{ \App\Access\CustomerPhone::show($value->shipping->phone ?? '') }}"
+                                                data-phone-ok="{{ preg_match('/^0\d{10}$/', substr(preg_replace('/\D+/', '', (string) ($value->shipping->phone ?? '')), -11)) }}"
                                                 data-cod="{{ max(0, (float) $value->amount - (float) $paymentState['paid']) }}"
                                                 data-status="{{ (int) $value->order_status }}"
                                                 data-courier-id="{{ $rowCourierId }}"
@@ -41,7 +44,7 @@
                                                     <i class="fas fa-eye" aria-hidden="true"></i>
                                                     <span class="oi-act-label">ভিউ</span>
                                                 </button>
-                                                @can('order-list')
+                                                @can('orders.view')
                                                     @if($value->is_manual_order || $value->supportsWebsiteReceipt())
                                                         <a href="{{ route($value->is_manual_order ? 'admin.manual_orders.show' : 'admin.orders.invoice', $value) }}"
                                                             class="oi-act-btn" title="Invoice" aria-label="Invoice">
@@ -80,7 +83,7 @@
                                         </td>
                                         <td>
                                             <strong>{{ $value->shipping ? $value->shipping->name : '' }}</strong>
-                                            <p class="mb-0">{{ $value->shipping ? $value->shipping->phone : '' }}</p>
+                                            <p class="mb-0">{{ \App\Access\CustomerPhone::show($value->shipping?->phone) }}</p>
                                         </td>
                                         <td>
                                             @php
@@ -152,7 +155,9 @@
                                                 - NULL হলে "যাচাই করুন" (হলুদ)।
                                                 - অন্যথায় রেট দেখাবে (সবুজ/লাল)।
                                             --}}
-                                            @if(is_null($value->fraud_rate))
+                                            @if(!$canCheckFraud)
+                                                {{ is_null($value->fraud_rate) ? '—' : $value->fraud_rate . '%' }}
+                                            @elseif(is_null($value->fraud_rate))
                                                  <a href="javascript:void(0);" 
                                                 class="btn btn-sm fraud-check"
                                                 data-mobile="{{ $value->shipping ? $value->shipping->phone : '' }}"
@@ -1245,7 +1250,6 @@ $(document).ready(function(){
                          : oiBoxes().filter(':checked');
         $boxes.each(function () {
             var $b = $(this), status = parseInt($b.data('status'), 10);
-            var phone = String($b.data('phone') || '').replace(/\D+/g, '').slice(-11);
             var row = {
                 id: $b.val(), invoice: String($b.data('invoice')), name: String($b.data('name') || ''),
                 phone: String($b.data('phone') || ''), cod: parseFloat($b.data('cod')) || 0
@@ -1257,7 +1261,7 @@ $(document).ready(function(){
                 reason = 'ডেলিভারড অর্ডার';
             } else if (status === 11) {
                 reason = 'বাতিল অর্ডার';
-            } else if (phone.length !== 11 || phone.charAt(0) !== '0') {
+            } else if (String($b.data('phone-ok')) !== '1') { // checked on the server: the number may be hidden here
                 reason = 'ফোন নম্বর সঠিক নয় (১১ ডিজিট লাগবে)';
             }
             if (reason) { row.reason = reason; skip.push(row); } else { send.push(row); }

@@ -124,6 +124,8 @@
                     </div>
                 </div>
 
+                {{-- Prices are read-only without "products.edit_price"; the server also keeps the saved ones. --}}
+                <fieldset @disabled(!$canEditPrice)>
                 <div class="card mb-4">
                     <div class="card-body">
                         <div class="form-group mb-3">
@@ -207,6 +209,7 @@
                         </div>
                     </div>
                 </div>
+                </fieldset>
 
                 {{-- VARIANT PRICE CARD --}}
                 <div class="card mb-4" id="variant_section">
@@ -260,7 +263,7 @@
                                         <div class="col-md-2 mb-2">
                                             <label class="form-label">Price</label>
                                             <input type="number" step="0.01" name="variant_price[{{ $variantIndex }}][price]"
-                                                   value="{{ $firstVariant->price }}" class="form-control" placeholder="Enter Price">
+                                                   value="{{ $firstVariant->price }}" class="form-control" placeholder="Enter Price" @readonly(!$canEditPrice)>
                                         </div>
 
                                         <div class="col-md-2 mb-2">

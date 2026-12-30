@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -253,7 +254,7 @@ class DashboardController extends Controller
             'id'            => $order->id,
             'invoice_id'    => $order->invoice_id,
             'customer_name' => $name,
-            'phone'         => $phone,
+            'phone'         => CustomerPhone::show($phone),
             'amount'        => number_format((float) ($order->amount ?? 0), 0),
             'status_name'   => $order->status->name ?? '—',
             'created_at'    => optional($order->created_at)->format('d M, Y h:i A'),
@@ -287,7 +288,7 @@ class DashboardController extends Controller
     {
         $this->validate($request, [
             'old_password'     => 'required',
-            'new_password'     => 'required',
+            'new_password'     => 'required|string|min:8|max:72',
             'confirm_password' => 'required_with:new_password|same:new_password|'
         ]);
 
@@ -296,6 +297,7 @@ class DashboardController extends Controller
 
         if (Hash::check($request->old_password, $hashPass)) {
             $user->fill(['password' => Hash::make($request->new_password)])->save();
+            app(\App\Platform\Activity::class)->inStore('staff.password_changed', $user->email);
             Toastr::success('Success', 'Password changed successfully!');
             return redirect()->route('admin.dashboard');
         }

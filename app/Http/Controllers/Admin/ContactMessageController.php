@@ -9,24 +9,6 @@ use Brian2694\Toastr\Facades\Toastr;
 
 class ContactMessageController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware(
-            'permission:contact-message-list|contact-message-edit|contact-message-delete',
-            ['only' => ['index']]
-        );
-
-        $this->middleware(
-            'permission:contact-message-edit',
-            ['only' => ['status']]
-        );
-
-        $this->middleware(
-            'permission:contact-message-delete',
-            ['only' => ['destroy']]
-        );
-    }
-
     /**
      * 🔹 Contact Message List (Pagination)
      */

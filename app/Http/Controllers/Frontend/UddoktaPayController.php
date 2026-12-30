@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Models\PaymentGateway;
 use App\Models\Shipping;
 use App\Models\Payment;
 use App\Models\Customer;
@@ -28,10 +29,10 @@ class UddoktaPayController extends Controller
         $this->facebookCapiService = $facebookCapiService;
     }
 
-    /** Null when no UddoktaPay key is set. */
+    /** Null when this store has no UddoktaPay key. */
     private function gateway(): ?UddoktaPay
     {
-        [$key, $url] = [env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL')];
+        [$key, $url] = PaymentGateway::uddoktaPayCredentials();
 
         return filled($key) && filled($url) ? UddoktaPay::make($key, $url) : null;
     }
@@ -48,43 +49,6 @@ class UddoktaPayController extends Controller
         $this->createDigitalDownloads($order);
 
         return true;
-    }
-
-    /**
-     * Reseller wallet deposit checkout - redirect to UddoktaPay
-     */
-    public function depositCheckout($deposit_id)
-    {
-        $deposit = \App\Models\ResellerDeposit::where('id', $deposit_id)->where('status', 'pending')->firstOrFail();
-        $user = $deposit->user;
-        $authUser = \Illuminate\Support\Facades\Auth::guard('admin')->user();
-        if (!$authUser || $authUser->id != $user->id) {
-            return redirect()->route('reseller.dashboard')->with('error', 'Unauthorized.');
-        }
-
-        $uddoktapay = UddoktaPay::make(env('UDDOKTAPAY_API_KEY'), env('UDDOKTAPAY_API_URL'));
-        try {
-            $checkoutRequest = CheckoutRequest::make()
-                ->setFullName($user->name ?? 'Reseller')
-                ->setEmail($user->email ?? 'reseller@example.com')
-                ->setAmount((float) $deposit->amount)
-                ->addMetadata('payment_type', 'deposit')
-                ->addMetadata('deposit_id', $deposit->id)
-                ->addMetadata('user_id', $user->id)
-                ->setRedirectUrl(route('uddoktapay.verify'))
-                ->setCancelUrl(route('reseller.wallet') . '?deposit=cancelled')
-                ->setWebhookUrl(route('uddoktapay.ipn'));
-
-            $response = $uddoktapay->checkout($checkoutRequest);
-            if ($response->failed()) {
-                Log::error('UddoktaPay Deposit Checkout Failed: ' . $response->message());
-                return redirect()->route('reseller.deposit')->with('error', 'Payment initiation failed.');
-            }
-            return redirect($response->paymentURL());
-        } catch (UddoktaPayException $e) {
-            Log::error('UddoktaPay Deposit Error: ' . $e->getMessage());
-            return redirect()->route('reseller.deposit')->with('error', 'Payment Error: ' . $e->getMessage());
-        }
     }
 
     /**
@@ -160,9 +124,10 @@ class UddoktaPayController extends Controller
             $response = $uddoktapay->verify($request);
             $metadata = $response->metadata();
 
-            // Reseller deposit
-            if (isset($metadata['payment_type']) && $metadata['payment_type'] === 'deposit' && !empty($metadata['deposit_id'])) {
-                return $this->handleDepositVerify($response);
+            // Reseller wallet deposits were removed (Phase 1b); a late return from one is not an order.
+            if (($metadata['payment_type'] ?? null) === 'deposit') {
+                Log::warning('UddoktaPay return for a removed reseller deposit ignored.', ['deposit_id' => $metadata['deposit_id'] ?? null]);
+                return redirect()->route('home');
             }
 
             $order_id = $metadata['order_id'] ?? null;
@@ -265,47 +230,6 @@ class UddoktaPayController extends Controller
     }
 
     /**
-     * Handle reseller deposit verification
-     */
-    private function handleDepositVerify($response)
-    {
-        $metadata = $response->metadata();
-        $depositId = $metadata['deposit_id'] ?? null;
-        $deposit = \App\Models\ResellerDeposit::find($depositId);
-
-        if (!$deposit || $deposit->status !== 'pending') {
-            return redirect()->route('reseller.wallet')->with('error', 'Deposit not found or already processed.');
-        }
-
-        if ($response->success()) {
-            $deposit->status = 'completed';
-            $deposit->transaction_id = $response->transactionId();
-            $deposit->save();
-
-            $user = $deposit->user;
-            $user->wallet_balance = ($user->wallet_balance ?? 0) + (float) $deposit->amount;
-            $user->save();
-
-            \App\Models\ResellerWalletTransaction::log(
-                $user->id, 'deposit', (float) $deposit->amount,
-                'ResellerDeposit', $deposit->id,
-                'উদ্যোক্তা পে ডিপোজিট #' . $deposit->id
-            );
-
-            Log::info("Reseller deposit #{$deposit->id} completed. User #{$user->id} wallet +{$deposit->amount}");
-            return redirect()->route('reseller.wallet')->with('success', 'ডিপোজিট সফল! আপনার ওয়ালেটে ৳' . number_format($deposit->amount, 2) . ' যোগ হয়েছে।');
-        }
-
-        if ($response->pending()) {
-            return redirect()->route('reseller.wallet')->with('info', 'পেমেন্ট পেন্ডিং রয়েছে। এডমিন পেমেন্ট নিশ্চিত করলে আপনার ওয়ালেটে যোগ হবে।');
-        }
-
-        $deposit->status = 'failed';
-        $deposit->save();
-        return redirect()->route('reseller.wallet')->with('error', 'পেমেন্ট ব্যর্থ হয়েছে।');
-    }
-
-    /**
      * IPN (Instant Payment Notification)
      * Called automatically from UddoktaPay server after payment.
      */
@@ -313,7 +237,7 @@ class UddoktaPayController extends Controller
     {
         // The library's own ipn() cannot be used: it hands verify() a text instead of the request and always fails.
         $uddoktapay = $this->gateway();
-        $key = (string) env('UDDOKTAPAY_API_KEY');
+        $key = (string) PaymentGateway::uddoktaPayCredentials()[0];
         if (! $uddoktapay || ! hash_equals($key, (string) $request->header('RT-UDDOKTAPAY-API-KEY'))) {
             Log::warning('UddoktaPay IPN refused: missing or wrong key', ['ip' => $request->ip()]);
 
@@ -330,8 +254,9 @@ class UddoktaPayController extends Controller
         }
         $metadata = $response->metadata();
 
-        // Reseller deposit: credited when the reseller comes back (handleDepositVerify), as before
+        // Reseller wallet deposits were removed (Phase 1b); a late IPN for one is not an order.
         if (($metadata['payment_type'] ?? null) === 'deposit') {
+            Log::warning('UddoktaPay IPN for a removed reseller deposit ignored.', ['deposit_id' => $metadata['deposit_id'] ?? null]);
 
             return response()->json(['received' => true]);
         }

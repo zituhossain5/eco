@@ -25,6 +25,9 @@
                     @csrf
                     <input type="hidden" value="{{$edit_data->id}}" name="hidden_id">
                     @php($editingSelf = (int) auth('admin')->id() === (int) $edit_data->id)
+                    @if($visiting)
+                    <div class="col-12"><p><strong>{{ $edit_data->name }}</strong> ({{ $edit_data->email }}). While you are logged in as merchant you can change the role and permissions here. For a password link or to switch somebody off, use Accounts on the system admin panel.</p></div>
+                    @else
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="name" class="form-label">Name *</label>
@@ -49,6 +52,8 @@
                         </div>
                     </div>
                     <!-- col-end -->
+                    @endif
+                    @if(! $invites || $editingSelf)
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="password" class="form-label">Password</label>
@@ -73,6 +78,7 @@
                             @enderror
                         </div>
                     </div>
+                    @endif
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="roles" class="form-label">Role</label>
@@ -96,6 +102,7 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    @unless($visiting)
                     <div class="col-sm-6 mb-3">
                         <div class="form-group">
                             <label for="image" class="form-label">Profile image</label>
@@ -109,15 +116,17 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    @endunless
                     <div class="col-sm-6 mb-3">
                         <div class="form-group">
                             <label for="status" class="d-block">Status</label>
-                            @unless ($editingSelf)
+                            @php($statusLocked = $editingSelf || ! auth('admin')->user()->can('staff.deactivate'))
+                            @unless ($statusLocked)
                                 <input type="hidden" name="status" value="0">
                             @endunless
                             <label class="switch user-edit-status">
                                 <input type="checkbox" id="status" role="switch" name="status" value="1"
-                                       @checked(old('status', $edit_data->status)) @disabled($editingSelf)>
+                                       @checked(old('status', $edit_data->status)) @disabled($statusLocked)>
                                 <span class="slider round" aria-hidden="true"></span>
                             </label>
                             @error('status')
@@ -128,11 +137,26 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    @unless($editingSelf)
+                    <div class="col-12 mb-3">
+                        @include('backEnd.users.access', ['checked' => old('permissions_sent') ? (array) old('permissions', []) : $held])
+                    </div>
+                    @endunless
                     <div>
                         <input type="submit" class="btn btn-primary" value="Save user">
                     </div>
 
                 </form>
+
+                @if($invites && ! $editingSelf && ! $visiting && (int) $edit_data->status === 1)
+                <hr>
+                <form action="{{ route('users.link') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="hidden_id" value="{{ $edit_data->id }}">
+                    <p class="mb-2">Password lost? {{ $edit_data->name }} gets a link by email to choose a new one. The old password works until then.</p>
+                    <button type="submit" class="btn btn-light border">Send password link</button>
+                </form>
+                @endif
 
             </div> <!-- end card-body-->
         </div> <!-- end card-->

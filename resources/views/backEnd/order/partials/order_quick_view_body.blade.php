@@ -24,15 +24,8 @@
     $types = array_unique($types);
     $productTypeLabel = count($types) === 1 ? $types[0] : (count($types) > 1 ? 'Mixed' : '—');
 
-    $vendors = [];
-    $hasAdminProduct = false;
-    foreach ($order->orderdetails as $item) {
-        if ($item->vendor_id && $item->vendor) {
-            $vendors[$item->vendor_id] = $item->vendor->shop_name ?? $item->vendor->owner_name ?? 'Vendor';
-        } else {
-            $hasAdminProduct = true;
-        }
-    }
+    // Every line is the shop's own product (the vendor marketplace was removed).
+    $hasAdminProduct = $order->orderdetails->isNotEmpty();
 
     $tsKey = strtolower(trim((string) ($order->traffic_source ?? 'direct')));
     $tsLabel = $traffic_source_options[$tsKey] ?? ucfirst($tsKey ?: 'direct');
@@ -74,7 +67,7 @@
                          onerror="if(this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
                     <div class="oqv-customer-meta">
                         <div class="oqv-customer-name">{{ $ship->name ?? $customer->name ?? '—' }}</div>
-                        <div class="oqv-customer-phone"><i class="fas fa-phone text-muted me-1"></i>{{ $ship->phone ?? $customer->phone ?? '—' }}</div>
+                        <div class="oqv-customer-phone"><i class="fas fa-phone text-muted me-1"></i>{{ \App\Access\CustomerPhone::show($ship->phone ?? $customer->phone ?? null) ?? '—' }}</div>
                         @if($customer && $customer->email)
                         <div class="oqv-customer-email"><i class="fas fa-envelope text-muted me-1"></i>{{ $customer->email }}</div>
                         @endif
@@ -142,9 +135,6 @@
                     @if($hasAdminProduct)
                         <span class="badge oqv-tag-admin"><i class="fas fa-store"></i> অ্যাডমিন পণ্য</span>
                     @endif
-                    @foreach($vendors as $vName)
-                        <span class="badge oqv-tag-vendor"><i class="fas fa-store"></i> {{ $vName }}</span>
-                    @endforeach
                     @if($isReseller)
                         <span class="badge oqv-tag-reseller">
                             <i class="fas fa-user-tag"></i>
@@ -181,7 +171,9 @@
                     <span class="badge bg-danger oqv-fraud-badge">{{ $fraudRate }}% ঝুঁকি</span>
                 @endif
             </div>
-            @if($ship && $ship->phone)
+            @if($ship && $ship->phone && !(\App\Access\CustomerPhone::visible() && auth('admin')->user()->can('fraud.check')))
+            {{-- The check sends the number from the page, so it needs both permissions. --}}
+            @elseif($ship && $ship->phone)
             <button type="button"
                     class="btn btn-sm oqv-fraud-btn fraud-check-oqv {{ $fraudNull ? 'btn-warning' : ($fraudRate >= 80 ? 'btn-success' : 'btn-danger') }}"
                     data-mobile="{{ $ship->phone }}"
@@ -201,20 +193,24 @@
             <div class="oqv-section oqv-note-section">
                 <h6 class="oqv-section-title"><i class="fas fa-sticky-note"></i> অর্ডার নোট</h6>
                 <p class="oqv-note-text">{{ $orderNote ?: '— কোনো নোট নেই —' }}</p>
+                @can('orders.edit')
                 <button type="button" class="btn btn-sm btn-outline-info note-modal-btn"
                     data-type="order" data-id="{{ $order->id }}" data-note="{{ $orderNote }}">
                     <i class="fas fa-edit"></i> {{ $orderNote ? 'সম্পাদনা' : 'যোগ করুন' }}
                 </button>
+                @endcan
             </div>
         </div>
         <div class="col-md-6">
             <div class="oqv-section oqv-note-section">
                 <h6 class="oqv-section-title"><i class="fas fa-user-shield"></i> অ্যাডমিন নোট</h6>
                 <p class="oqv-note-text">{{ $adminNote ?: '— কোনো নোট নেই —' }}</p>
+                @can('orders.edit')
                 <button type="button" class="btn btn-sm btn-outline-warning note-modal-btn"
                     data-type="admin" data-id="{{ $order->id }}" data-note="{{ $adminNote }}">
                     <i class="fas fa-edit"></i> {{ $adminNote ? 'সম্পাদনা' : 'যোগ করুন' }}
                 </button>
+                @endcan
             </div>
         </div>
     </div>
@@ -239,10 +235,8 @@
                 <tbody>
                     @foreach($order->orderdetails as $item)
                     @php
-                        $ownerLabel = ($item->vendor_id && $item->vendor)
-                            ? ($item->vendor->shop_name ?? 'ভেন্ডর')
-                            : 'অ্যাডমিন';
-                        $ownerClass = $item->vendor_id ? 'oqv-tag-vendor' : 'oqv-tag-admin';
+                        $ownerLabel = 'অ্যাডমিন';
+                        $ownerClass = 'oqv-tag-admin';
                         $itemType = ($item->product && $item->product->is_digital == 1) ? 'Digital' : 'Physical';
 
                         $colorName = '—';
@@ -329,7 +323,7 @@
 
     {{-- অ্যাকশন --}}
     <div class="oqv-actions">
-        @can('order-list')
+        @can('orders.view')
             @if($order->is_manual_order || $order->supportsWebsiteReceipt())
                 <a href="{{ route($order->is_manual_order ? 'admin.manual_orders.show' : 'admin.orders.invoice', $order) }}" class="btn btn-sm oqv-act-invoice" target="_blank" rel="noopener">
                     <i class="fas fa-file-invoice"></i> ইনভয়েস

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\DeliveryBoy;
 
 use App\Http\Controllers\Controller;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -50,18 +51,15 @@ class ProfileController extends Controller
 
     private function uploadImage(\Illuminate\Http\UploadedFile $file): string
     {
-        return 'public/uploads/delivery_boys/'.SafeUpload::move($file, public_path('uploads/delivery_boys'), 'delivery_', SafeUpload::IMAGES, 'image');
+        $folder = StoreFiles::folder('uploads/delivery_boys');
+
+        return 'public/'.$folder.'/'.SafeUpload::move($file, public_path($folder), 'delivery_', SafeUpload::IMAGES, 'image');
     }
 
     private function deleteStoredImageIfSafe(?string $stored): void
     {
-        if (! $stored || ! Str::startsWith($stored, 'public/uploads/delivery_boys/')) {
-            return;
-        }
-
-        $full = base_path($stored);
-        if (is_file($full)) {
-            @unlink($full);
+        if (Str::startsWith(StoreFiles::common($stored), 'public/uploads/delivery_boys/')) {
+            StoreFiles::delete($stored);
         }
     }
 }

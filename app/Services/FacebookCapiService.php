@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\FacebookCapiSetting;
+use App\Platform\Platform;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -38,9 +39,10 @@ class FacebookCapiService
             $this->pixelId = $dbSetting->pixel_id;
             $this->testEventCode = $dbSetting->test_event_code;
         } else {
-            $this->accessToken = config('services.facebook.access_token') ?? env('FACEBOOK_ACCESS_TOKEN');
-            $this->pixelId = config('services.facebook.pixel_id') ?? env('FACEBOOK_PIXEL_ID');
-            $this->testEventCode = config('services.facebook.test_event_code') ?? env('FACEBOOK_TEST_EVENT_CODE');
+            // .env is only a fallback while the site runs as one store.
+            $this->accessToken = Platform::envFallback(config('services.facebook.access_token'));
+            $this->pixelId = Platform::envFallback(config('services.facebook.pixel_id'));
+            $this->testEventCode = Platform::envFallback(config('services.facebook.test_event_code'));
         }
 
         $this->initialized = true;
@@ -57,6 +59,11 @@ class FacebookCapiService
      */
     public function sendEvent($eventName, $data = [], $userData = [], $options = [])
     {
+        // Marketing events pause while the store is locked (a late payment can still arrive).
+        if (app(\App\Subscriptions\CurrentStore::class)->isLocked()) {
+            return false;
+        }
+
         // Lazy initialize credentials
         $this->initialize();
 

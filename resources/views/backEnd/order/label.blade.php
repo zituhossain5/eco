@@ -175,7 +175,7 @@
             <div class="to-tag">&#9658; Ship To</div>
             @if($order->shipping)
                 <div class="to-name">{{ $order->shipping->name ?? '—' }}</div>
-                <div class="to-phone">&#128222; {{ $order->shipping->phone ?? '' }}</div>
+                <div class="to-phone">&#128222; {{ \App\Access\CustomerPhone::show($order->shipping->phone ?? '') }}</div>
                 <div class="to-addr">
                     {{ $order->shipping->address ?? '' }}
                     @if($order->shipping->area), {{ $order->shipping->area }}@endif

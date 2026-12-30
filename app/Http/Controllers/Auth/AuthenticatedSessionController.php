@@ -34,14 +34,13 @@ class AuthenticatedSessionController extends Controller
 
         $user = Auth::guard('admin')->user();
 
-        // Check if user role is 'reseller', redirect to reseller dashboard
-        // Check both Spatie role and direct role column
-        $isReseller = $user->hasRole('reseller') || 
-                      (isset($user->role) && strtolower($user->role) === 'reseller') ||
-                      $user->getRoleNames()->contains('reseller');
-        
-        if ($isReseller) {
-            return redirect()->route('reseller.dashboard');
+        // Old reseller/vendor accounts: their panels were removed, so they cannot log in here.
+        if ($user->hasRole('reseller') || $user->hasRole('vendor')
+            || (isset($user->role) && in_array(strtolower($user->role), ['vendor', 'reseller'], true))) {
+            Auth::guard('admin')->logout();
+            throw ValidationException::withMessages([
+                'email' => __('The provided credentials do not match our records.'),
+            ]);
         }
 
         // Otherwise, redirect to default dashboard

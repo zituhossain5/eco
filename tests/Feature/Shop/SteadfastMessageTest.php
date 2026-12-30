@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Without a saved token anybody can send a "Steadfast" message, so Steadfast itself is asked. */
+/** Phase 6: without a saved token anybody can send a "Steadfast" message, so Steadfast itself is asked. */
 class SteadfastMessageTest extends TestCase
 {
     use DatabaseTransactions;

@@ -40,6 +40,12 @@ return [
             'driver' => 'session',
             'provider' => 'delivery_boys',
         ],
+
+        // System admin and system staff of the platform (platform database), never a store account
+        'platform' => [
+            'driver' => 'session',
+            'provider' => 'platform_users',
+        ],
     ],
 
     /*
@@ -63,6 +69,11 @@ return [
         'delivery_boys' => [
             'driver' => 'eloquent',
             'model' => App\Models\DeliveryBoy::class,
+        ],
+
+        'platform_users' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Platform\PlatformUser::class,
         ],
     ],
 

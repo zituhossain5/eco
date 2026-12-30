@@ -49,10 +49,13 @@
                         </div>
                     </div>
                     <!-- col-end -->
+                    @if($invites)
+                    <div class="col-12"><p class="text-muted">The person gets a link by email to choose their own password. The link works once, for {{ intdiv(\App\Platform\Invitations::HOURS, 24) }} days.</p></div>
+                    @else
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="password" class="form-label">Password *</label>
-                            <input type="password" class="form-control @error('password') is-invalid @enderror" name="password" value="{{ old('password') }}" id="password" required="">
+                            <input type="password" class="form-control @error('password') is-invalid @enderror" name="password" value="" id="password" required="">
                             @error('password')
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
@@ -64,7 +67,7 @@
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="confirm-password" class="form-label">Confirm Password *</label>
-                            <input type="password" class="form-control @error('confirm-password') is-invalid @enderror" name="confirm-password" value="{{ old('confirm-password') }}"  id="confirm-password" required="">
+                            <input type="password" class="form-control @error('confirm-password') is-invalid @enderror" name="confirm-password" value=""  id="confirm-password" required="">
                             @error('confirm-password')
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
@@ -73,28 +76,31 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    @endif
                     <div class="col-sm-6">
                         <div class="form-group mb-3">
                             <label for="roles" class="form-label">Role *</label>
                              <select class="form-control select2-multiple" name="roles[]" data-toggle="select2" multiple="multiple" data-placeholder="Choose ..." required>
                                 <optgroup label="Select Role">
                                     @foreach($roles as $role)
-                                    <option value="{{$role->name}}">{{$role->name}}</option>
+                                    <option value="{{$role->name}}" @selected(in_array($role->name, (array) old('roles', [])))>{{$role->name}}</option>
                                     @endforeach
                                 </optgroup>
                             </select>
-                            @error('roles')
+                            @foreach(['roles', 'roles.*'] as $field)
+                            @error($field)
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
                                 </span>
                             @enderror
+                            @endforeach
                         </div>
                     </div>
                     <!-- col end -->
                     <div class="col-sm-6 mb-3">
                         <div class="form-group">
-                            <label for="image" class="form-label">Image *</label>
-                            <input type="file" data-image-purpose="profile" class="form-control @error('image') is-invalid @enderror" name="image" value="{{ old('image') }}"  id="image" required="">
+                            <label for="image" class="form-label">Image</label>
+                            <input type="file" data-image-purpose="profile" class="form-control @error('image') is-invalid @enderror" name="image" id="image" accept="image/jpeg,image/png,image/webp">
                             @error('image')
                                 <span class="invalid-feedback" role="alert">
                                     <strong>{{ $message }}</strong>
@@ -118,6 +124,9 @@
                         </div>
                     </div>
                     <!-- col end -->
+                    <div class="col-12 mb-3">
+                        @include('backEnd.users.access', ['checked' => (array) old('permissions', [])])
+                    </div>
                     <div>
                         <input type="submit" class="btn btn-success" value="Submit">
                     </div>

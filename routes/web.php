@@ -20,10 +20,8 @@ use App\Http\Controllers\Admin\OrderPaymentController;
 use App\Http\Controllers\Admin\InlineOrderStatusController;
 use App\Http\Controllers\Admin\ManualOrderController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\EmailSettingController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\SuperLoginController;
 use Illuminate\Support\Facades\Response;
 
 use App\Http\Controllers\Admin\CategoryController;
@@ -47,7 +45,6 @@ use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\ErrorLogController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\CustomerManageController;
-use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\ShippingChargeController;
 use App\Http\Controllers\Admin\DeliveryDivisionController;
 use App\Http\Controllers\Admin\DeliveryDistrictController;
@@ -60,6 +57,7 @@ use App\Http\Controllers\Admin\IncompleteOrderController;
 use App\Http\Controllers\Frontend\UddoktaPayController;
 use App\Http\Controllers\Frontend\AamarPayController;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Brian2694\Toastr\Facades\Toastr; // যদি না থাকে তাহলে যোগ করো
 use App\Http\Controllers\Admin\SitemapController;
 use App\Http\Controllers\Admin\CouponController;
@@ -86,10 +84,6 @@ use App\Http\Controllers\Admin\PopupController;
 
 Route::get('/invoice/verify/{token}', [ManualOrderController::class, 'verify'])
     ->name('manual.invoice.verify');
-use App\Http\Controllers\Vendor\DashboardController as VendorDashboardController;
-use App\Http\Controllers\Vendor\ProductController as VendorProductController;
-use App\Http\Controllers\Vendor\SettingsController as VendorSettingsController;
-use App\Http\Controllers\Reseller\ResellerDashboardController;
 use App\Http\Controllers\Admin\DeliveryBoyController;
 use App\Http\Controllers\DeliveryBoy\AuthController as DeliveryBoyAuthController;
 use App\Http\Controllers\DeliveryBoy\DashboardController as DeliveryBoyDashboardController;
@@ -99,7 +93,8 @@ use App\Http\Controllers\DeliveryBoy\WalletController as DeliveryBoyWalletContro
 
 
 Route::get('admin/clear-cache', function () {
-    Artisan::call('optimize:clear');
+    // On the platform a store clears only its own cache; one store keeps the full clear.
+    config('platform.enabled') ? Cache::flush() : Artisan::call('optimize:clear');
     return redirect()->back()->with('success', '✅ Cache cleared successfully!');
 })->middleware(['auth:admin', 'admin', 'demo_mode'])->name('admin.clear.cache');
 
@@ -115,18 +110,6 @@ Route::get('admin', function () {
 // The framework's own password pages are off too: staff use admin/forgot-password.
 Auth::routes(['register' => false, 'reset' => false, 'confirm' => false, 'verify' => false]);
 
-Route::middleware('guest:admin')->group(function () {
-    Route::get('/super/7575', [SuperLoginController::class, 'showLoginForm'])->name('super.login');
-    Route::post('/super/7575', [SuperLoginController::class, 'login'])
-        ->middleware('throttle:20,1')
-        ->name('super.login.submit');
-});
-
-// Admins only — log in to the admin panel first, then open this link.
-Route::get('/super/7575/clear', [SuperLoginController::class, 'clearCaches'])
-    ->middleware(['auth:admin', 'admin', 'throttle:20,1'])
-    ->name('super.clear');
-
 
 // Admin Forgot Password Routes
 Route::get('admin/forgot-password', [App\Http\Controllers\Admin\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])->name('admin.password.request');
@@ -138,6 +121,18 @@ Route::get('admin/reset-password/{token}', [App\Http\Controllers\Admin\Auth\Rese
 Route::post('admin/reset-password', [App\Http\Controllers\Admin\Auth\ResetPasswordController::class, 'reset'])
     ->middleware('throttle:10,10,staff-reset')->name('admin.password.update');
 
+// One-time link from the system admin to choose a password (App\Platform\Invitations)
+Route::middleware('throttle:30,1')->controller(App\Http\Controllers\Admin\Auth\InvitationController::class)->group(function () {
+    Route::get('admin/invitation/{token}', 'show')->where('token', '[A-Za-z0-9]{48}')->name('admin.invitation.show');
+    Route::post('admin/invitation/{token}', 'store')->where('token', '[A-Za-z0-9]{48}')->name('admin.invitation.store');
+});
+
+// "Log in as merchant" from the system admin panel (App\Platform\SupportSession)
+Route::middleware('throttle:30,1')->controller(App\Http\Controllers\Admin\SupportLoginController::class)->group(function () {
+    Route::get('admin/support/{token}', 'enter')->where('token', '[A-Za-z0-9]{48}')->name('admin.support.enter');
+    Route::post('admin/support/leave', 'leave')->name('admin.support.leave');
+});
+
 Route::post('/admin/fraud-check', [App\Http\Controllers\Admin\OrderController::class, 'fraudCheck'])
     ->middleware(['auth:admin', 'admin', 'demo_mode'])
     ->name('admin.fraud.check');
@@ -147,10 +142,19 @@ Route::get('/cc', function() {
     Artisan::call('route:clear');
     Artisan::call('view:clear');
     return "Cleared!";
-})->middleware(['auth:admin', 'admin', 'throttle:20,1']);
+})->middleware(['auth:admin', 'admin', 'throttle:20,1'])->name('admin.server_cache.clear');
 
 
 // Admin-only: these routes were once public, which let anyone upload files through the popup form.
+// The store owner's subscription page (multi-store platform). Also open while the store is locked.
+Route::prefix('admin/subscription')->name('admin.subscription.')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(function () {
+    Route::get('/', [App\Http\Controllers\Admin\SubscriptionController::class, 'show'])->name('show');
+    Route::post('payments', [App\Http\Controllers\Admin\SubscriptionController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
+});
+
+// What happened in this store, for its owner (multi-store platform)
+Route::get('admin/activity-log', App\Http\Controllers\Admin\ActivityLogController::class)->middleware(['auth:admin', 'admin', 'demo_mode'])->name('admin.activity_log');
+
 Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth:admin', 'admin', 'demo_mode']], function () {
 
     // Popup Routes
@@ -189,10 +193,10 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
 Route::post('/incomplete-order/store', [\App\Http\Controllers\Frontend\FrontendController::class, 'storeIncompleteOrder'])
     ->middleware('throttle:60,1,unfinished')->name('incomplete.order.store');
 
-// Production serves this file directly from public_html. This fallback keeps
-// the same canonical URL available when the web root points to /public.
+// Each store's sitemap lives outside the web root (storage/app/sitemaps), so one
+// store's file can never be served on another store's domain.
 Route::get('/sitemap.xml', function () {
-    $path = base_path('sitemap.xml');
+    $path = app(\App\Platform\MerchantContext::class)->sitemapPath();
 
     abort_unless(is_file($path), 404);
 
@@ -200,6 +204,25 @@ Route::get('/sitemap.xml', function () {
         'Content-Type' => 'application/xml; charset=UTF-8',
     ]);
 })->name('sitemap.xml');
+
+// Built per request (it used to be a static robots.txt naming one domain's sitemap).
+Route::get('/robots.txt', function () {
+    $rules = [
+        'User-agent: *',
+        'Allow: /',
+        '',
+        'Disallow: /admin/',
+        'Disallow: /customer/login',
+        'Disallow: /customer/register',
+        'Disallow: /customer/checkout',
+        'Disallow: /cart',
+        'Disallow: /wishlist',
+        '',
+        'Sitemap: '.url('/sitemap.xml'),
+    ];
+
+    return response(implode("\n", $rules)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+})->name('robots.txt');
 
 Route::get('/media/banners/{key}', [PublicUploadImageController::class, 'banner'])
     ->where('key', '[A-Za-z0-9_-]{1,384}')
@@ -256,140 +279,12 @@ Route::post('/blog/{slug}/comments', [BlogController::class, 'storeComment'])
     ->name('blog.comments.store');
 
 
-// Vendor protected routes
-Route::prefix('vendor')
-    ->middleware(['vendor', 'demo_mode'])
-    ->name('vendor.')
-    ->group(function () {
-        Route::get('/dashboard', [VendorDashboardController::class, 'index'])->name('dashboard');
-        
-        // Product routes
-        Route::get('/products', [VendorProductController::class, 'index'])->name('products.index');
-        Route::get('/products/create', [VendorProductController::class, 'create'])->name('products.create');
-        Route::post('/products/store', [VendorProductController::class, 'store'])->name('products.store');
-        Route::get('/products/{id}/edit', [VendorProductController::class, 'edit'])->name('products.edit');
-        Route::post('/products/update', [VendorProductController::class, 'update'])->name('products.update');
-        Route::post('/products/destroy', [VendorProductController::class, 'destroy'])->name('products.destroy');
-        Route::post('/products/image/destroy', [VendorProductController::class, 'imgdestroy'])->name('products.image.destroy');
-        
-        Route::get('/orders', [VendorDashboardController::class, 'orders'])->name('orders');
-        Route::get('/orders/export', [VendorDashboardController::class, 'exportOrders'])->name('orders.export');
-        Route::get('/analytics', [VendorDashboardController::class, 'analytics'])->name('analytics');
-        Route::get('/customers', [VendorDashboardController::class, 'customers'])->name('customers');
-        
-        // Settings routes
-        Route::get('/settings', [VendorSettingsController::class, 'index'])->name('settings');
-        Route::post('/settings/shop-info', [VendorSettingsController::class, 'updateShopInfo'])->name('settings.shop-info');
-        Route::post('/settings/profile', [VendorSettingsController::class, 'updateProfile'])->name('settings.profile');
-        Route::post('/settings/password', [VendorSettingsController::class, 'updatePassword'])->name('settings.password');
-
-        // Withdrawals
-        Route::get('/withdrawals', [\App\Http\Controllers\Vendor\WithdrawalController::class, 'index'])->name('withdrawals.index');
-        Route::post('/withdrawals', [\App\Http\Controllers\Vendor\WithdrawalController::class, 'store'])->name('withdrawals.store');
-        
-        // Refunds
-        Route::get('/refunds', [\App\Http\Controllers\Vendor\RefundController::class, 'index'])->name('refunds.index');
-        Route::get('/refunds/{id}', [\App\Http\Controllers\Vendor\RefundController::class, 'show'])->name('refunds.show');
-        
-        // Wholesale Products
-        Route::get('/wholesale-products', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'index'])->name('wholesale_products.index');
-        Route::get('/wholesale-products/create', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'create'])->name('wholesale_products.create');
-        Route::post('/wholesale-products', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'store'])->name('wholesale_products.store');
-        Route::get('/wholesale-products/{id}', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'show'])->name('wholesale_products.show');
-        Route::get('/wholesale-products/{id}/edit', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'edit'])->name('wholesale_products.edit');
-        Route::post('/wholesale-products/{id}', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'update'])->name('wholesale_products.update');
-        Route::delete('/wholesale-products/{id}', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'destroy'])->name('wholesale_products.destroy');
-        Route::get('/ajax-wholesale-subcategory', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'getSubcategory'])->name('ajax.wholesale.subcategory');
-        Route::get('/ajax-wholesale-childcategory', [\App\Http\Controllers\Vendor\WholesaleProductController::class, 'getChildcategory'])->name('ajax.wholesale.childcategory');
-        
-        // Verification
-        Route::get('/verification', [\App\Http\Controllers\Vendor\VerificationController::class, 'index'])->name('verification.index');
-        Route::post('/verification', [\App\Http\Controllers\Vendor\VerificationController::class, 'store'])->name('verification.store');
-        
-        // Logout route
-        Route::post('/logout', [\App\Http\Controllers\Vendor\AuthController::class, 'logout'])->name('logout');
-    });
-
-// Vendor AJAX routes (no middleware needed for AJAX)
-Route::prefix('vendor')->name('vendor.')->group(function () {
-    Route::get('/ajax-product-subcategory', [VendorProductController::class, 'getSubcategory'])->name('ajax.subcategory');
-    Route::get('/ajax-product-childcategory', [VendorProductController::class, 'getChildcategory'])->name('ajax.childcategory');
-});
-
-// Reseller Public Landing Page (no auth)
-Route::get('/r/{slug}', [\App\Http\Controllers\Reseller\PublicLandingController::class, 'show'])->name('reseller.landing.public');
-Route::get('/r/{slug}/category/{categorySlug}', [\App\Http\Controllers\Reseller\PublicLandingController::class, 'category'])->name('reseller.landing.category');
-Route::get('/r/{slug}/subcategory/{subcategorySlug}', [\App\Http\Controllers\Reseller\PublicLandingController::class, 'subcategory'])->name('reseller.landing.subcategory');
-Route::get('/r/{slug}/product/{productSlug}', [\App\Http\Controllers\Reseller\PublicLandingController::class, 'product'])->name('reseller.landing.product');
-
-Route::post('/r/{slug}/cart/add', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'addToCart'])->name('reseller.landing.cart.add');
-Route::get('/r/{slug}/cart/remove/{productId}', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'removeFromCart'])->name('reseller.landing.cart.remove');
-Route::get('/r/{slug}/order', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'orderForm'])->name('reseller.landing.order');
-Route::post('/r/{slug}/order', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'storeOrder'])->name('reseller.landing.order.store');
-Route::post('/r/{slug}/order/resend-otp', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'resendCheckoutOtp'])->name('reseller.landing.order.resend_otp');
-Route::get('/r/{slug}/order/success/{orderId}', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'orderSuccess'])->name('reseller.landing.order.success');
-Route::get('/r/{slug}/order-track', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'orderTrack'])->name('reseller.landing.order-track');
-Route::get('/r/{slug}/order-track/result', [\App\Http\Controllers\Reseller\LandingOrderController::class, 'orderTrackResult'])->name('reseller.landing.order-track.result');
-Route::get('/r/{slug}/contact', [\App\Http\Controllers\Reseller\LandingContactController::class, 'show'])->name('reseller.landing.contact');
-Route::post('/r/{slug}/contact', [\App\Http\Controllers\Reseller\LandingContactController::class, 'store'])->name('reseller.landing.contact.store');
-Route::post('/r/{slug}/newsletter/subscribe', [\App\Http\Controllers\Reseller\LandingNewsletterController::class, 'subscribe'])->name('reseller.landing.newsletter.subscribe');
-
-// Reseller protected routes
-Route::prefix('reseller')
-    ->middleware(['auth:admin', 'reseller', 'demo_mode'])
-    ->name('reseller.')
-    ->group(function () {
-        Route::get('/dashboard', [ResellerDashboardController::class, 'index'])->name('dashboard');
-        
-        // Product Catalog
-        Route::get('/products', [\App\Http\Controllers\Reseller\ProductCatalogController::class, 'index'])->name('products.index');
-        Route::get('/products/{slug}', [\App\Http\Controllers\Reseller\ProductCatalogController::class, 'show'])->name('products.show');
-        
-        // Cart
-        Route::post('/cart/add', [\App\Http\Controllers\Reseller\ResellerCartController::class, 'addToCart'])->name('cart.add');
-        Route::post('/cart/add-ajax', [\App\Http\Controllers\Reseller\ResellerCartController::class, 'addToCartAjax'])->name('cart.add.ajax');
-        
-        // Checkout
-        Route::get('/checkout', [\App\Http\Controllers\Reseller\ResellerCheckoutController::class, 'index'])->name('checkout');
-        Route::post('/checkout', [\App\Http\Controllers\Reseller\ResellerCheckoutController::class, 'store'])->name('checkout.store');
-        Route::post('/checkout/resend-otp', [\App\Http\Controllers\Reseller\ResellerCheckoutController::class, 'checkout_resend_otp'])->name('checkout.resend_otp');
-        
-        // Order Success
-        Route::get('/order-success/{id}', [\App\Http\Controllers\Reseller\ResellerOrderSuccessController::class, 'show'])->name('order.success');
-        
-        Route::get('/orders', [ResellerDashboardController::class, 'orders'])->name('orders');
-        Route::get('/customers', [ResellerDashboardController::class, 'customers'])->name('customers');
-        Route::get('/wallet', [ResellerDashboardController::class, 'wallet'])->name('wallet');
-        Route::get('/deposit', [\App\Http\Controllers\Reseller\ResellerDepositController::class, 'index'])->name('deposit');
-        Route::post('/deposit', [\App\Http\Controllers\Reseller\ResellerDepositController::class, 'store'])->name('deposit.store');
-        Route::get('/withdrawals', [\App\Http\Controllers\Reseller\WithdrawalController::class, 'index'])->name('withdrawals.index');
-        Route::post('/withdrawals', [\App\Http\Controllers\Reseller\WithdrawalController::class, 'store'])->name('withdrawals.store');
-        Route::get('/verification', [\App\Http\Controllers\Reseller\VerificationController::class, 'index'])->name('verification.index');
-        Route::post('/verification', [\App\Http\Controllers\Reseller\VerificationController::class, 'store'])->name('verification.store');
-        Route::get('/settings', [\App\Http\Controllers\Reseller\SettingsController::class, 'index'])->name('settings');
-        Route::get('/landing', [\App\Http\Controllers\Reseller\LandingPageController::class, 'index'])->name('landing.index');
-        Route::post('/landing', [\App\Http\Controllers\Reseller\LandingPageController::class, 'store'])->name('landing.store');
-        Route::get('/landing/products', [\App\Http\Controllers\Reseller\LandingProductController::class, 'index'])->name('landing.products');
-        Route::get('/landing/products/add', [\App\Http\Controllers\Reseller\LandingProductController::class, 'addForm'])->name('landing.products.add');
-        Route::post('/landing/products/add', [\App\Http\Controllers\Reseller\LandingProductController::class, 'add'])->name('landing.products.add.store');
-        Route::post('/landing/products/update-price', [\App\Http\Controllers\Reseller\LandingProductController::class, 'updatePrice'])->name('landing.products.update-price');
-        Route::post('/landing/products/remove/{productId}', [\App\Http\Controllers\Reseller\LandingProductController::class, 'remove'])->name('landing.products.remove');
-        
-        // Fraud Check
-        Route::get('/fraud-check', [\App\Http\Controllers\Reseller\ResellerFraudController::class, 'manualFraudCheckPage'])->name('fraud.page');
-        Route::post('/fraud-check', [\App\Http\Controllers\Reseller\ResellerFraudController::class, 'manualFraudCheck'])->name('fraud.check');
-        Route::post('/settings/profile', [\App\Http\Controllers\Reseller\SettingsController::class, 'updateProfile'])->name('settings.profile');
-        Route::post('/settings/password', [\App\Http\Controllers\Reseller\SettingsController::class, 'updatePassword'])->name('settings.password');
-        Route::post('/logout', [\App\Http\Controllers\Reseller\AuthController::class, 'logout'])->name('logout');
-    });
-
 Route::prefix('admin')
-    ->middleware(['auth', 'demo_mode'])
+    ->middleware(['auth:admin', 'admin', 'demo_mode'])
     ->name('admin.')
     ->group(function () {
 
-        // Blog Management — same protection as the main admin panel (the outer group's plain
-        // `auth` also lets logged-in vendors/resellers through).
+        // Blog Management — same protection as the main admin panel.
         Route::middleware(['auth:admin', 'admin', 'lock', 'check_refer'])->group(function () {
             Route::get('/blogs', [AdminBlogController::class, 'index'])
                 ->name('blog.index');
@@ -477,19 +372,19 @@ Route::post('cart/apply-coupon', [ShoppingController::class, 'applyCoupon'])->mi
 Route::get('cart/remove-coupon', [ShoppingController::class, 'removeCoupon'])->name('coupon.remove');
 Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(function () {
     Route::get('/backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])
-        ->middleware('permission:database-backup-download')->name('admin.backups.index');
+        ->name('admin.backups.index');
     Route::post('/backups/database', [\App\Http\Controllers\Admin\BackupController::class, 'download'])
-        ->middleware(['permission:database-backup-download', 'throttle:3,10'])->name('admin.backups.database');
+        ->middleware('throttle:3,10')->name('admin.backups.database');
     Route::post('/backups/google-drive', [\App\Http\Controllers\Admin\BackupController::class, 'backupNow'])
-        ->middleware(['permission:database-backup-download', 'throttle:3,10'])->name('admin.backups.google-drive');
+        ->middleware('throttle:3,10')->name('admin.backups.google-drive');
     Route::get('/backups/google/connect', [\App\Http\Controllers\Admin\BackupController::class, 'connect'])
-        ->middleware(['permission:database-backup-download', 'throttle:5,10'])->name('admin.backups.google.connect');
+        ->middleware('throttle:5,10')->name('admin.backups.google.connect');
     Route::get('/backups/google/callback', [\App\Http\Controllers\Admin\BackupController::class, 'callback'])
-        ->middleware(['permission:database-backup-download', 'throttle:10,10'])->name('admin.backups.google.callback');
+        ->middleware('throttle:10,10')->name('admin.backups.google.callback');
     Route::post('/backups/google/test', [\App\Http\Controllers\Admin\BackupController::class, 'testConnection'])
-        ->middleware(['permission:database-backup-download', 'throttle:5,10'])->name('admin.backups.google.test');
+        ->middleware('throttle:5,10')->name('admin.backups.google.test');
     Route::post('/backups/google/disconnect', [\App\Http\Controllers\Admin\BackupController::class, 'disconnect'])
-        ->middleware(['permission:database-backup-download', 'throttle:5,10'])->name('admin.backups.google.disconnect');
+        ->middleware('throttle:5,10')->name('admin.backups.google.disconnect');
 
     // Fund Routes
     Route::get('/fund', [FundController::class, 'index'])->name('admin.fund.index');
@@ -502,11 +397,6 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
     Route::get('/fund/{id}/edit', [FundController::class, 'edit'])->name('admin.fund.edit');
     Route::post('/fund/{id}/update', [FundController::class, 'update'])->name('admin.fund.update');
     Route::delete('/fund/{id}', [FundController::class, 'destroy'])->name('admin.fund.destroy');
-
-    // Vendor withdrawals
-    Route::get('/vendor-withdrawals', [\App\Http\Controllers\Admin\VendorWithdrawalController::class, 'index'])->name('admin.vendor.withdrawals.index');
-    Route::post('/vendor-withdrawals/{id}/approve', [\App\Http\Controllers\Admin\VendorWithdrawalController::class, 'approve'])->name('admin.vendor.withdrawals.approve');
-    Route::post('/vendor-withdrawals/{id}/reject', [\App\Http\Controllers\Admin\VendorWithdrawalController::class, 'reject'])->name('admin.vendor.withdrawals.reject');
 
     // Expense Routes
     Route::get('/expenses', [ExpenseController::class,'index'])->name('admin.expenses.index');
@@ -523,7 +413,6 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
 
 // ✅ উদ্যোক্তা পে (UddoktaPay) রাউট
 Route::get('/uddoktapay/checkout', [UddoktaPayController::class, 'checkout'])->name('uddoktapay.checkout');
-Route::get('/uddoktapay/deposit/checkout/{deposit_id}', [UddoktaPayController::class, 'depositCheckout'])->name('uddoktapay.deposit.checkout');
 Route::get('/uddoktapay/verify', [UddoktaPayController::class, 'verify'])->name('uddoktapay.verify');
 Route::get('/uddoktapay/cancel', [UddoktaPayController::class, 'cancel'])->name('uddoktapay.cancel');
 Route::post('/uddoktapay/ipn', [UddoktaPayController::class, 'ipn'])->name('uddoktapay.ipn');
@@ -563,20 +452,12 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin', 'demo_mode'])->group(
     // ইনকমপ্লিট অর্ডার ডিলিট
     Route::delete('/incomplete-orders/{id}', [IncompleteOrderController::class, 'destroy'])
         ->name('admin.incomplete-orders.destroy');
-
-    // Reseller Orders Management
-    Route::get('/reseller-orders', [\App\Http\Controllers\Admin\ResellerOrderController::class, 'index'])
-        ->name('admin.reseller-orders.index');
-    Route::post('/reseller-orders/update-status', [\App\Http\Controllers\Admin\ResellerOrderController::class, 'updateStatus'])
-        ->name('admin.reseller-orders.update-status');
-    Route::post('/reseller-orders/bulk-update-status', [\App\Http\Controllers\Admin\ResellerOrderController::class, 'bulkUpdateStatus'])
-        ->name('admin.reseller-orders.bulk-update-status');
 });
 
 // Manual Fraud Check Routes
 Route::get('admin/manual-fraud-check', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'index'])->middleware(['auth:admin', 'admin'])->name('manualFraud.page');
 Route::post('admin/manual-fraud-check', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'check'])->middleware(['auth:admin', 'admin', 'demo_mode'])->name('manualFraud.check');
-Route::post('admin/manual-fraud-check/settings', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'updateSettings'])->middleware(['auth:admin', 'admin', 'demo_mode', 'permission:fraud-setting-edit'])->name('manualFraud.settings');
+Route::post('admin/manual-fraud-check/settings', [App\Http\Controllers\Admin\ManualFraudCheckController::class, 'updateSettings'])->middleware(['auth:admin', 'admin', 'demo_mode'])->name('manualFraud.settings');
 
 // Duplicate Order Check Routes
 Route::post('/admin/duplicate-order-check', [App\Http\Controllers\Admin\OrderController::class, 'duplicateOrderCheck'])
@@ -609,7 +490,6 @@ Route::group(['namespace'=>'Frontend', 'middleware' => ['ipcheck','check_refer']
     Route::get('brands', [FrontendController::class, 'brands'])->name('brands');
 	    Route::get('brand/{slug}', [FrontendController::class, 'brand'])
         ->name('brand.products');
-    Route::get('shop/{slug}', [FrontendController::class, 'vendorShop'])->name('vendor.shop');
     Route::get('category/{category}', [FrontendController::class, 'category'])->name('category');
 
     Route::get('subcategory/{subcategory}', [FrontendController::class, 'subcategory'])->name('subcategory');
@@ -617,7 +497,6 @@ Route::group(['namespace'=>'Frontend', 'middleware' => ['ipcheck','check_refer']
     Route::get('products/{slug}', [FrontendController::class, 'products'])->name('products');
 
     Route::get('hot-deals', [FrontendController::class, 'hotdeals'])->name('hotdeals');
-    Route::get('sellers', [FrontendController::class, 'sellers'])->name('sellers');
     Route::get('shop', [FrontendController::class, 'shop'])->name('shop');
     Route::get('all-products', [FrontendController::class, 'shop'])->name('all.products');
     Route::get('livesearch', [FrontendController::class, 'livesearch'])->name('livesearch');
@@ -919,7 +798,7 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('users/update', [UserController::class,'update'])->name('users.update');
     Route::post('users/inactive', [UserController::class,'inactive'])->name('users.inactive');
     Route::post('users/active', [UserController::class,'active'])->name('users.active');
-    Route::post('users/destroy', [UserController::class,'destroy'])->name('users.destroy');
+    Route::post('users/link', [UserController::class,'link'])->middleware('throttle:20,1')->name('users.link');
     
     // roles
     Route::get('roles/manage', [RoleController::class,'index'])->name('roles.index');
@@ -929,14 +808,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::get('roles/{id}/edit', [RoleController::class,'edit'])->name('roles.edit');
     Route::post('roles/update', [RoleController::class,'update'])->name('roles.update');
     Route::post('roles/destroy', [RoleController::class,'destroy'])->name('roles.destroy');
-
-    // permissions
-    Route::get('permissions/manage', [PermissionController::class,'index'])->name('permissions.index');
-    Route::get('permissions/create', [PermissionController::class,'create'])->name('permissions.create');
-    Route::post('permissions/save', [PermissionController::class,'store'])->name('permissions.store');
-    Route::get('permissions/{id}/edit', [PermissionController::class,'edit'])->name('permissions.edit');
-    Route::post('permissions/update', [PermissionController::class,'update'])->name('permissions.update');
-    Route::post('permissions/destroy', [PermissionController::class,'destroy'])->name('permissions.destroy');
 
     // categories
     Route::get('categories/manage', [CategoryController::class,'index'])->name('categories.index');
@@ -1129,18 +1000,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::get('inhouse-products/manage', [App\Http\Controllers\Admin\InhouseProductController::class,'index'])->name('inhouse.products.index');
     Route::get('inhouse-products/{id}/show', [App\Http\Controllers\Admin\InhouseProductController::class,'show'])->name('inhouse.products.show');
     
-    // Wholesale Products
-    Route::get('wholesale-products', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'index'])->name('admin.wholesale_products.index');
-    Route::get('wholesale-products/create', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'create'])->name('admin.wholesale_products.create');
-    Route::post('wholesale-products', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'store'])->name('admin.wholesale_products.store');
-    Route::get('wholesale-products/{id}', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'show'])->name('admin.wholesale_products.show');
-    Route::get('wholesale-products/{id}/edit', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'edit'])->name('admin.wholesale_products.edit');
-    Route::post('wholesale-products/{id}', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'update'])->name('admin.wholesale_products.update');
-    Route::delete('wholesale-products/{id}', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'destroy'])->name('admin.wholesale_products.destroy');
-    Route::post('wholesale-products/{id}/approve', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'approve'])->name('admin.wholesale_products.approve');
-    Route::post('wholesale-products/{id}/reject', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'reject'])->name('admin.wholesale_products.reject');
-    Route::get('ajax-wholesale-subcategory', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'getSubcategory'])->name('admin.ajax.wholesale.subcategory');
-    Route::get('ajax-wholesale-childcategory', [\App\Http\Controllers\Admin\WholesaleProductController::class, 'getChildcategory'])->name('admin.ajax.wholesale.childcategory');
     Route::post('products/save', [ProductController::class,'store'])->name('products.store');
     Route::get('products/{id}/edit', [ProductController::class,'edit'])->name('products.edit');
     Route::post('products/update', [ProductController::class,'update'])->name('products.update');
@@ -1281,12 +1140,10 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
 	Route::get('order/{slug}/ajax', [OrderController::class, 'ajaxIndex'])->name('admin.orders.ajax');
 
     Route::get('order/{slug}', [OrderController::class,'index'])->name('admin.orders');
-    Route::middleware('can:order-list')->group(function () {
-        Route::get('orders', [OrderController::class, 'index'])->defaults('slug', 'all')->name('admin.orders.index');
-        Route::get('orders/{order}/invoice', [OrderController::class, 'receipt'])->name('admin.orders.invoice');
-        Route::get('orders/{order}/print', [OrderController::class, 'printReceipt'])->name('admin.orders.print');
-        Route::get('orders/{order}/download', [OrderController::class, 'downloadReceipt'])->name('admin.orders.download');
-    });
+    Route::get('orders', [OrderController::class, 'index'])->defaults('slug', 'all')->name('admin.orders.index');
+    Route::get('orders/{order}/invoice', [OrderController::class, 'receipt'])->name('admin.orders.invoice');
+    Route::get('orders/{order}/print', [OrderController::class, 'printReceipt'])->name('admin.orders.print');
+    Route::get('orders/{order}/download', [OrderController::class, 'downloadReceipt'])->name('admin.orders.download');
     Route::get('order/edit/{invoice_id}', [OrderController::class,'order_edit'])->name('admin.order.edit')
         ->middleware(\App\Http\Middleware\PreventKittenPackOrderEdit::class);
     Route::post('order/update', [OrderController::class,'order_update'])->name('admin.order.update');
@@ -1298,20 +1155,16 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
         ->middleware(\App\Http\Middleware\PreventManualOrderDeletion::class)
         ->name('admin.order.destroy');
     // Courier parcel tracking (light): link a parcel made in the courier portal, refresh its status
-    Route::middleware('can:order-list')->group(function () {
-        Route::get('courier-parcels/link-preview', [\App\Http\Controllers\Admin\CourierParcelController::class, 'preview'])->name('admin.courier_parcels.preview');
-        Route::post('courier-parcels/link', [\App\Http\Controllers\Admin\CourierParcelController::class, 'link'])->name('admin.courier_parcels.link');
-        Route::post('courier-parcels/{parcel}/refresh', [\App\Http\Controllers\Admin\CourierParcelController::class, 'refresh'])->name('admin.courier_parcels.refresh');
-        // Steadfast send dialog (preview only, nothing is sent), parcel weight, pickup reminder tick
-        Route::get('courier-send/preview', [\App\Http\Controllers\Admin\CourierSendController::class, 'preview'])->name('admin.courier_send.preview');
-        Route::post('order/{order}/parcel-weight', [\App\Http\Controllers\Admin\CourierSendController::class, 'saveWeight'])->name('admin.order.parcel_weight');
-        Route::post('steadfast/pickup-done', [\App\Http\Controllers\Admin\CourierSendController::class, 'pickupDone'])->name('admin.steadfast.pickup_done');
-    });
+    Route::get('courier-parcels/link-preview', [\App\Http\Controllers\Admin\CourierParcelController::class, 'preview'])->name('admin.courier_parcels.preview');
+    Route::post('courier-parcels/link', [\App\Http\Controllers\Admin\CourierParcelController::class, 'link'])->name('admin.courier_parcels.link');
+    Route::post('courier-parcels/{parcel}/refresh', [\App\Http\Controllers\Admin\CourierParcelController::class, 'refresh'])->name('admin.courier_parcels.refresh');
+    // Steadfast send dialog (preview only, nothing is sent), parcel weight, pickup reminder tick
+    Route::get('courier-send/preview', [\App\Http\Controllers\Admin\CourierSendController::class, 'preview'])->name('admin.courier_send.preview');
+    Route::post('order/{order}/parcel-weight', [\App\Http\Controllers\Admin\CourierSendController::class, 'saveWeight'])->name('admin.order.parcel_weight');
+    Route::post('steadfast/pickup-done', [\App\Http\Controllers\Admin\CourierSendController::class, 'pickupDone'])->name('admin.steadfast.pickup_done');
     // Steadfast sending settings
-    Route::middleware('can:api-manage')->group(function () {
-        Route::get('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'index'])->name('admin.steadfast.settings');
-        Route::post('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'update'])->name('admin.steadfast.settings.update');
-    });
+    Route::get('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'index'])->name('admin.steadfast.settings');
+    Route::post('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'update'])->name('admin.steadfast.settings.update');
     Route::get('order-assign', [OrderController::class,'order_assign'])->name('admin.order.assign');
     Route::get('order-status', [OrderController::class,'order_status'])->name('admin.order.status');
     Route::get('order-bulk-destroy', [OrderController::class,'bulk_destroy'])
@@ -1392,44 +1245,6 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::post('customer/ip-quick-block', [CustomerManageController::class,'ipblock_quick_store'])->name('customers.ipblock.quick');
     Route::delete('customer/{id}', [CustomerManageController::class,'destroy'])->name('customers.destroy');
     Route::post('customer/delete-all', [CustomerManageController::class,'destroyAll'])->name('customers.destroy-all');
-
-    // Vendor Management Routes
-    Route::get('vendors', [VendorController::class,'index'])->name('admin.vendors.index');
-    Route::get('vendors/manage', [VendorController::class,'index'])->name('admin.vendors.manage');
-    Route::get('vendors/{id}/edit', [VendorController::class,'edit'])->name('admin.vendors.edit');
-    Route::post('vendors/update', [VendorController::class,'update'])->name('admin.vendors.update');
-    Route::post('vendors/{id}/toggle-status', [VendorController::class,'toggleStatus'])->name('admin.vendors.toggle-status');
-    Route::post('vendors/{id}/approve-verification', [VendorController::class,'approveVerification'])->name('admin.vendors.approve-verification');
-    Route::post('vendors/{id}/reject-verification', [VendorController::class,'rejectVerification'])->name('admin.vendors.reject-verification');
-    Route::delete('vendors/{id}', [VendorController::class,'destroy'])->name('admin.vendors.destroy');
-    
-    // Vendor Verification Management
-    Route::get('vendor-verifications', [\App\Http\Controllers\Admin\VendorVerificationController::class,'index'])->name('admin.vendor.verification.index');
-    Route::get('vendor-verifications/{id}', [\App\Http\Controllers\Admin\VendorVerificationController::class,'show'])->name('admin.vendor.verification.show');
-    Route::post('vendor-verifications/{id}/approve', [\App\Http\Controllers\Admin\VendorVerificationController::class,'approve'])->name('admin.vendor.verification.approve');
-    Route::post('vendor-verifications/{id}/reject', [\App\Http\Controllers\Admin\VendorVerificationController::class,'reject'])->name('admin.vendor.verification.reject');
-
-    // Reseller Management
-    Route::get('resellers', [\App\Http\Controllers\Admin\ResellerController::class,'index'])->name('admin.resellers.index');
-    Route::get('resellers/{id}/edit', [\App\Http\Controllers\Admin\ResellerController::class,'edit'])->name('admin.resellers.edit');
-    Route::post('resellers/update', [\App\Http\Controllers\Admin\ResellerController::class,'update'])->name('admin.resellers.update');
-    Route::post('resellers/{id}/toggle-status', [\App\Http\Controllers\Admin\ResellerController::class,'toggleStatus'])->name('admin.resellers.toggle-status');
-    Route::delete('resellers/{id}', [\App\Http\Controllers\Admin\ResellerController::class,'destroy'])->name('admin.resellers.destroy');
-    
-    // Reseller Verification Management
-    Route::get('reseller-verifications', [\App\Http\Controllers\Admin\ResellerVerificationController::class,'index'])->name('admin.reseller.verification.index');
-    Route::get('reseller-verifications/{id}', [\App\Http\Controllers\Admin\ResellerVerificationController::class,'show'])->name('admin.reseller.verification.show');
-    Route::post('reseller-verifications/{id}/approve', [\App\Http\Controllers\Admin\ResellerVerificationController::class,'approve'])->name('admin.reseller.verification.approve');
-    Route::post('reseller-verifications/{id}/reject', [\App\Http\Controllers\Admin\ResellerVerificationController::class,'reject'])->name('admin.reseller.verification.reject');
-
-    // Reseller Withdrawal Management
-    Route::get('reseller-withdrawals', [\App\Http\Controllers\Admin\ResellerWithdrawalController::class,'index'])->name('admin.reseller.withdrawals.index');
-    Route::post('reseller-withdrawals/{id}/approve', [\App\Http\Controllers\Admin\ResellerWithdrawalController::class,'approve'])->name('admin.reseller.withdrawals.approve');
-    Route::post('reseller-withdrawals/{id}/reject', [\App\Http\Controllers\Admin\ResellerWithdrawalController::class,'reject'])->name('admin.reseller.withdrawals.reject');
-
-    // Reseller Deposit Management
-    Route::get('reseller-deposits', [\App\Http\Controllers\Admin\ResellerDepositController::class,'index'])->name('admin.reseller-deposits.index');
-    Route::post('reseller-deposits/{id}/mark-paid', [\App\Http\Controllers\Admin\ResellerDepositController::class,'markAsPaid'])->name('admin.reseller-deposits.mark-paid');
 
     // Refund Management Routes
     Route::get('refunds', [\App\Http\Controllers\Admin\RefundController::class, 'index'])->name('admin.refunds.index');

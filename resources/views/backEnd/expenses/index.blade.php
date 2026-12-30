@@ -2,20 +2,7 @@
 @section('title','Expenses')
 
 @php
-    use Illuminate\Support\Facades\Auth;
-    // Check if current user is Admin (Super Admin or has Admin role)
-    $isAdmin = false;
-    $user = Auth::guard('admin')->user();
-    if ($user) {
-        if ($user->id == 1) {
-            $isAdmin = true;
-        } else {
-            $spatieRoles = $user->getRoleNames()->map(function($role) {
-                return strtolower($role);
-            })->toArray();
-            $isAdmin = in_array('admin', $spatieRoles);
-        }
-    }
+    $canChange = auth('admin')->user()->canAny(['expenses.edit', 'expenses.delete']);
 @endphp
 
 @section('content')
@@ -207,7 +194,7 @@
                         <h6 class="mb-1">Match the ledger to real life</h6>
                         <p class="small text-muted mb-3">Count money currently available in each place. Saving creates one auditable adjustment; it does not delete old records.</p>
 
-                        @if($isAdmin)
+                        @if(auth('admin')->user()->can('expenses.edit'))
                             <form method="POST" action="{{ route('admin.expenses.reconcile') }}" id="fund_reconciliation_form" data-ledger-balance="{{ $accounting['fund_balance'] }}">
                                 @csrf
                                 <div class="row g-2">
@@ -418,7 +405,7 @@
                     <th>Category</th>
                     <th class="text-end">Amount (৳)</th>
                     <th>Note</th>
-                    @if($isAdmin)
+                    @if($canChange)
                     <th>Actions</th>
                     @endif
                 </tr>
@@ -439,12 +426,15 @@
                         <td>{{ $exp->category ?? '-' }}</td>
                         <td class="text-end">{{ number_format($exp->amount, 2) }}</td>
                         <td>{{ $exp->note }}</td>
-                        @if($isAdmin)
+                        @if($canChange)
                         <td>
                             <div class="d-flex gap-2">
+                                @can('expenses.edit')
                                 <a href="{{ route('admin.expenses.edit', $exp->id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
                                     <i class="fe-edit"></i>
                                 </a>
+                                @endcan
+                                @can('expenses.delete')
                                 <form method="POST" action="{{ route('admin.expenses.destroy', $exp->id) }}" class="d-inline delete-form">
                                     @csrf
                                     @method('DELETE')
@@ -452,13 +442,14 @@
                                         <i class="fe-trash-2"></i>
                                     </button>
                                 </form>
+                                @endcan
                             </div>
                         </td>
                         @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $isAdmin ? 7 : 6 }}" class="text-center text-muted">
+                        <td colspan="{{ $canChange ? 7 : 6 }}" class="text-center text-muted">
                             কোনো খরচের রেকর্ড পাওয়া যায়নি।
                         </td>
                     </tr>

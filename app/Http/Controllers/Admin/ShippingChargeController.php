@@ -9,14 +9,6 @@ use Toastr;
 
 class ShippingChargeController extends Controller
 {    
-    function __construct()
-    {
-        $this->middleware('permission:shipping-list|shipping-create|shipping-edit|shipping-delete', ['only' => ['index', 'store']]);
-        $this->middleware('permission:shipping-create', ['only' => ['create', 'store']]);
-        $this->middleware('permission:shipping-edit', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:shipping-delete', ['only' => ['destroy']]);
-    }
-
     public function index(Request $request)
     {
         $show_data = ShippingCharge::orderBy('id', 'ASC')->get();

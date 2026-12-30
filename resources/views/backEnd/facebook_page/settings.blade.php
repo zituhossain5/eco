@@ -23,7 +23,7 @@
           </div>
           <div class="col-md-6">
             <label>Page Access Token</label>
-            <input type="password" name="page_access_token" class="form-control" value="{{ $setting->page_access_token ?? '' }}" placeholder="Long-lived Page token">
+            <x-admin.secret-input name="page_access_token" class="form-control" :saved="filled($setting?->page_access_token)" placeholder="Long-lived Page token" />
             <small class="text-muted">Generate from <a href="https://developers.facebook.com/tools/explorer/" target="_blank">Graph API Explorer</a> with pages_manage_posts, pages_read_engagement</small>
           </div>
           <div class="col-md-6">

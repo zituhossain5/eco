@@ -19,8 +19,8 @@ class FacebookAdsService
 
         try {
             Api::init(
-                $setting->app_id ?? config('services.facebook.app_id'),
-                $setting->app_secret ?? config('services.facebook.app_secret'),
+                $setting->app_id ?? \App\Platform\Platform::envFallback(config('services.facebook.app_id')),
+                $setting->app_secret ?? \App\Platform\Platform::envFallback(config('services.facebook.app_secret')),
                 $setting->access_token
             );
 

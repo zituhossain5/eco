@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\StaffLog;
+use App\Access\StaffRules;
+use App\Platform\StaffInvites;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\User;
@@ -9,7 +12,8 @@ use App\Models\FundTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Role;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Toastr;
 
 class EmployeeController extends Controller
@@ -50,7 +54,7 @@ class EmployeeController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request, StaffRules $rules)
     {
         // Get users who don't have employee record yet
         $employeeUserIds = Employee::whereNotNull('user_id')->pluck('user_id')->toArray();
@@ -62,8 +66,8 @@ class EmployeeController extends Controller
             ->select('id', 'name', 'email')
             ->get();
 
-        // Get all roles for creating new user
-        $roles = Role::where('guard_name', 'admin')->get();
+        // Roles this person may give; the login part of the form needs staff.create
+        $roles = $rules->assignableRoles($request->user('admin'));
 
         return view('backEnd.employees.create', compact('availableUsers', 'roles'));
     }
@@ -71,8 +75,12 @@ class EmployeeController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, StaffRules $rules, StaffLog $log, StaffInvites $invites)
     {
+        // A login made here follows the same rules as the Users page.
+        $actor = $request->user('admin');
+        $roles = $actor->can('staff.create') ? $rules->assignableRoles($actor) : collect();
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:employees,email',
@@ -87,8 +95,11 @@ class EmployeeController extends Controller
             'bank_account' => 'nullable|string|max:255',
             'user_id' => 'nullable|exists:users,id',
             'create_user' => 'nullable|boolean',
-            'user_role' => 'nullable|exists:roles,id',
-        ]);
+            'user_role' => ['nullable', Rule::in($roles->pluck('id')->all())],
+        ], ['user_role.in' => 'You cannot create a login with this role.']);
+        if ($request->boolean('create_user') && $request->user_role) {
+            $request->validate(['email' => 'unique:users,email']);
+        }
 
         $data = $request->except(['create_user', 'user_role']);
         $data['created_by'] = Auth::id();
@@ -100,21 +111,26 @@ class EmployeeController extends Controller
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
-                'password' => Hash::make('password123'), // Default password
+                'password' => Hash::make(Str::random(40)), // Nobody knows it: an admin sets one under Users
                 'status' => 1,
             ]);
 
             // Assign role
-            $role = Role::find($request->user_role);
-            if ($role) {
-                $user->assignRole($role);
-            }
+            $user->assignRole($roles->firstWhere('id', (int) $request->user_role));
+
+            $log->created($user);
 
             $data['user_id'] = $user->id;
+            if (! $invites->enabled()) {
+                Toastr::info('The login has no password yet. Set one under Users → Edit.');
+            }
         }
 
         Employee::create($data);
 
+        if (isset($user) && $invites->enabled()) {
+            return $invites->send(redirect()->route('admin.employees.index'), 'Employee created with a login.', $user, $actor);
+        }
         Toastr::success('Employee created successfully!');
         return redirect()->route('admin.employees.index');
     }

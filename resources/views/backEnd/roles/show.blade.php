@@ -106,10 +106,12 @@
                             <span class="role-label text-center">Assigned Permissions</span>
                             
                             <div class="text-center mt-3">
-                                @if(!empty($rolePermissions) && count($rolePermissions) > 0)
+                                @if(strcasecmp($role->name, 'admin') === 0)
+                                    <span class="permission-badge"><i class="fe-shield me-1"></i> Full access to everything in this store</span>
+                                @elseif(!empty($rolePermissions) && count($rolePermissions) > 0)
                                     @foreach($rolePermissions as $v)
                                         <span class="permission-badge">
-                                            <i class="fe-check-circle me-1"></i> {{ $v->name }}
+                                            <i class="fe-check-circle me-1"></i> {{ \App\Access\PermissionCatalog::label($v) }}
                                         </span>
                                     @endforeach
                                 @else

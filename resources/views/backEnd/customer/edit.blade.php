@@ -170,7 +170,7 @@
                                     <div class="col-md-6">
                                         <div class="form-group mb-4">
                                             <label class="form-label">Mobile Number @if($isRegistered)<span class="text-danger">*</span>@endif</label>
-                                            <input type="text" class="form-control" name="phone" id="customer_phone" value="{{ $val('phone') }}" maxlength="55" inputmode="tel" placeholder="01XXXXXXXXX">
+                                            <input type="text" class="form-control" name="phone" id="customer_phone" value="{{ \App\Access\CustomerPhone::visible() || blank($edit_data->phone ?? null) ? $val('phone') : \App\Access\CustomerPhone::mask($edit_data->phone) }}" @readonly(!\App\Access\CustomerPhone::visible() && filled($edit_data->phone ?? null)) maxlength="55" inputmode="tel" placeholder="01XXXXXXXXX">
                                             @error('phone') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                                             <div id="phone-duplicate" class="dup-warning text-warning mt-1" hidden></div>
                                         </div>

@@ -71,6 +71,22 @@ return [
             'transport' => 'array',
         ],
 
+        // Mail from the platform to store owners (subscription reminders). Its own account only:
+        // MAIL_* and the store settings belong to a store, and must not send mail to other stores.
+        'platform' => [
+            'transport' => env('PLATFORM_MAIL_MAILER', 'smtp'),
+            'host' => env('PLATFORM_MAIL_HOST'),
+            'port' => env('PLATFORM_MAIL_PORT', 587),
+            'encryption' => env('PLATFORM_MAIL_ENCRYPTION', 'tls'),
+            'username' => env('PLATFORM_MAIL_USERNAME'),
+            'password' => env('PLATFORM_MAIL_PASSWORD'),
+            'timeout' => 15,
+            'from' => [
+                'address' => env('PLATFORM_MAIL_FROM_ADDRESS', env('PLATFORM_MAIL_USERNAME')),
+                'name' => env('PLATFORM_MAIL_FROM_NAME', 'Store platform'),
+            ],
+        ],
+
         'failover' => [
             'transport' => 'failover',
             'mailers' => [

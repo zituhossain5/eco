@@ -28,7 +28,7 @@ class DatabaseBackupTest extends TestCase
     {
         $staff = $this->user();
         $staff->assignRole(Role::findOrCreate('backup-staff-'.Str::random(8), 'admin'));
-        $staff->givePermissionTo(Permission::findOrCreate('database-backup-download', 'admin'));
+        $staff->givePermissionTo(Permission::findOrCreate('system.backups', 'admin'));
 
         $this->actingAs($staff, 'admin')->get(route('admin.backups.index'))->assertForbidden();
         $this->actingAs($staff, 'admin')->post(route('admin.backups.database'))->assertForbidden();

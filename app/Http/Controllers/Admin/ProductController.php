@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Product;
 use App\Models\Productimage;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use App\Support\ProductVideo;
 use App\Support\ShortName;
 use App\Models\Productcolor;
@@ -33,13 +34,9 @@ use Illuminate\Support\Facades\Cache;
 
 class ProductController extends Controller
 {
-    function __construct()
-    {
-        $this->middleware('permission:product-list|product-create|product-edit|product-delete', ['only' => ['index','show']]);
-        $this->middleware('permission:product-create', ['only' => ['create','store']]);
-        $this->middleware('permission:product-edit', ['only' => ['edit','update']]);
-        $this->middleware('permission:product-delete', ['only' => ['destroy']]);
-    }
+    /** Columns only staff with "products.edit_price" may change. */
+    private const PRICE_COLUMNS = ['new_price', 'old_price', 'purchase_price', 'advance_amount', 'reseller_price',
+        'is_wholesale', 'wholesale_price', 'min_wholesale_quantity'];
 
     // ================================
     // AJAX: SUBCATEGORY
@@ -70,17 +67,8 @@ class ProductController extends Controller
     // ================================
     public function index(Request $request)
     {
-        // Show only vendor products (all vendor products)
-        $query = Product::whereNotNull('vendor_id')
-            ->orderBy('id','DESC')
-            ->with('image','category','vendor');
-
-        if ($request->keyword) {
-            $query->where('name', 'LIKE', '%' . $request->keyword . "%");
-        }
-
-        $data = $query->paginate(10);
-        return view('backEnd.product.index', compact('data'));
+        // The vendor-products list was removed (Phase 1b); every product is an in-house product.
+        return redirect()->route('inhouse.products.index', $request->only('keyword'));
     }
 
     // ================================
@@ -91,7 +79,7 @@ class ProductController extends Controller
         // Show only wholesale products (is_wholesale = 1)
         $query = Product::where('is_wholesale', 1)
             ->orderBy('id','DESC')
-            ->with('image','category','vendor','wholesalePrices');
+            ->with('image','category','wholesalePrices');
 
         if ($request->keyword) {
             $query->where('name', 'LIKE', '%' . $request->keyword . "%");
@@ -141,7 +129,6 @@ class ProductController extends Controller
             'stock'          => 'nullable|integer|min:0',
             'description'    => ['required', new \App\Rules\RichTextImagesHaveAlt],
             'advance_amount' => 'nullable|numeric|min:0',
-            'reseller_price' => 'nullable|numeric|min:0',
 
             'product_type'        => 'required|in:physical,digital',
             'digital_file'        => 'nullable|file|max:51200', // 50MB
@@ -368,7 +355,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product created successfully!');
-        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
+        return redirect()->route('inhouse.products.index');
     }
 
     // ================================
@@ -383,7 +370,6 @@ class ProductController extends Controller
             'subcategory',
             'childcategory',
             'brand',
-            'vendor',
             'colors',
             'sizes',
             'variantPrices',
@@ -414,6 +400,7 @@ class ProductController extends Controller
             'selectcolors'  => Productcolor::where('product_id', $id)->get(),
             'selectsizes'   => Productsize::where('product_id', $id)->get(),
             'wholesalePrices' => \App\Models\ProductWholesalePrice::where('product_id', $id)->get(),
+            'canEditPrice'  => Auth::guard('admin')->user()->can('products.edit_price'),
         ]);
     }
 
@@ -430,7 +417,6 @@ class ProductController extends Controller
             'purchase_price' => 'nullable|numeric|min:0',
             'stock'          => 'nullable|integer|min:0',
             'description'    => ['required', new \App\Rules\RichTextImagesHaveAlt],
-            'reseller_price' => 'nullable|numeric|min:0',
 
             'product_type'        => 'required|in:physical,digital',
             'digital_file'        => 'nullable|file|max:51200',
@@ -571,6 +557,12 @@ class ProductController extends Controller
         $targetStock = (int) ($input['stock'] ?? 0);
         unset($input['stock']);
 
+        // Staff without the price permission save everything except the prices.
+        $canEditPrice = Auth::guard('admin')->user()->can('products.edit_price');
+        if (! $canEditPrice) {
+            $input = array_diff_key($input, array_flip(self::PRICE_COLUMNS));
+        }
+
         // PRODUCT UPDATE
         $oldVideoPath = $product->pro_video_path;
         $oldPosterPath = $product->video_poster;
@@ -635,26 +627,36 @@ class ProductController extends Controller
         }
 
         // VARIANTS UPDATE
+        $savedVariantPrices = ProductVariantPrice::where('product_id', $product->id)->get()
+            ->keyBy(fn ($v) => (int) $v->color_id . '_' . (int) $v->size_id);
         ProductVariantPrice::where('product_id', $product->id)->delete();
 
         if ($request->variant_price && is_array($request->variant_price)) {
             foreach ($request->variant_price as $variant) {
                 if (empty($variant['color_id']) && empty($variant['size_id'])) continue;
 
+                $price = $variant['price'] ?? 0;
+                if (! $canEditPrice) {
+                    $saved = $savedVariantPrices->get((int) ($variant['color_id'] ?? 0) . '_' . (int) ($variant['size_id'] ?? 0));
+                    $price = $saved->price ?? $product->new_price;
+                }
+
                 ProductVariantPrice::create([
                     'product_id' => $product->id,
                     'color_id'   => $variant['color_id'] ?? null,
                     'size_id'    => $variant['size_id'] ?? null,
-                    'price'      => $variant['price'] ?? 0,
+                    'price'      => $price,
                     'stock'      => $variant['stock'] ?? 0,
                 ]);
             }
         }
 
         // WHOLESALE PRICING TIERS UPDATE
-        ProductWholesalePrice::where('product_id', $product->id)->delete();
+        if ($canEditPrice) {
+            ProductWholesalePrice::where('product_id', $product->id)->delete();
+        }
 
-        if ($input['is_wholesale'] && $request->wholesale_price && is_array($request->wholesale_price)) {
+        if ($canEditPrice && $input['is_wholesale'] && $request->wholesale_price && is_array($request->wholesale_price)) {
             foreach ($request->wholesale_price as $tier) {
                 if (!empty($tier['min_quantity']) && !empty($tier['wholesale_price'])) {
                     ProductWholesalePrice::create([
@@ -676,7 +678,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product updated successfully!');
-        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
+        return redirect()->route('inhouse.products.index');
     }
 
     private function stageProductImages(Request $request): array
@@ -701,13 +703,10 @@ class ProductController extends Controller
         $paths = [];
         try {
             foreach ($files as $field => $file) {
-                $folder = $field === 'meta_image' ? 'uploads/product/meta' : 'uploads/product';
-                $paths[$field] = ImageUpload::store($file, $folder, $field);
+                $paths[$field] = ImageUpload::store($file, $field === 'meta_image' ? 'uploads/product/meta' : 'uploads/product', $field);
             }
         } catch (\Throwable $exception) {
-            foreach ($paths as $path) {
-                \Illuminate\Support\Facades\File::delete(public_path($path));
-            }
+            StoreFiles::delete(...array_values($paths));
             throw $exception;
         }
 
@@ -765,18 +764,7 @@ class ProductController extends Controller
         // Delete all Productimage rows with same image path (variant images saved per size share same path)
         $allSame = Productimage::where('product_id', $productId)->where('image', $imagePath)->get();
 
-        // Try delete from public disk if stored via storage/app/public/...
-        $possiblePublicPath = str_replace('storage/', '', $imagePath); // if DB stores 'storage/uploads/...'
-        if ($possiblePublicPath && Storage::disk('public')->exists($possiblePublicPath)) {
-            Storage::disk('public')->delete($possiblePublicPath);
-        } else {
-            // fallback: if absolute or relative path present on filesystem
-            if (file_exists(public_path($imagePath))) {
-                @unlink(public_path($imagePath));
-            } elseif (file_exists($imagePath)) {
-                @unlink($imagePath);
-            }
-        }
+        StoreFiles::delete($imagePath);
 
         foreach ($allSame as $m) {
             $m->delete();
@@ -848,7 +836,7 @@ class ProductController extends Controller
     {
         $query = Product::where('approval_status', 'pending')
             ->orderBy('id','DESC')
-            ->with('image','category','vendor');
+            ->with('image','category');
 
         if ($request->keyword) {
             $query->where('name', 'LIKE', '%' . $request->keyword . "%");
@@ -914,8 +902,8 @@ class ProductController extends Controller
 
         if ($videoType === 'upload') {
             if ($request->hasFile('pro_video_file')) {
-                // Image pattern অনুসরণ করে — CWD (htdocs) relative path; extension taken from the file's contents
-                $dir       = 'public/uploads/product/videos/';
+                // The extension is taken from the file's contents
+                $dir       = StoreFiles::folder('public/uploads/product/videos').'/';
                 $fileName  = SafeUpload::move($request->file('pro_video_file'), $dir, 'video-', SafeUpload::VIDEOS, 'pro_video_file');
 
                 $input['pro_video']      = null;
@@ -970,7 +958,7 @@ class ProductController extends Controller
         }
 
         if ($request->hasFile('video_poster_file')) {
-            $directory = 'public/uploads/product/video-posters/';
+            $directory = StoreFiles::folder('public/uploads/product/video-posters').'/';
             $filename = SafeUpload::move(
                 $request->file('video_poster_file'),
                 $directory,

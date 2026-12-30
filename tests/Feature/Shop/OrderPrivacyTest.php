@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** A customer's name, phone and address are only shown to that customer. */
+/** Phase 6: a customer's name, phone and address are only shown to that customer. */
 class OrderPrivacyTest extends TestCase
 {
     use DatabaseTransactions;
@@ -64,28 +64,6 @@ class OrderPrivacyTest extends TestCase
         $page(['invoice_id' => $order->invoice_id])->assertDontSee(self::PRIVATE[0])->assertDontSee(self::PRIVATE[1])->assertDontSee(self::PRIVATE[2]);
         $page(['phone' => '01712345678'])->assertDontSee(self::PRIVATE[0])->assertDontSee(self::PRIVATE[2]);
         $page(['invoice_id' => $order->invoice_id, 'phone' => '01712345678'])->assertSee(self::PRIVATE[0])->assertSee(self::PRIVATE[2]);
-    }
-
-    public function test_the_mobile_app_tracking_address_shows_personal_details_only_with_the_phone(): void
-    {
-        $order = $this->order();
-        $url = '/api/v1/mobile/orders/track/'.$order->invoice_id;
-
-        foreach (['', '?phone=01799999999', '?phone[]=01712345678'] as $guess) {
-            $answer = $this->getJson($url.$guess)->assertOk()->assertJsonPath('data.invoice_id', $order->invoice_id)->assertJsonPath('data.shipping', null);
-            $this->assertSame([], array_filter(self::PRIVATE, fn ($text) => str_contains($answer->getContent(), $text)));
-        }
-        $this->getJson($url.'?phone=01712345678')->assertOk()->assertJsonPath('data.shipping.address', '77 Hidden Lane');
-    }
-
-    public function test_the_mobile_app_tracking_address_cannot_be_tried_endlessly(): void
-    {
-        $last = 0;
-        for ($i = 0; $i < 40 && $last !== 429; $i++) {
-            $last = $this->getJson('/api/v1/mobile/orders/track/NONE-'.$i)->getStatusCode();
-        }
-
-        $this->assertSame(429, $last);
     }
 
     public function test_tracking_cannot_be_tried_endlessly(): void

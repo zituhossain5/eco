@@ -7,20 +7,19 @@ use App\Models\DeliveryBoy;
 use App\Models\IncompleteOrder;
 use App\Models\ManualPaymentGateway;
 use App\Models\Product;
-use App\Models\User;
 use Cart;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
+use Tests\Concerns\MakesStaff;
 use Tests\TestCase;
 
-/** Limits on tries, safe file endings, and prices that never come from the browser. */
+/** Phase 6: limits on tries, safe file endings, and prices that never come from the browser. */
 class SmallLocksTest extends TestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTransactions, MakesStaff;
 
     /** @var string[] files the tests uploaded, relative to public/ */
     private array $uploaded = [];
@@ -50,7 +49,6 @@ class SmallLocksTest extends TestCase
             '/cart/apply-coupon' => ['coupon_code' => 'GUESS'],
             '/complaint-store' => ['name' => 'x'],
             '/newsletter/subscribe' => ['email' => 'bad'],
-            '/api/v1/mobile/auth/login' => ['login' => '01700000000', 'password' => 'wrong'],
         ];
 
         foreach ($tries as $url => $input) {
@@ -119,13 +117,6 @@ class SmallLocksTest extends TestCase
         $this->assertSame([500.0, 0.0, 0.0], [(float) $saved->total_amount, (float) $saved->checkout_meta['discount'], (float) $saved->checkout_meta['shipping_charge']]);
         $this->assertStringNotContainsString('evil.test', json_encode($saved->getAttributes()));
         $this->assertStringNotContainsString('javascript:', json_encode($saved->getAttributes()));
-    }
-
-    private function owner(): User
-    {
-        $user = User::forceCreate(['id' => max(1000, (int) User::max('id') + 1), 'name' => 'Admin', 'email' => Str::uuid().'@example.test', 'password' => bcrypt('secret-pass'), 'status' => 1]);
-
-        return tap($user)->assignRole(Role::findOrCreate('admin', 'admin'));
     }
 
     private function rider(): DeliveryBoy

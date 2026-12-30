@@ -20,29 +20,6 @@ class ExpenseController extends Controller
     }
 
     /**
-     * Check if current user is Admin (Super Admin or has Admin role)
-     */
-    private function isAdmin()
-    {
-        $user = Auth::guard('admin')->user();
-        if (!$user) {
-            return false;
-        }
-
-        // Super Admin (id=1) is always admin
-        if ($user->id == 1) {
-            return true;
-        }
-
-        // Check if user has Admin role
-        $spatieRoles = $user->getRoleNames()->map(function($role) {
-            return strtolower($role);
-        })->toArray();
-
-        return in_array('admin', $spatieRoles);
-    }
-
-    /**
      * Calculate current fund balance
      */
     private function calculateFundBalance()
@@ -118,10 +95,6 @@ class ExpenseController extends Controller
 
     public function reconcile(Request $request)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can reconcile the fund balance.');
-        }
-
         $validated = $request->validate([
             'cash_balance' => 'required|numeric|min:0|max:9999999999.99',
             'bank_balance' => 'required|numeric|min:0|max:9999999999.99',
@@ -178,10 +151,6 @@ class ExpenseController extends Controller
     // ✅ Update Expense (Admin only)
     public function update(Request $request, $id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can update expenses.');
-        }
-
         $validated = $request->validate([
             'title'        => 'required|string|max:255',
             'amount'       => 'required|numeric|min:0.01',
@@ -285,10 +254,6 @@ class ExpenseController extends Controller
      */
     public function destroy($id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can delete expenses.');
-        }
-
         return DB::transaction(function () use ($id) {
             $expense = Expense::includedInAccounting()->lockForUpdate()->findOrFail($id);
 

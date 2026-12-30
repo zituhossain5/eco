@@ -2,6 +2,8 @@
 
 The admin Backup Management page retains **Download Database Backup** and adds a Google user OAuth connection for private backups in a personal My Drive. The same runner serves the **Backup Now to Google Drive** button and the nightly `backup:database-to-drive` command. It creates a MySQL dump, compresses it, optionally encrypts it, uploads and verifies it, removes the temporary file, and prunes old app-created backups.
 
+**With the platform on** (`PLATFORM_ENABLED=true`) one run saves the platform database and every store, each in a file of its own: `platform-db-…` and `store-<id>-<short name>-db-…`. One that fails does not stop the others. The connection and the backup log stay in the Eco Earth BD database. The page opens only for a system admin, through "Log in as merchant" on Eco Earth BD, and the panel's Overview shows the last backup of each database. See `go-live-guide.md` for the redirect URI.
+
 ## Google Cloud setup
 
 1. Create or select a Google Cloud project and enable the **Google Drive API**.
@@ -51,7 +53,7 @@ If cPanel has separate Minute/Hour/Day/Month/Weekday inputs, set all five to `*`
 
 ## Retention, failure, and disconnection
 
-Retention operates only within the connected app folder and deletes only files matching `bilaighor-db-YYYY-MM-DD-HH-mm-ss.sql.gz` (or `.enc`) with the `bilaighor_backup=database` app property and an age beyond `BACKUP_RETENTION_DAYS`. Metadata is rechecked before deletion. Unrelated files and folders are ignored.
+Retention operates only within the connected app folder, after a database was saved, and only on files of that same database: `<name>-YYYY-MM-DD-HH-mm-ss.sql.gz` (or `.enc`; `bilaighor-db` is the name from before the platform) with the `bilaighor_backup=database` app property and an age beyond `BACKUP_RETENTION_DAYS`. Metadata is rechecked before deletion. Unrelated files and folders are ignored.
 
 An upload failure leaves the local private compressed or encrypted file for a short retry window and records a safe error in `backup_logs`. The hourly `backup:prune-local` task removes generated backup files older than 48 hours; temporary SQL and dump credential files are removed sooner. If Google reports `invalid_grant` when refreshing, the connection is marked **Reconnect required** and new backups stop until an admin reconnects. A retention failure is a warning on an otherwise verified successful upload.
 

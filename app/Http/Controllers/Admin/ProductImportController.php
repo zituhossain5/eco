@@ -25,15 +25,22 @@ class ProductImportController extends Controller
 {
     public function __construct(private ProductImportRunner $runner)
     {
-        $this->middleware('permission:product-create');
     }
 
     public function index()
     {
         return view('backEnd.product.import.index', [
             'modes' => ProductImportPlanner::MODES,
-            'canUpdate' => Auth::guard('admin')->user()?->can('product-edit'),
+            'canUpdate' => $this->canUpdateProducts(),
         ]);
+    }
+
+    /** An import file also carries prices. */
+    private function canUpdateProducts(): bool
+    {
+        $user = Auth::guard('admin')->user();
+
+        return $user->can('products.edit') && $user->can('products.edit_price');
     }
 
     public function template()
@@ -58,8 +65,8 @@ class ProductImportController extends Controller
             'images_zip.mimes' => 'Images must be uploaded as one .zip file.',
             'images_zip.extensions' => 'Images must be uploaded as one .zip file.',
         ]);
-        if ($validated['mode'] !== 'create' && !Auth::guard('admin')->user()?->can('product-edit')) {
-            abort(403, 'Updating products needs the product edit permission.');
+        if ($validated['mode'] !== 'create' && ! $this->canUpdateProducts()) {
+            abort(403, 'Updating products needs the product edit and price permissions.');
         }
 
         ImportStore::prune();

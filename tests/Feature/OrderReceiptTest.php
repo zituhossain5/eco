@@ -20,7 +20,7 @@ class OrderReceiptTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_website_documents_require_the_order_list_permission(): void
+    public function test_website_documents_require_the_order_permissions(): void
     {
         $order = $this->order();
         $allowed = $this->userWithOrderAccess();
@@ -155,7 +155,8 @@ class OrderReceiptTest extends TestCase
     private function userWithOrderAccess(): User
     {
         $user = $this->user();
-        $user->givePermissionTo(Permission::findOrCreate('order-list', 'admin'));
+        $user->givePermissionTo(array_map(fn ($name) => Permission::findOrCreate($name, 'admin'),
+            ['orders.view', 'orders.print_invoice', 'customers.view_phone']));
 
         return $user;
     }

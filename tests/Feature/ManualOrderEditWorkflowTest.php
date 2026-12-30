@@ -34,6 +34,7 @@ class ManualOrderEditWorkflowTest extends TestCase
         $request = $this->updateRequest($order, $product, paid: 673, status: 1);
         $request->merge(['order_discount' => 490, 'delivery_charge' => 0]);
         $admin = User::create(['name' => 'Giveaway Admin', 'email' => Str::uuid().'@example.test', 'password' => bcrypt('secret'), 'status' => 1]);
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Admin', 'admin'));
         Auth::guard('admin')->login($admin);
         $fundBefore = FundTransaction::where('source_id', $order->id)->count();
         $movesBefore = InventoryMovement::where('order_id', $order->id)->count();
@@ -62,6 +63,7 @@ class ManualOrderEditWorkflowTest extends TestCase
         $data['order_discount'] = 490;
         $data['delivery_charge'] = 0;
         $admin = User::create(['name' => 'Create Giveaway Admin', 'email' => Str::uuid().'@example.test', 'password' => bcrypt('secret'), 'status' => 1]);
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Admin', 'admin'));
         Auth::guard('admin')->login($admin);
         $ordersBefore = Order::count();
         $fundBefore = FundTransaction::count();
@@ -88,6 +90,7 @@ class ManualOrderEditWorkflowTest extends TestCase
             'order_discount' => 300, 'delivery_charge' => 0,
         ]);
         $admin = User::create(['name' => 'Zero Paid Admin', 'email' => Str::uuid().'@example.test', 'password' => bcrypt('secret'), 'status' => 1]);
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Admin', 'admin'));
         Auth::guard('admin')->login($admin);
         $fundBefore = FundTransaction::where('source_id', $order->id)->count();
         $movesBefore = InventoryMovement::where('order_id', $order->id)->count();
@@ -109,6 +112,7 @@ class ManualOrderEditWorkflowTest extends TestCase
         $admin = User::create(['name' => 'Purpose UI Admin', 'email' => Str::uuid().'@example.test', 'password' => bcrypt('secret'), 'status' => 1]);
         $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'admin']);
         $admin->assignRole($role);
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Admin', 'admin'));
         Auth::guard('admin')->login($admin);
 
         $html = app(ManualOrderController::class)->edit($order)
@@ -168,6 +172,7 @@ class ManualOrderEditWorkflowTest extends TestCase
             'password' => bcrypt('secret'),
             'status' => 1,
         ]);
+        $admin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Admin', 'admin'));
         Auth::guard('admin')->login($admin);
 
         Shipping::create([

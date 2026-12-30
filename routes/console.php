@@ -39,8 +39,19 @@ try {
     $courierCron = null;
 }
 
+// Multi-store platform: per-store jobs run once for each store (merchants:run), on that store's
+// database and settings; "--open" leaves out locked stores (their shop is closed). The courier frequency below still comes from the .env database's
+// cron_job_settings for every store; the backup job saves every database by itself.
+$perStore = fn (string $command, string $options = ''): string => config('platform.enabled') ? 'merchants:run "'.$command.'"'.$options : $command;
+
 // Daily sitemap rebuild; model saves also rebuild it (App\Observers\SitemapObserver).
-Schedule::command('sitemap:generate')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command($perStore('sitemap:generate', ' --open'))->dailyAt('03:15')->withoutOverlapping();
+
+// Subscription reminders to store owners; each one is sent once, so running hourly only retries.
+if (config('platform.enabled')) {
+    Schedule::command('subscriptions:remind')->hourly()->between('9:00', '21:00')
+        ->timezone(config('platform.timezone'))->withoutOverlapping(30);
+}
 
 if (config('backups.drive.enabled')) {
     Schedule::command('backup:database-to-drive')
@@ -57,14 +68,14 @@ Artisan::command('backup:prune-local', function () {
 Schedule::command('backup:prune-local')->hourly()->withoutOverlapping();
 
 // Courier tracking: drop raw webhook/API payloads after the retention period (events stay).
-Schedule::command('courier:prune-payloads')->dailyAt('03:45')->withoutOverlapping();
+Schedule::command($perStore('courier:prune-payloads'))->dailyAt('03:45')->withoutOverlapping();
 
 $courierEnabled = $courierCron ? (bool) $courierCron->is_enabled          : true;
 $courierFreq    = $courierCron ? (int) $courierCron->frequency_minutes    : 10;
 $courierLimit   = $courierCron ? (int) $courierCron->order_limit           : 50;
 
 if ($courierEnabled) {
-    $job = Schedule::command("courier:check-status --limit={$courierLimit}")
+    $job = Schedule::command($perStore("courier:check-status --limit={$courierLimit}"))
         ->withoutOverlapping()   // never run two batches at once
         ->runInBackground();
 

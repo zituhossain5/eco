@@ -10,18 +10,13 @@ use Toastr;
 
 class InhouseProductController extends Controller
 {
-    function __construct()
-    {
-        $this->middleware('permission:product-list|product-create|product-edit|product-delete', ['only' => ['index','show']]);
-    }
-
     /**
-     * Display all inhouse products (products without vendor_id)
+     * Display all products (the vendor marketplace was removed, so every product is in-house)
      */
     public function index(Request $request)
     {
-        // Show only inhouse products (vendor_id is null)
-        $query = Product::whereNull('vendor_id')
+        // Every product (old vendor products included)
+        $query = Product::query()
             ->orderBy('id','DESC')
             ->with('image','category');
 
@@ -48,7 +43,7 @@ class InhouseProductController extends Controller
      */
     public function show($id)
     {
-        $product = Product::whereNull('vendor_id')
+        $product = Product::query()
             ->with('image','images','category','subcategory','childcategory','brand','colors','sizes')
             ->findOrFail($id);
             

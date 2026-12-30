@@ -111,7 +111,7 @@ class StorefrontAppearanceTest extends TestCase
     {
         $admin = User::factory()->create(['status' => 1]);
         $admin->assignRole(Role::findOrCreate('Admin', 'admin'));
-        $admin->givePermissionTo(Permission::findOrCreate('product-create', 'admin'));
+        $admin->givePermissionTo(Permission::findOrCreate('products.create', 'admin'));
         $category = Category::create(['name' => 'Spice Images', 'slug' => 'spice-images-fixture', 'status' => 1]);
         $path = null;
 

@@ -177,6 +177,7 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
     <div class="dash-top-row">
 
     {{-- ── SMS Balance Strip ── --}}
+    @can('dashboard.card_sms_balance')
     <div style="background:var(--spice-surface);border:1px solid var(--spice-border);border-radius:12px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
         <div style="display:flex;align-items:center;gap:12px;">
             <div style="width:38px;height:38px;border-radius:9px;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -198,8 +199,10 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             Refresh
         </button>
     </div>
+    @endcan
 
     {{-- ── BD Courier My Plan ── --}}
+    @can('dashboard.card_courier')
     <div style="background:var(--spice-surface);border:1px solid var(--spice-border);border-radius:12px;padding:14px 20px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;">
         <div style="display:flex;align-items:flex-start;gap:12px;flex:1;min-width:0;">
             <div style="width:38px;height:38px;border-radius:9px;background:var(--spice-selected);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -233,7 +236,7 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div id="sf-detail" style="font-size:12px;color:var(--spice-muted);margin-top:6px;line-height:1.45;white-space:pre-line;"></div>
                 <span id="sf-msg" style="font-size:11px;display:block;margin-top:4px;"></span>
                 @php $sfPickup = rescue(fn () => \App\Support\SteadfastPickup::reminder(), null, false); @endphp
-                @if($sfPickup && !$sfPickup['done'])
+                @if($sfPickup && !$sfPickup['done'] && auth('admin')->user()->can('orders.send_courier'))
                     {{-- Pickup is requested by hand in the Steadfast portal; the tick hides this for today. --}}
                     <div id="sf-pickup" style="margin-top:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#1e3a8a;line-height:1.5;">
                         আজ <strong>{{ $sfPickup['count'] }}</strong> টি পার্সেল Steadfast এ পাঠানো হয়েছে — Steadfast এ পিকআপ রিকোয়েস্ট দিন।
@@ -274,10 +277,12 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             Refresh
         </button>
   </div>
+    @endcan
 
     </div>
 
     {{-- ── Traffic Source Widget ── --}}
+    @can('dashboard.card_traffic')
     <div style="background:var(--spice-surface);border:1px solid #eaecf0;border-radius:12px;padding:18px 20px;margin-bottom:16px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
             <div>
@@ -335,9 +340,11 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
       </div>
         @endif
     </div>
+    @endcan
 
     {{-- ── Stat Cards ── --}}
     <div class="stat-grid">
+        @can('dashboard.card_orders')
         <div class="sc">
             <div class="sc-ico" style="background:var(--spice-info-bg);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--spice-info)" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -348,7 +355,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div class="sc-note">{{ $pending_orders }} pending</div>
             </div>
         </div>
+        @endcan
 
+        @can('reports.view_revenue')
         <div class="sc">
             <div class="sc-ico" style="background:var(--spice-success-bg);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--spice-success)" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -359,7 +368,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div class="sc-note">{{ $accounted_sales_orders }} completed and paid sales</div>
             </div>
         </div>
+        @endcan
 
+        @can('reports.view_revenue')
         <div class="sc">
             <div class="sc-ico" style="background:var(--spice-secondary-subtle);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--spice-secondary)" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
@@ -370,7 +381,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div class="sc-note">Customer delivery fees from {{ $accounted_sales_orders }} paid sales</div>
             </div>
         </div>
+        @endcan
 
+        @can('reports.view_revenue')
         <div class="sc">
             <div class="sc-ico" style="background:var(--spice-selected);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--spice-primary)" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
@@ -381,7 +394,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div class="sc-note">Revenue after removing delivery charges</div>
             </div>
         </div>
+        @endcan
 
+        @can('dashboard.card_orders')
         <div class="sc">
             <div class="sc-ico" style="background:var(--spice-warning-bg);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--spice-warning)" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
@@ -392,7 +407,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div class="sc-note">Need attention</div>
       </div>
     </div>
+        @endcan
 
+        @can('dashboard.card_low_stock')
         <div class="sc">
             <div class="sc-ico" style="background:var(--spice-danger-bg);">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--spice-danger)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -403,11 +420,14 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 <div class="sc-note">Below 10 units</div>
       </div>
     </div>
+        @endcan
   </div>
 
     {{-- ── Today's Snapshot ── --}}
+    @canany(['dashboard.card_orders', 'reports.view_revenue'])
     <div class="section-label">Today's Snapshot</div>
     <div class="snap-grid">
+        @can('dashboard.card_orders')
         <div class="sn">
             <div class="sn-top">
                 <span class="sn-name">Orders</span>
@@ -418,7 +438,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             <div class="sn-val">{{ $today_order }}</div>
             <div class="sn-sub">Orders placed today</div>
         </div>
+        @endcan
 
+        @can('reports.view_revenue')
         <div class="sn">
             <div class="sn-top">
                 <span class="sn-name">Revenue</span>
@@ -429,7 +451,9 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             <div class="sn-val">৳{{ number_format($today_revenue) }}</div>
             <div class="sn-sub">Revenue today</div>
         </div>
+        @endcan
 
+        @can('reports.view_revenue')
         <div class="sn">
             <div class="sn-top">
                 <span class="sn-name">Delivered</span>
@@ -440,9 +464,12 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             <div class="sn-val">৳{{ number_format($today_delivered_revenue) }}</div>
             <div class="sn-sub">Completed and paid sales recognized today</div>
       </div>
+        @endcan
     </div>
+    @endcanany
 
     {{-- ── Charts ── --}}
+    @can('dashboard.card_orders')
     <div class="chart-row">
         <div class="chart-box">
             <div class="chart-box-title">Order Trend</div>
@@ -455,15 +482,16 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             <div id="statusChart"></div>
         </div>
     </div>
+    @endcan
 
     {{-- ── Products & Categories ── --}}
+    @canany(['products.view', 'categories.view'])
     <div class="two-col">
+        @can('products.view')
         <div class="tbl-card">
             <div class="tbl-card-head">
                 <h4>Products <span style="font-weight:400;color:var(--spice-muted);font-size:12px;">({{ $total_product }})</span></h4>
-                @can('product-list')
                 <a href="{{ route('inhouse.products.index') }}">View all</a>
-                @endcan
             </div>
             <div class="tbl-card-body">
                 <table class="table clean mb-0">
@@ -503,13 +531,13 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 </table>
             </div>
         </div>
+        @endcan
 
+        @can('categories.view')
         <div class="tbl-card">
             <div class="tbl-card-head">
                 <h4>Product Categories</h4>
-                @can('category-list')
                 <a href="{{ route('categories.index') }}">View all</a>
-                @endcan
             </div>
             <div class="tbl-card-body">
                 @forelse($categories as $cat)
@@ -525,15 +553,16 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
                 @endforelse
       </div>
     </div>
+        @endcan
   </div>
+    @endcanany
 
     {{-- ── Recent Orders ── --}}
+    @can('orders.view')
     <div class="tbl-card mb-4">
         <div class="tbl-card-head">
             <h4>Recent Orders</h4>
-            @can('order-list')
             <a href="{{ route('admin.orders',['slug'=>'all']) }}">View all</a>
-            @endcan
         </div>
         <div class="tbl-card-body">
             <table class="table clean mb-0">
@@ -574,8 +603,10 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
           </table>
         </div>
       </div>
+    @endcan
 
     {{-- ── Finance ── --}}
+    @can('reports.view_revenue')
     <div class="section-label">Finance Summary</div>
     <div class="fin-strip">
         <div class="fin-item">
@@ -599,10 +630,16 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
             <div class="fin-item-val">৳{{ number_format($today_profit, 2) }}</div>
         </div>
   </div>
+    @endcan
 
 </div>
 
+@can('orders.view')
+{{-- Closing the popup saves something, which a view-only store cannot do. --}}
+@unless(app(\App\Subscriptions\CurrentStore::class)->isLocked())
 @include('backEnd.admin.partials.new_orders_popup')
+@endunless
+@endcan
 @endsection
 
 @section('script')
@@ -611,6 +648,7 @@ table.clean tbody tr:hover td { background: var(--spice-section); }
 const dashboardStyles = getComputedStyle(document.documentElement);
 const dashboardColor = token => dashboardStyles.getPropertyValue('--spice-' + token).trim();
 const statusPalette = () => ['chart-gold', 'info', 'chart-neutral', 'cinnamon', 'olive', 'success', 'danger'].map(dashboardColor);
+@can('dashboard.card_orders')
 // ── 7-Day Trend ──
 const trendChart = new ApexCharts(document.querySelector("#trendChart"), {
     chart: {
@@ -686,6 +724,8 @@ new MutationObserver(() => {
     trendChart.updateOptions({ colors: [dashboardColor('primary')] });
     statusChart.updateOptions({ colors: statusPalette(), stroke: { colors: [dashboardColor('surface')] } });
 }).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+
+@endcan
 
 // ── SMS Balance ──
 const SMS_BAL_URL = "{{ route('smsgeteway.balance') }}";
@@ -771,9 +811,13 @@ function fetchSmsBalance() {
 
 // Auto-load after page is fully ready
 document.addEventListener('DOMContentLoaded', function() {
+    @can('dashboard.card_sms_balance')
     setTimeout(fetchSmsBalance, 500); // slight delay so page renders first
+    @endcan
+    @can('dashboard.card_courier')
     setTimeout(fetchBdCourierPlan, 700);
     setTimeout(fetchSteadfastWidget, 900);
+    @endcan
 });
 
 function fetchSteadfastWidget() {
@@ -921,5 +965,7 @@ function fetchBdCourierPlan() {
 @keyframes spin { to { transform: rotate(360deg); } }
 #sms-bal-ico, #bd-plan-ico { display:inline-block; }
 </style>
+@unless(app(\App\Subscriptions\CurrentStore::class)->isLocked())
 @include('backEnd.admin.partials.new_orders_popup_script')
+@endunless
 @endsection

@@ -194,8 +194,8 @@
         </dl></div></div>
     </div>
 
-    <div class="fund-panel mb-4"><h5 class="fund-section-title">Investment History</h5><div class="table-responsive"><table class="table fund-table"><thead><tr><th>Date</th><th>Type</th><th class="text-end">Amount</th><th>Note</th><th>Created by</th>@if($isAdmin)<th>Action</th>@endif</tr></thead><tbody>
-        @forelse($investments as $investment)<tr><td>{{ ($investment->transaction_date ?: $investment->created_at)->format('d/m/Y') }}</td><td>{{ ucfirst($investment->investment_type ?: 'initial') }}</td><td class="text-end">{{ number_format($investment->amount, 2) }} &#2547;</td><td>{{ $investment->note ?: '-' }}</td><td>{{ optional($investment->creator)->name ?: 'System' }}</td>@if($isAdmin)<td><a class="btn btn-sm btn-outline-primary" href="{{ route('admin.fund.edit', $investment->id) }}">Edit</a></td>@endif</tr>
+    <div class="fund-panel mb-4"><h5 class="fund-section-title">Investment History</h5><div class="table-responsive"><table class="table fund-table"><thead><tr><th>Date</th><th>Type</th><th class="text-end">Amount</th><th>Note</th><th>Created by</th>@can('funds.edit')<th>Action</th>@endcan</tr></thead><tbody>
+        @forelse($investments as $investment)<tr><td>{{ ($investment->transaction_date ?: $investment->created_at)->format('d/m/Y') }}</td><td>{{ ucfirst($investment->investment_type ?: 'initial') }}</td><td class="text-end">{{ number_format($investment->amount, 2) }} &#2547;</td><td>{{ $investment->note ?: '-' }}</td><td>{{ optional($investment->creator)->name ?: 'System' }}</td>@can('funds.edit')<td><a class="btn btn-sm btn-outline-primary" href="{{ route('admin.fund.edit', $investment->id) }}">Edit</a></td>@endcan</tr>
         @empty<tr><td colspan="6" class="text-center text-muted">No investment found for this period.</td></tr>@endforelse
     </tbody></table></div>{{ $investments->links('pagination::bootstrap-4') }}</div>
 
@@ -205,7 +205,7 @@
             <div><strong>Lifetime In:</strong> {{ number_format($total_in, 2) }} &#2547; &nbsp; <strong>Lifetime Out:</strong> {{ number_format($total_out, 2) }} &#2547;</div>
         </div>
         <div class="table-responsive"><table class="table fund-table">
-            <thead><tr><th>#</th><th>Date & Time</th><th>Type</th><th>Source</th><th class="text-end">Amount</th><th>Note / Reference</th><th>Created By</th>@if($isAdmin)<th>Actions</th>@endif</tr></thead>
+            <thead><tr><th>#</th><th>Date & Time</th><th>Type</th><th>Source</th><th class="text-end">Amount</th><th>Note / Reference</th><th>Created By</th>@canany(['funds.edit', 'funds.delete'])<th>Actions</th>@endcanany</tr></thead>
             <tbody>
             @forelse($transactions as $transaction)
                 <tr>
@@ -216,7 +216,7 @@
                     <td class="text-end">{{ number_format($transaction->amount, 2) }} &#2547;</td>
                     <td>{{ $transaction->note ?: '-' }}</td>
                     <td>{{ optional($transaction->creator)->name ?: 'System' }}</td>
-                    @if($isAdmin)<td>@if($transaction->isManuallyEditable())<a class="btn btn-sm btn-outline-primary" href="{{ route('admin.fund.edit', $transaction->id) }}">Edit</a><form method="POST" action="{{ route('admin.fund.destroy', $transaction->id) }}" class="d-inline" onsubmit="return confirm('Delete this transaction?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Delete</button></form>@else<span class="text-muted">System entry</span>@endif</td>@endif
+                    @canany(['funds.edit', 'funds.delete'])<td>@if($transaction->isManuallyEditable()) @can('funds.edit')<a class="btn btn-sm btn-outline-primary" href="{{ route('admin.fund.edit', $transaction->id) }}">Edit</a>@endcan @can('funds.delete')<form method="POST" action="{{ route('admin.fund.destroy', $transaction->id) }}" class="d-inline" onsubmit="return confirm('Delete this transaction?')">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Delete</button></form>@endcan @else<span class="text-muted">System entry</span>@endif</td>@endcanany
                 </tr>
             @empty<tr><td colspan="8" class="text-center text-muted">No transactions found for this period.</td></tr>@endforelse
             </tbody>

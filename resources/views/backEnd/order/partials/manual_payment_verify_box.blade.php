@@ -11,7 +11,7 @@
         </div>
         <div class="col-md-6 mb-2">
             <strong>কাস্টমারের প্রেরক নম্বর:</strong>
-            <code class="user-select-all d-block mt-1 p-2 bg-light rounded">{{ $payment->sender_number ?: '(দেয়নি)' }}</code>
+            <code class="user-select-all d-block mt-1 p-2 bg-light rounded">{{ \App\Access\CustomerPhone::show($payment->sender_number) ?: '(দেয়নি)' }}</code>
         </div>
         @php($expect = ($payment->manual_payable_snapshot !== null && $payment->manual_payable_snapshot > 0) ? $payment->manual_payable_snapshot : null)
         <div class="col-12">

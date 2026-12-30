@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ManualPaymentGateway;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use Illuminate\Http\Request;
 
 class ManualPaymentGatewayController extends Controller
@@ -103,22 +104,16 @@ class ManualPaymentGatewayController extends Controller
             return null;
         }
 
-        return self::UPLOAD_REL_DIR . '/' . SafeUpload::move($request->file($field), public_path(self::UPLOAD_REL_DIR), 'mpg_', SafeUpload::IMAGES, $field);
+        $folder = StoreFiles::folder(self::UPLOAD_REL_DIR);
+
+        return $folder . '/' . SafeUpload::move($request->file($field), public_path($folder), 'mpg_', SafeUpload::IMAGES, $field);
     }
 
     private function deleteStoredLogoFile(?string $relativePath): void
     {
-        if ($relativePath === null || $relativePath === '') {
-            return;
-        }
         // শুধু আমাদের ডিরেক্টরির ফাইল মুছব
-        $rel = str_replace(['\\'], ['/'], trim($relativePath, '/'));
-        if (! str_starts_with($rel, self::UPLOAD_REL_DIR . '/')) {
-            return;
-        }
-        $full = public_path($rel);
-        if (is_string($full) && is_file($full)) {
-            @unlink($full);
+        if (str_starts_with(StoreFiles::common($relativePath), self::UPLOAD_REL_DIR . '/')) {
+            StoreFiles::delete($relativePath);
         }
     }
 }

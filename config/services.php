@@ -53,6 +53,12 @@ return [
         'api_key' => env('BDCOURIER_API_KEY'),
     ],
 
+    // Fallback only while the platform is off; stores use their uddoktapay payment_gateways row.
+    'uddoktapay' => [
+        'api_key' => env('UDDOKTAPAY_API_KEY'),
+        'api_url' => env('UDDOKTAPAY_API_URL'),
+    ],
+
     /*
     | Steadfast public tracking link — %s = tracking_code (ইউআরএল টেম্পলেট ওভাররাইড: .env থেকে STEADFAST_PUBLIC_TRACK_URL)
     */

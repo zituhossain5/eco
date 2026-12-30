@@ -9,13 +9,6 @@ use Toastr;
 
 class SizeController extends Controller
 {
-    // function __construct()
-    // {
-    //      $this->middleware('permission:size-list|size-create|size-edit|size-delete', ['only' => ['index','show']]);
-    //      $this->middleware('permission:size-create', ['only' => ['create','store']]);
-    //      $this->middleware('permission:size-edit', ['only' => ['edit','update']]);
-    //      $this->middleware('permission:size-delete', ['only' => ['destroy']]);
-    // }
     public function index(Request $request)
     {
         $show_data = Size::orderBy('id','DESC')->get();

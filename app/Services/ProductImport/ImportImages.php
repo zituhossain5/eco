@@ -2,6 +2,7 @@
 
 namespace App\Services\ProductImport;
 
+use App\Support\StoreFiles;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -176,6 +177,7 @@ class ImportImages
             throw new RuntimeException('image file is missing; please upload the file again');
         }
         $extension = pathinfo($stagedName, PATHINFO_EXTENSION);
+        $folder = StoreFiles::folder($folder);
         $name = time() . '-' . Str::lower(Str::random(12)) . '.' . $extension;
         File::ensureDirectoryExists(public_path($folder));
         File::copy($source, public_path($folder . '/' . $name));

@@ -53,31 +53,32 @@ class AdminSidebarTest extends TestCase
         $this->assertSectionHas($menu, 'Tools', ['POS System', 'Delivery']);
         $this->assertSame(1, substr_count($menu, 'href="#sidebar-delivery-module"'));
 
-        foreach (['admin.reseller-orders.index', 'admin.manual_orders.create', 'admin.products.wholesale', 'colors.index', 'sizes.index'] as $route) {
+        foreach (['admin.manual_orders.create', 'admin.products.wholesale', 'colors.index', 'sizes.index'] as $route) {
             $this->assertStringNotContainsString('href="' . route($route) . '"', $menu);
         }
 
-        // The Users submenu now ends after Permissions.
+        // The permission list lives in code now: no Permissions page, and customers have their own item.
         preg_match('/id="sidebar-users">(.*?)<\/div>/s', $menu, $users);
-        $this->assertStringContainsString(route('permissions.index'), $users[1]);
+        $this->assertStringContainsString(route('roles.index'), $users[1]);
+        $this->assertStringNotContainsString('permissions/manage', $menu);
         $this->assertStringNotContainsString(route('customers.index'), $users[1]);
         $this->assertSame(1, substr_count($menu, 'href="' . route('customers.index') . '"'));
     }
 
     public function test_a_limited_admin_sees_only_their_sections_without_empty_labels(): void
     {
-        $menu = $this->sidebar($this->actingAs($this->limitedAdmin(['fraud-check', 'order-list']), 'admin')
+        $menu = $this->sidebar($this->actingAs($this->limitedAdmin(['fraud.check', 'orders.view']), 'admin')
             ->get(route('manualFraud.page'))->assertOk()->getContent());
 
-        foreach (['Sales &amp; Operations', 'Fraud &amp; Risk', 'Marketing &amp; Content'] as $label) {
+        foreach (['Sales &amp; Operations', 'Fraud &amp; Risk'] as $label) {
             $this->assertStringContainsString('<span class="bg-menu-group-label">' . $label . '</span>', $menu);
         }
-        foreach (['Finance', 'Team &amp; Access', 'Settings', 'Customers', 'Tools'] as $label) {
+        foreach (['Finance', 'Marketing &amp; Content', 'Team &amp; Access', 'Settings', 'Customers', 'Tools'] as $label) {
             $this->assertStringNotContainsString('<span class="bg-menu-group-label">' . $label . '</span>', $menu);
         }
-        $this->assertStringNotContainsString(route('admin.fraud.index'), $menu);        // needs fraud-setting-list
-        $this->assertStringNotContainsString(route('admin.order.restriction.setting.index'), $menu); // needs setting-list
-        $this->assertStringNotContainsString(route('admin.sms.custom.page'), $menu); // needs sms-send
+        $this->assertStringNotContainsString(route('admin.fraud.index'), $menu);        // needs settings.fraud_api
+        $this->assertStringNotContainsString(route('admin.order.restriction.setting.index'), $menu); // needs settings.order_restriction
+        $this->assertStringNotContainsString(route('admin.sms.custom.page'), $menu); // needs sms.send
     }
 
     public function test_a_deep_page_opens_its_section_and_submenu(): void
@@ -130,7 +131,7 @@ class AdminSidebarTest extends TestCase
     public function test_fraud_api_settings_marks_the_settings_group_active(): void
     {
         $url = route('admin.fraud.index');
-        $html = $this->actingAs($this->limitedAdmin(['fraud-setting-list']), 'admin')->get($url)->assertOk()->getContent();
+        $html = $this->actingAs($this->limitedAdmin(['settings.fraud_api']), 'admin')->get($url)->assertOk()->getContent();
         $menu = $this->sidebar($html);
 
         $this->assertSectionHas($menu, 'Settings', ['Fraud API Settings']);
@@ -140,7 +141,7 @@ class AdminSidebarTest extends TestCase
 
     public function test_dashboard_quick_actions_follow_module_permissions(): void
     {
-        $this->actingAs($this->limitedAdmin(['order-list', 'product-list']), 'admin');
+        $this->actingAs($this->limitedAdmin(['orders.view', 'orders.create', 'products.view', 'inventory.view']), 'admin');
         $html = view('backEnd.admin.partials.quick-actions')->render();
 
         foreach (['admin.manual_orders.create', 'inhouse.products.index', 'admin.inventory.dashboard'] as $route) {

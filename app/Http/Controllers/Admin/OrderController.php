@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Models\Color;
@@ -128,7 +129,7 @@ class OrderController extends Controller
     public function orderQuickView($id): JsonResponse
     {
         $order = Order::with([
-            'orderdetails.product.image', 'orderdetails.vendor', 'orderdetails.image',
+            'orderdetails.product.image', 'orderdetails.image',
             'shipping', 'customer', 'payment', 'status', 'courierParcel',
         ])->find($id);
 
@@ -173,6 +174,7 @@ class OrderController extends Controller
      */
     public function order_process(Request $request)
     {
+        CustomerPhone::keepSaved($request, 'phone', Shipping::where('order_id', (int) $request->input('id'))->value('phone'));
         $validated = $request->validate([
             'id'              => 'required|integer|exists:orders,id',
             'name'            => 'required|string|max:155',
@@ -424,6 +426,7 @@ class OrderController extends Controller
 
     public function order_update(Request $request)
     {
+        CustomerPhone::keepSaved($request, 'phone', Shipping::where('order_id', (int) $request->input('order_id'))->value('phone'));
         $validated = $request->validate([
             'order_id'        => 'required|integer|exists:orders,id',
             'name'            => 'required|string|max:155',
@@ -556,14 +559,14 @@ class OrderController extends Controller
         $district = (int) ($data['district_id'] ?? 0);
         $thana = (int) ($data['thana_id'] ?? 0);
         if ($district && $thana && ($district !== (int) $shipping->district_id || $thana !== (int) ($shipping->thana_id ?? $shipping->upazila_id))) {
-            Gate::authorize('shipping-edit');
+            Gate::authorize('orders.edit_delivery');
             if (!DeliveryLocation::validateDistrictThana($district, $thana)) {
                 throw ValidationException::withMessages(['thana_id' => 'The selected Thana does not belong to this district.']);
             }
             $shipping->fill(DeliveryLocation::shippingAttributes($district, $thana));
         }
         if (array_key_exists('post_code', $data) && (string) $data['post_code'] !== (string) $shipping->post_code) {
-            Gate::authorize('shipping-edit');
+            Gate::authorize('orders.edit_delivery');
             $shipping->post_code = $data['post_code'];
         }
         $shipping->fill(['name' => $data['name'], 'phone' => $data['phone'], 'address' => $data['address']]);
@@ -602,7 +605,6 @@ class OrderController extends Controller
                 'product_id' => $line['product_id'],
                 'product_name' => $line['name'],
                 'purchase_price' => $line['purchase_price'],
-                'vendor_id' => Product::find($line['product_id'], ['id', 'vendor_id'])?->vendor_id,
             ]);
             if (!$saved || $variantChanged) {
                 $detail->fill([
@@ -827,13 +829,11 @@ class OrderController extends Controller
                     'user_id'         => $adminId,
                 ]);
 
-                $vendors = Product::whereIn('id', $cart->pluck('id'))->pluck('vendor_id', 'id');
                 foreach ($cart as $item) {
                     $discount = (float) ($item->options->product_discount ?? 0);
                     OrderDetails::create([
                         'order_id'         => $order->id,
                         'product_id'       => (int) $item->id,
-                        'vendor_id'        => $vendors[$item->id] ?? null,
                         'product_name'     => $item->name,
                         'purchase_price'   => $item->options->purchase_price,
                         'sale_price'       => (float) $item->price,

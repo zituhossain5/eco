@@ -7,6 +7,7 @@ use App\Support\ImageUpload;
 use Illuminate\Http\Request;
 use App\Models\Popup;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use Illuminate\Support\Facades\File; 
 use Toastr;
 
@@ -31,8 +32,7 @@ class PopupController extends Controller
 
             // ইমেজ আপলোড
             if ($request->hasFile('image')) {
-                $new_name = SafeUpload::move($request->file('image'), public_path('uploads/popup'), '', SafeUpload::IMAGES, 'image');
-                $popup->image = 'uploads/popup/' . $new_name;
+                $popup->image = $this->storeImage($request);
             }
 
             $popup->image_alt = $request->image_alt;
@@ -73,9 +73,7 @@ class PopupController extends Controller
 
         $previous = $popup->image;
         if ($request->hasFile('image')) {
-            $new_name = SafeUpload::move($request->file('image'), public_path('uploads/popup'), '', SafeUpload::IMAGES, 'image');
-
-            $popup->image = 'uploads/popup/' . $new_name;
+            $popup->image = $this->storeImage($request);
         }
 
         $popup->image_alt = $request->image_alt;
@@ -86,9 +84,9 @@ class PopupController extends Controller
             $popup->link = $request->link;
             $popup->status = $request->has('status') ? 1 : 0;
         $popup->save();
-        if ($previous !== $popup->image && preg_match('~^uploads/popup/[^/\\\\]+$~D', (string) $previous)
+        if ($previous !== $popup->image && preg_match('~^uploads/popup/[^/\\\\]+$~D', StoreFiles::common($previous))
             && ! Popup::where('image', $previous)->exists()) {
-            File::delete(public_path($previous));
+            StoreFiles::delete($previous);
         }
 
         if(function_exists('toastr')){
@@ -112,14 +110,19 @@ class PopupController extends Controller
     public function destroy($id)
     {
         $popup = Popup::find($id);
-        if (File::exists(public_path($popup->image))) {
-            File::delete(public_path($popup->image));
-        }
+        StoreFiles::delete($popup->image);
         $popup->delete();
         
         if(function_exists('toastr')){
             \Toastr::success('Popup Deleted');
         }
         return redirect()->back();
+    }
+
+    private function storeImage(Request $request): string
+    {
+        $folder = StoreFiles::folder('uploads/popup');
+
+        return $folder.'/'.SafeUpload::move($request->file('image'), public_path($folder), '', SafeUpload::IMAGES, 'image');
     }
 }

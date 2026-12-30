@@ -138,7 +138,7 @@ class AamarPayController extends Controller
         $tran_id = substr($tran_id, 0, 32); // Ensure max 32 chars
 
         // Base URL for callbacks – বর্তমান সাইটের URL ব্যবহার করলে APP_URL ভুল থাকলেও ক্যালব্যাক ঠিক যাবে
-        $baseUrl = rtrim(env('APP_URL') ?: request()->getSchemeAndHttpHost(), '/');
+        $baseUrl = rtrim(url('/'), '/');
 
         $successUrl = $baseUrl . '/aamarpay/success';
         $failUrl = $baseUrl . '/aamarpay/fail';

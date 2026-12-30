@@ -189,7 +189,7 @@
                 <div class="rf-card-body rf-customer-card">
                     <div class="rf-avatar">{{ mb_substr($refund->customer->name ?? 'G', 0, 1) }}</div>
                     <h5 class="fw-bold mb-1">{{ $refund->customer->name ?? 'অতিথি' }}</h5>
-                    <p class="rf-meta-sub mb-3">{{ $refund->customer->phone ?? '—' }}</p>
+                    <p class="rf-meta-sub mb-3">{{ \App\Access\CustomerPhone::show($refund->customer->phone ?? '—') }}</p>
                     <div class="text-start border-top pt-3 small text-muted">
                         @if($refund->customer->email ?? null)
                         <div class="mb-2"><i class="fas fa-envelope me-2"></i>{{ $refund->customer->email }}</div>

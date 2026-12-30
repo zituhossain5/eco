@@ -3,13 +3,14 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Platform\WebhookSecret;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
  * The customer's own link to an order. An order number can be guessed, so the page that shows
  * the name, phone and address also needs the key in the link, or the logged-in customer who
- * owns the order. The key is made from APP_KEY and the order; nothing is stored.
+ * owns the order. The key is made from APP_KEY, the store and the order; nothing is stored.
  */
 class OrderLink
 {
@@ -20,7 +21,7 @@ class OrderLink
 
     public static function key(int $orderId): string
     {
-        return substr(hash_hmac('sha256', 'order-link|'.$orderId, (string) config('app.key')), 0, 40);
+        return WebhookSecret::for('order-link|'.$orderId);
     }
 
     public static function opens(Request $request, Order $order): bool

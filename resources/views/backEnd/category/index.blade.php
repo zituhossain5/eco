@@ -160,7 +160,7 @@
                                         </a>
 
                                         {{-- Delete (শুধু category-delete পারমিশন থাকলে) --}}
-                                        @can('category-delete')
+                                        @can('categories.delete')
                                         <form method="post" action="{{route('categories.destroy')}}" class="d-inline">        
                                             @csrf
                                             <input type="hidden" value="{{$value->id}}" name="hidden_id">

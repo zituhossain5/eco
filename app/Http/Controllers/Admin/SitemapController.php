@@ -14,7 +14,7 @@ class SitemapController extends Controller
 
     public function generate(SitemapService $sitemapService)
     {
-        $result = $sitemapService->generate(base_path('sitemap.xml'));
+        $result = $sitemapService->generate();
 
         return redirect()->back()->with(
             'success',

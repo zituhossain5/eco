@@ -23,10 +23,10 @@ class PathaoWebhookController extends Controller
         private readonly OrderStatusGate $gate,
     ) {}
 
-    /** Secret to paste into the Pathao panel; derived from APP_KEY like the RedX webhook token. */
+    /** Secret to paste into the Pathao panel; derived from APP_KEY and the store like the RedX webhook token. */
     public static function secret(): string
     {
-        return substr(hash_hmac('sha256', 'pathao-webhook', (string) config('app.key')), 0, 40);
+        return \App\Platform\WebhookSecret::for('pathao-webhook');
     }
 
     public static function webhookUrl(): string
@@ -109,6 +109,6 @@ class PathaoWebhookController extends Controller
     {
         return response()
             ->json(['message' => $message], $status)
-            ->header('X-Pathao-Merchant-Webhook-Integration-Secret', (string) config('courier_tracking.pathao_integration_header'));
+            ->header('X-Pathao-Merchant-Webhook-Integration-Secret', (string) \App\Models\StoreSetting::pathaoWebhookSecret());
     }
 }

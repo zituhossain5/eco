@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\CourierDispatchService;
@@ -30,7 +31,7 @@ class CourierSendController extends Controller
                     'id'      => $order->id,
                     'invoice' => (string) $order->invoice_id,
                     'name'    => (string) optional($order->shipping)->name,
-                    'phone'   => (string) optional($order->shipping)->phone,
+                    'phone'   => (string) CustomerPhone::show(optional($order->shipping)->phone),
                     'cod'     => (float) OrderPaymentService::state($order)['due'],
                     'qty'     => max(1, (int) $order->orderdetails->sum('qty')),
                     // Only what an admin saved on the order — never calculated from products.

@@ -307,8 +307,8 @@
 
                             <div class="mb-3">
                                 <label class="form-label">API Key <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control @error('api_key') is-invalid @enderror"
-                                       name="api_key" value="{{ $steadfast->api_key }}" required autocomplete="off" />
+                                <x-admin.secret-input name="api_key" :saved="filled($steadfast?->api_key)" required
+                                       :class="'form-control'.($errors->has('api_key') ? ' is-invalid' : '')" />
                                 @error('api_key')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -316,8 +316,8 @@
 
                             <div class="mb-3">
                                 <label class="form-label">Secret Key <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control @error('secret_key') is-invalid @enderror"
-                                       name="secret_key" value="{{ $steadfast->secret_key }}" required autocomplete="off" />
+                                <x-admin.secret-input name="secret_key" :saved="filled($steadfast?->secret_key)" required
+                                       :class="'form-control'.($errors->has('secret_key') ? ' is-invalid' : '')" />
                                 @error('secret_key')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -378,9 +378,8 @@
 
                             <div class="mb-3">
                                 <label class="form-label">Client Secret <span class="text-danger">*</span></label>
-                                <input type="password" class="form-control @error('client_secret') is-invalid @enderror"
-                                       name="client_secret" value="{{ $pathao->client_secret ?? '' }}"
-                                       placeholder="••••••••" required autocomplete="new-password" />
+                                <x-admin.secret-input name="client_secret" :saved="filled($pathao?->client_secret)" placeholder="••••••••" required
+                                       :class="'form-control'.($errors->has('client_secret') ? ' is-invalid' : '')" />
                                 @error('client_secret')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -401,9 +400,8 @@
 
                             <div class="mb-3">
                                 <label class="form-label">Password <span class="text-danger">*</span></label>
-                                <input type="password" class="form-control @error('password') is-invalid @enderror"
-                                       name="password" value="{{ $pathao->password ?? '' }}"
-                                       placeholder="••••••••" required autocomplete="new-password" />
+                                <x-admin.secret-input name="password" :saved="filled($pathao?->password)" placeholder="••••••••" required
+                                       :class="'form-control'.($errors->has('password') ? ' is-invalid' : '')" />
                                 <small class="text-muted small-hint d-block mt-1">
                                     Sandbox: <code>lovePathao</code> · Production: আপনার অ্যাকাউন্ট পাসওয়ার্ড
                                 </small>
@@ -501,9 +499,8 @@
 
                             <div class="mb-3">
                                 <label class="form-label">API Access Token <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control @error('token') is-invalid @enderror"
-                                       name="token" value="{{ $redx->token ?? '' }}"
-                                       placeholder="Bearer ছাড়া শুধু টোকেন" required autocomplete="off" />
+                                <x-admin.secret-input name="token" :saved="filled($redx?->token)" placeholder="Bearer ছাড়া শুধু টোকেন" required
+                                       :class="'form-control'.($errors->has('token') ? ' is-invalid' : '')" />
                                 <small class="text-muted small-hint d-block mt-1">
                                     <strong>স্যান্ডবক্স</strong> ড্যাশবোর্ড থেকে স্যান্ডবক্স টোকেন · <strong>প্রোডাকশন</strong> থেকে লাইভ টোকেন।
                                     <span class="text-danger d-block mt-1">⚠ টোকেন নির্বাচিত পরিবেশের সাথে মিলাতে হবে।</span>

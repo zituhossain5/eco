@@ -139,7 +139,7 @@
                                 <td>
                                     <div class="d-flex flex-column">
                                         <span class="customer-name">{{ $complaint->name }}</span>
-                                        <span class="customer-phone"><i class="fe-phone me-1"></i>{{ $complaint->phone }}</span>
+                                        <span class="customer-phone"><i class="fe-phone me-1"></i>{{ \App\Access\CustomerPhone::show($complaint->phone) }}</span>
                                         @if($complaint->email)
                                             <span class="customer-phone"><i class="fe-mail me-1"></i>{{ $complaint->email }}</span>
                                         @endif

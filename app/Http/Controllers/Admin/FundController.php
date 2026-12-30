@@ -73,7 +73,6 @@ class FundController extends Controller
                     });
             })
             ->exists();
-        $isAdmin = $this->isAdmin();
         $withdrawalToken = (string) Str::uuid();
 
         return view('backEnd.fund.index', compact(
@@ -89,15 +88,12 @@ class FundController extends Controller
             'moneySnapshots',
             'moneySnapshotToken',
             'hasInitialInvestment',
-            'isAdmin',
             'withdrawalToken'
         ));
     }
 
     public function recordLiquidBalances(Request $request)
     {
-        abort_unless($this->isAdmin(), 403, 'Only Admin can record verified balances.');
-
         $validated = $request->validate([
             'idempotency_key' => 'required|uuid',
             'cash_balance' => 'required|numeric|min:0|max:9999999999.99',
@@ -312,37 +308,10 @@ class FundController extends Controller
     }
 
     /**
-     * Check if current user is Admin (Super Admin or has Admin role)
-     */
-    private function isAdmin()
-    {
-        $user = Auth::guard('admin')->user();
-        if (!$user) {
-            return false;
-        }
-
-        // Super Admin (id=1) is always admin
-        if ($user->id == 1) {
-            return true;
-        }
-
-        // Check if user has Admin role
-        $spatieRoles = $user->getRoleNames()->map(function($role) {
-            return strtolower($role);
-        })->toArray();
-
-        return in_array('admin', $spatieRoles);
-    }
-
-    /**
      * Edit Fund Transaction (Admin only)
      */
     public function edit($id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can edit fund transactions.');
-        }
-
         $transaction = FundTransaction::includedInAccounting()->findOrFail($id);
         abort_unless($transaction->isManuallyEditable(), 422, 'System-generated transactions cannot be edited. Use reconciliation for corrections.');
         return view('backEnd.fund.edit', compact('transaction'));
@@ -361,10 +330,6 @@ class FundController extends Controller
      */
     public function update(Request $request, $id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can update fund transactions.');
-        }
-
         $transaction = FundTransaction::includedInAccounting()->findOrFail($id);
         $isInvestment = in_array($transaction->source, ['investment', 'manual_add'], true);
 
@@ -478,10 +443,6 @@ class FundController extends Controller
      */
     public function destroy($id)
     {
-        if (!$this->isAdmin()) {
-            abort(403, 'Only Admin can delete fund transactions.');
-        }
-
         return DB::transaction(function () use ($id) {
             $transaction = FundTransaction::includedInAccounting()->lockForUpdate()->findOrFail($id);
             abort_unless($transaction->isManuallyEditable(), 422, 'System-generated transactions cannot be deleted. Use reconciliation for corrections.');

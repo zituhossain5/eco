@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrPlain;
 use Illuminate\Database\Eloquent\Model;
 
 class FacebookPageSetting extends Model
@@ -16,6 +17,7 @@ class FacebookPageSetting extends Model
 
     protected $casts = [
         'auto_post_new_products' => 'boolean',
+        'page_access_token' => EncryptedOrPlain::class,
     ];
 
     public static function firstOrCreate(): self

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\GeneralSetting;
 use App\Support\ImageUpload;
 use App\Support\SettingImage;
+use App\Support\StoreFiles;
 use App\Support\StorefrontColors;
 use File;
 use Illuminate\Http\Request;
@@ -20,14 +21,6 @@ use Toastr;
 class GeneralSettingController extends Controller
 {
     private const IMAGES = ['white_logo' => 'logo', 'dark_logo' => 'logo', 'footer_logo' => 'logo', 'favicon' => 'favicon', 'og_baner' => 'social'];
-
-    public function __construct()
-    {
-        $this->middleware('permission:setting-list|setting-create|setting-edit|setting-delete', ['only' => ['index', 'store']]);
-        $this->middleware('permission:setting-create', ['only' => ['create', 'store']]);
-        $this->middleware('permission:setting-edit', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:setting-delete', ['only' => ['destroy']]);
-    }
 
     public function index(Request $request)
     {
@@ -60,16 +53,9 @@ class GeneralSettingController extends Controller
 
         $input = $request->except(['_token', 'id', ...array_keys(self::IMAGES)]);
 
-        $input['vendor_enabled'] = 0;
-        $input['reseller_enabled'] = 0;
         $input['checkout_otp_enabled'] = $request->has('checkout_otp_enabled') ? 1 : 0;
 
         $this->saveSettings($request, $input);
-
-        // APP_NAME sync
-        if (! empty($input['name'])) {
-            $this->updateEnvAppName($input['name']);
-        }
 
         Toastr::success('Success', 'Data insert successfully');
 
@@ -95,18 +81,11 @@ class GeneralSettingController extends Controller
         $input = $request->except(['_token', 'id', ...array_keys(self::IMAGES)]);
         $input['status'] = 1;
 
-        $input['vendor_enabled'] = 0;
-        $input['reseller_enabled'] = 0;
         $input['checkout_otp_enabled'] = $request->has('checkout_otp_enabled') ? 1 : 0;
         $input['receipt_dense_after'] = (int) ($request->input('receipt_dense_after') ?: 12);
         $input['receipt_comma_list'] = $request->has('receipt_comma_list') ? 1 : 0;
 
         $update_data = $this->saveSettings($request, $input, (int) $request->id);
-
-        // APP_NAME sync: site title পরিবর্তন হলে .env আপডেট করো
-        if ($update_data->wasChanged('name')) {
-            $this->updateEnvAppName($input['name']);
-        }
 
         Toastr::success('Settings updated successfully!', 'Success');
 
@@ -136,7 +115,6 @@ class GeneralSettingController extends Controller
     public function destroy(Request $request)
     {
         $delete_data = GeneralSetting::find($request->hidden_id);
-        File::delete($delete_data->image);
         $delete_data->delete();
         Toastr::success('Success', 'Data delete successfully');
 
@@ -214,9 +192,7 @@ class GeneralSettingController extends Controller
                 return $settings;
             });
         } catch (\Throwable $exception) {
-            foreach ($staged as $reference) {
-                File::delete(public_path(SettingImage::DIRECTORY.'/'.basename($reference)));
-            }
+            StoreFiles::delete(...array_values($staged));
             throw $exception;
         }
     }
@@ -235,7 +211,7 @@ class GeneralSettingController extends Controller
                 }
             }
         }
-        File::delete(public_path(SettingImage::DIRECTORY.'/'.$name));
+        StoreFiles::delete(StoreFiles::folder(SettingImage::DIRECTORY).'/'.$name);
     }
 
     private function storeSettingImage(
@@ -245,7 +221,8 @@ class GeneralSettingController extends Controller
         ?int $width = null,
         ?int $height = null
     ): string {
-        $directory = public_path('uploads/settings');
+        $folder = StoreFiles::folder(SettingImage::DIRECTORY);
+        $directory = public_path($folder);
 
         try {
             if (! File::isDirectory($directory)) {
@@ -290,35 +267,6 @@ class GeneralSettingController extends Controller
             ]);
         }
 
-        return 'public/uploads/settings/'.$filename;
-    }
-
-    private function updateEnvAppName(string $name): void
-    {
-        $envPath = base_path('.env');
-        if (! is_file($envPath) || ! is_writable($envPath)) {
-            return;
-        }
-
-        $content = file_get_contents($envPath);
-        $escapedName = str_contains($name, ' ') ? '"'.addslashes($name).'"' : $name;
-
-        if (preg_match('/^APP_NAME=.*/m', $content)) {
-            $content = preg_replace('/^APP_NAME=.*/m', 'APP_NAME='.$escapedName, $content);
-        } else {
-            $content .= "\nAPP_NAME=".$escapedName;
-        }
-
-        file_put_contents($envPath, $content);
-
-        // OPcache & config cache clear
-        if (function_exists('opcache_reset')) {
-            opcache_reset();
-        }
-        try {
-            \Artisan::call('config:clear');
-        } catch (\Throwable $e) {
-            // silent
-        }
+        return 'public/'.$folder.'/'.$filename;
     }
 }

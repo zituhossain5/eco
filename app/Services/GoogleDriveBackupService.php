@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\GoogleDriveBackupConnection;
+use App\Platform\BackupTarget;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -157,8 +158,12 @@ class GoogleDriveBackupService
         return ['id' => $id, 'size' => $size, 'created_at' => (string) ($verified['createdTime'] ?? '')];
     }
 
-    /** Delete only marked Bilai Ghor database backups older than the configured period. */
-    public function pruneOldBackups(int $days, ?string $excludeId = null): int
+    /**
+     * Delete only marked database backups older than the configured period.
+     *
+     * @param  list<string>  $names  the start of the file names: other databases keep their files
+     */
+    public function pruneOldBackups(int $days, ?string $excludeId = null, array $names = [BackupTarget::OLD_NAME]): int
     {
         $folder = $this->folderId();
         $cutoff = now()->subDays(max(1, $days));
@@ -178,9 +183,9 @@ class GoogleDriveBackupService
             if (! $response->successful()) $this->failForResponse($response->status(), $response->json());
 
             foreach ($response->json('files', []) as $file) {
-                if (! $this->isOurOldBackup($file, $folder, $cutoff, $excludeId)) continue;
+                if (! $this->isOurOldBackup($file, $folder, $cutoff, $excludeId, $names)) continue;
                 $fresh = $this->metadata($file['id']);
-                if (! $this->isOurOldBackup($fresh, $folder, $cutoff, $excludeId)) continue;
+                if (! $this->isOurOldBackup($fresh, $folder, $cutoff, $excludeId, $names)) continue;
 
                 $delete = Http::withToken($this->token())->timeout(30)
                     ->delete(self::FILES_URL.'/'.$file['id'].'?supportsAllDrives=true');
@@ -193,7 +198,7 @@ class GoogleDriveBackupService
         return $deleted;
     }
 
-    private function isOurOldBackup(array $file, string $folder, Carbon $cutoff, ?string $excludeId): bool
+    private function isOurOldBackup(array $file, string $folder, Carbon $cutoff, ?string $excludeId, array $names): bool
     {
         $id = $file['id'] ?? null;
         $name = $file['name'] ?? null;
@@ -201,7 +206,7 @@ class GoogleDriveBackupService
         return is_string($id) && preg_match('/^[A-Za-z0-9_-]+$/', $id)
             && $id !== $excludeId
             && is_string($name)
-            && preg_match('/^bilaighor-db-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.sql\.gz(?:\.enc)?$/', $name)
+            && preg_match('/^(?:'.implode('|', array_map('preg_quote', $names)).')-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.sql\.gz(?:\.enc)?$/', $name)
             && ($file['appProperties']['bilaighor_backup'] ?? null) === 'database'
             && in_array($folder, $file['parents'] ?? [], true)
             && ($file['trashed'] ?? true) === false

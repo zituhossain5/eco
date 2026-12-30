@@ -1,7 +1,13 @@
 @php
     $selectedCustomerId = old('customer_id', $isEdit ? $order->customer_id : null);
     $customerName = old('customer_name', $isEdit ? $order->manual_customer_name : '');
+    $savedPhone = $isEdit ? $order->manual_customer_phone : $selectedCustomer?->phone;
+    $phoneHidden = ! \App\Access\CustomerPhone::visible();
     $customerPhone = old('customer_phone', $isEdit ? $order->manual_customer_phone : '');
+    // The saved number is hidden from staff who may not see it, also after a failed save.
+    if ($phoneHidden && filled($savedPhone) && ($isEdit || $customerPhone === $savedPhone)) {
+        $customerPhone = \App\Access\CustomerPhone::mask($savedPhone);
+    }
     $customerEmail = old('customer_email', $isEdit ? $order->manual_customer_email : '');
     $customerAddress = old('customer_address', $isEdit ? $order->manual_customer_address : '');
     $paymentMethod = old('payment_method', $isEdit ? ($paymentState['method'] ?? $order->payment_method) : 'cash');
@@ -16,6 +22,11 @@
     $parcelWeight = old('parcel_weight_kg', $isEdit && $order->parcel_weight_kg !== null
         ? \App\Services\CourierDispatchService::formatWeight((float) $order->parcel_weight_kg) : '');
     $showWeight = \App\Services\CourierDispatchService::hasWeightColumn();
+    // Same rules as ManualOrderController::keepWhatNeedsAnotherPermission(); a disabled fieldset also stops the area script from unlocking its list.
+    $staff = auth('admin')->user();
+    $statusLocked = $isEdit && ! $staff->can('orders.change_status');
+    $paymentLocked = $isEdit && ! $staff->can('orders.edit_payment');
+    $areaLocked = $isEdit && ! $staff->can('orders.edit_delivery') && $order->shipping?->district_id && $order->shipping?->thana_id;
 @endphp
 
 @if(isset($errors) && $errors->any())
@@ -50,7 +61,7 @@
                                         $selectedPlace = collect([optional($selectedCustomer->district)->name, optional($selectedCustomer->thana)->name_bn ?: optional($selectedCustomer->thana)->name])->filter()->implode(' / ');
                                     @endphp
                                     <option value="{{ $selectedCustomer->id }}" selected data-manual="{{ $selectedCustomer->isManual() ? 1 : 0 }}">
-                                        {{ collect([$selectedCustomer->name ?: 'Unnamed', $selectedCustomer->phone, $selectedPlace])->filter()->implode(' — ') }}
+                                        {{ collect([$selectedCustomer->name ?: 'Unnamed', \App\Access\CustomerPhone::show($selectedCustomer->phone), $selectedPlace])->filter()->implode(' — ') }}
                                     </option>
                                 @endif
                             </select>
@@ -90,7 +101,7 @@
                         <div class="col-md-6">
                             <label for="customer_phone">Mobile Number *</label>
                             <div class="mo-phone-wrap">
-                                <input type="text" name="customer_phone" id="customer_phone" value="{{ $customerPhone }}" class="form-control" required
+                                <input type="text" name="customer_phone" id="customer_phone" value="{{ $customerPhone }}" class="form-control" required @readonly($isEdit && $phoneHidden && filled($savedPhone))
                                        autocomplete="off" inputmode="tel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="phone-suggest">
                                 <ul id="phone-suggest" class="mo-suggest" role="listbox" hidden></ul>
                             </div>
@@ -102,7 +113,7 @@
                         </div>
                         <div class="col-md-6">
                             <label>Payment Method *</label>
-                            <select name="payment_method" class="form-select" required>
+                            <select name="payment_method" class="form-select" required @if($paymentLocked) disabled data-locked="payment" @endif>
                                 @foreach($methods as $method)
                                     <option value="{{ $method }}" @selected($paymentMethod === $method)>{{ ucwords(str_replace('_', ' ', $method)) }}</option>
                                 @endforeach
@@ -112,6 +123,7 @@
                             <label>Delivery Address *</label>
                             <textarea name="customer_address" id="customer_address" class="form-control" rows="2" required>{{ $customerAddress }}</textarea>
                         </div>
+                        <fieldset style="display: contents" @if($areaLocked) disabled data-locked="area" @endif>
                         <div class="col-md-4">
                             <label>District *</label>
                             <select name="district_id" id="manual_district" class="form-select" required>
@@ -131,9 +143,10 @@
                             <label>Post Code</label>
                             <input type="text" name="post_code" id="manual_post_code" value="{{ $postCode }}" maxlength="20" class="form-control">
                         </div>
+                        </fieldset>
                         <div class="col-md-6">
                             <label>Transaction ID / Reference</label>
-                            <input type="text" name="transaction_id" value="{{ $transactionId }}" maxlength="100" class="form-control">
+                            <input type="text" name="transaction_id" value="{{ $transactionId }}" maxlength="100" class="form-control" @disabled($paymentLocked)>
                         </div>
                         <div class="col-md-6">
                             <label>Notes</label>
@@ -156,7 +169,7 @@
                         @if($isEdit)
                             <div class="col-md-6">
                                 <label>Order Status *</label>
-                                <select name="order_status" class="form-select" required>
+                                <select name="order_status" class="form-select" required @if($statusLocked) disabled data-locked="status" @endif>
                                     @foreach($statuses as $status)
                                         <option value="{{ $status->id }}" @selected((int) old('order_status', $order->order_status) === (int) $status->id)>{{ $status->name }}</option>
                                     @endforeach
@@ -208,7 +221,7 @@
                 </div>
                 <div class="mb-3">
                     <label>Paid Amount</label>
-                    <input type="number" step="0.01" min="0" name="paid_amount" id="paid_amount" value="{{ $paidAmount }}" class="form-control calc-input" @readonly($freeOrder)>
+                    <input type="number" step="0.01" min="0" name="paid_amount" id="paid_amount" value="{{ $paidAmount }}" class="form-control calc-input" @readonly($freeOrder || $paymentLocked)>
                     <div class="invalid-feedback">Paid amount cannot exceed the grand total.</div>
                     <small id="mo-free-payment-help" class="text-muted d-block mt-1" @unless($freeOrder) hidden @endunless>No customer payment is expected for this giveaway or replacement. Product cost is handled separately in accounting.</small>
                 </div>

@@ -135,9 +135,9 @@
                                 id="access_token"
                                 name="access_token"
                                 rows="3"
-                                placeholder="Paste your long-lived access token here"
-                                required
-                            >{{ old('access_token', $setting->access_token ?? '') }}</textarea>
+                                placeholder="{{ filled($setting?->access_token) ? \App\Support\SecretInput::PLACEHOLDER : 'Paste your long-lived access token here' }}"
+                                @unless(filled($setting?->access_token)) required @endunless
+                            ></textarea>
                             <small class="small-help">
                                 Facebook Developer Tools থেকে generated CAPI এর long-lived access token এখানে রাখবেন।
                             </small>

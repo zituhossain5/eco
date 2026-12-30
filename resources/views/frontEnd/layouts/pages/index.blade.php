@@ -2,10 +2,10 @@
 
 @php
     $siteName = filled(optional($generalsetting)->name) ? $generalsetting->name : config('app.name');
-    $homeTitle = filled($seo->meta_title ?? null) ? trim($seo->meta_title) : $siteName . ' | Cat Food, Litter & Accessories in Bangladesh';
+    $homeTitle = filled($seo->meta_title ?? null) ? trim($seo->meta_title) : $siteName . ' | Online Shopping in Bangladesh';
     $homeDescription = filled($seo->meta_description ?? null)
         ? trim($seo->meta_description)
-        : 'Buy cat food, cat litter, accessories and care products online in Bangladesh from ' . $siteName . '.';
+        : 'Shop online from ' . $siteName . ', with delivery all over Bangladesh.';
     $homeUrl = rtrim(route('home'), '/') . '/';
 
     // Phone as +880 international format, from the contact settings; left out when none is set.
@@ -598,58 +598,6 @@
 </section>
 @endif
 
-{{-- HOW IS YOUR CAT DOING SECTION --}}
-<!-- <section class="bilai-cat-situation-section">
-    <div class="container">
-        <div class="bilai-cat-situation-header">
-            <h2 class="bilai-deal-title">How is Your Cat Doing?</h2>
-            <p class="bilai-cat-situation-subtitle">Tell us your cat's situation, we will find you the right product.</p>
-        </div>
-        <div class="bilai-cat-situation-grid">
-            <a href="{{ route('kitten.packs') }}" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon1.svg') }}" alt="New Kitten" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">I Just Got New Kitten</h3>
-                    <p class="bilai-situation-desc">Bringing home a new kitten? You'll get a starter kit, food, and litter box — all in one package.</p>
-                    <span class="bilai-situation-btn">View Starter Kit &rarr;</span>
-                </div>
-            </a>
-            <a href="#" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon2.svg') }}" alt="Cat Not Eating" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">My Cat is Not Eating</h3>
-                    <p class="bilai-situation-desc">Is your cat not eating? Check out wet food and appetite-boosting treats.</p>
-                    <span class="bilai-situation-btn">Find the Solution &rarr;</span>
-                </div>
-            </a> -->
-            <!-- <a href="#" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon3.svg') }}" alt="Bored Cat" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">My Bilai is Getting Bored</h3>
-                    <p class="bilai-situation-desc">Does you bilai stay alone and do nothing? Check out interactive toys and enrichment packs.</p>
-                    <span class="bilai-situation-btn">See Toys &rarr;</span>
-                </div>
-            </a>
-            <a href="#" class="bilai-situation-card">
-                <div class="bilai-situation-icon">
-                    <img src="{{ asset('public/frontEnd/images/catDoingIcon4.svg') }}" alt="Grooming" width="56" height="56" loading="lazy">
-                </div>
-                <div class="bilai-situation-body">
-                    <h3 class="bilai-situation-title">I Want to Keep the House Clean</h3>
-                    <p class="bilai-situation-desc">Grooming brushes, shampoo, everything you need to keep your bilai clean.</p>
-                    <span class="bilai-situation-btn">See Grooming Kits &rarr;</span>
-                </div>
-            </a> -->
-        </div>
-    </div>
-</section>
-
 {{-- CATEGORY WISE HOME PRODUCTS --}}
 @if($homeproducts && $homeproducts->count() > 0)
     @foreach ($homeproducts as $homecat)
@@ -750,7 +698,8 @@
     @endforeach
 @endif
 
-{{-- WHY CHOOSE BILAI GHOR SECTION --}}
+{{-- WHY CHOOSE ECO EARTH BD: its own texts and photos, so not shown in other stores --}}
+@if(\App\Platform\Platform::isOriginalStore())
 <section class="bilai-why-section">
     <div class="container">
         <div class="bilai-why-card" style="background-image: url('{{ asset('public/frontEnd/images/sliderContent.png') }}');">
@@ -801,11 +750,9 @@
             <x-picture src="public/frontEnd/images/bottomBanner1.jpeg" alt="" width="700" height="463" decoding="async" loading="lazy" />
             <x-picture src="public/frontEnd/images/bottomBanner2.jpeg" alt="" width="700" height="463" decoding="async" loading="lazy" />
         </div>
-        <!-- <div class="bilai-why-cta">
-            <a href="#" class="bilai-why-btn">Visit Our Bilai Para &rarr;</a>
-        </div> -->
     </div>
 </section>
+@endif
 
 {{-- HOMEPAGE ADS 2 --}}
 <section class="bilai-home-banner">
@@ -1100,242 +1047,6 @@
 
 .read-more-link:hover {
     text-decoration: underline;
-}
-
-/* ===== VENDOR SHOPS SECTION ===== */
-.vendor-shops-section {
-    background: var(--spice-surface);
-}
-
-.vendor-shop-item {
-    display: block;
-    position: relative;
-    background: var(--spice-surface);
-    border-radius: 10px;
-    overflow: hidden;
-    text-decoration: none;
-    border: 1px solid #eaeaea;
-    transition: all 0.3s ease;
-    height: 100%;
-}
-
-.vendor-shop-item:hover {
-    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-    transform: translateY(-4px);
-    text-decoration: none;
-}
-
-/* Background Banner */
-.shop-banner-bg {
-    position: relative;
-    width: 100%;
-    height: 100px;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-}
-
-/* Shop Content Wrapper */
-.shop-content-wrapper {
-    position: relative;
-    padding: 15px;
-    text-align: center;
-    padding-top: 50px;
-}
-
-/* Logo Container */
-.shop-logo-container {
-    position: relative;
-    margin-top: -50px;
-    margin-bottom: 12px;
-    display: flex;
-    justify-content: center;
-}
-
-.shop-logo-circle {
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    background: var(--spice-surface);
-    border: 4px solid #ffffff;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    position: relative;
-}
-
-.shop-logo-circle img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.shop-logo-initial {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 32px;
-    font-weight: bold;
-    color: #fff;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-/* Verified Badge */
-.shop-verified-badge {
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    width: 24px;
-    height: 24px;
-    background: #0d6efd;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 3px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-}
-
-.shop-verified-badge i {
-    color: #ffffff;
-    font-size: 12px;
-}
-
-/* Shop Details */
-.shop-details {
-    margin-bottom: 12px;
-}
-
-.shop-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: #222;
-    margin: 0 0 4px 0;
-    line-height: 1.3;
-}
-
-.shop-type {
-    font-size: 11px;
-    color: #666;
-    margin: 0 0 8px 0;
-}
-
-.shop-rating-stars {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    margin-bottom: 0;
-}
-
-.shop-rating-stars i {
-    font-size: 11px;
-    color: #ffc107;
-}
-
-.shop-rating-stars .far.fa-star {
-    color: #ddd;
-}
-
-.shop-review-text {
-    font-size: 10px;
-    color: #777;
-    margin-left: 4px;
-}
-
-/* Visit Store Button */
-.shop-visit-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    padding: 8px 12px;
-    background: #f0f0f0;
-    border-radius: 20px;
-    color: #333;
-    font-size: 12px;
-    font-weight: 600;
-    transition: all 0.3s ease;
-    margin-top: 8px;
-}
-
-.vendor-shop-item:hover .shop-visit-btn {
-    background: #0d6efd;
-    color: #ffffff;
-}
-
-.visit-btn-icon {
-    width: 24px;
-    height: 24px;
-    background: var(--spice-surface);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.3s ease;
-}
-
-.visit-btn-icon i {
-    font-size: 10px;
-    color: #333;
-    transition: all 0.3s ease;
-}
-
-.vendor-shop-item:hover .visit-btn-icon {
-    background: rgba(255,255,255,0.2);
-}
-
-.vendor-shop-item:hover .visit-btn-icon i {
-    color: #ffffff;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-    .shop-banner-bg {
-        height: 80px;
-    }
-    
-    .shop-logo-circle {
-        width: 70px;
-        height: 70px;
-    }
-    
-    .shop-content-wrapper {
-        padding-top: 40px;
-    }
-    
-    .shop-title {
-        font-size: 14px;
-    }
-    
-    .shop-type {
-        font-size: 10px;
-    }
-}
-
-@media (max-width: 576px) {
-    .shop-banner-bg {
-        height: 70px;
-    }
-    
-    .shop-logo-circle {
-        width: 60px;
-        height: 60px;
-    }
-    
-    .shop-content-wrapper {
-        padding: 12px;
-        padding-top: 35px;
-    }
-    
-    .shop-logo-initial {
-        font-size: 28px;
-    }
 }
 </style>
 

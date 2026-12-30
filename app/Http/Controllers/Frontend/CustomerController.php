@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Brian2694\Toastr\Facades\Toastr;
 use Intervention\Image\Facades\Image;
 use App\Models\Customer;
+use App\Models\User;
+use App\Platform\Activity;
 use App\Models\District;
 use App\Models\Order;
 use App\Models\OrderDetails;
@@ -21,6 +23,7 @@ use App\Models\DeliveryDivision;
 use App\Support\DeliveryLocation;
 use App\Support\OrderLink;
 use App\Support\SafeUpload;
+use App\Support\StoreFiles;
 use App\Models\SmsGateway;
 use App\Helpers\SmsHelper;
 use App\Models\Contact;
@@ -84,8 +87,9 @@ class CustomerController extends Controller
         $review->status     = 'pending';
 
         if ($request->hasFile('image')) {
-            $name = SafeUpload::move($request->file('image'), public_path('review_images'), 'review_', ['jpg', 'png', 'webp'], 'image');
-            $review->image = 'public/review_images/' . $name;
+            $folder = StoreFiles::folder('review_images');
+            $name = SafeUpload::move($request->file('image'), public_path($folder), 'review_', ['jpg', 'png', 'webp'], 'image');
+            $review->image = 'public/' . $folder . '/' . $name;
         }
 
         $review->save();
@@ -121,39 +125,10 @@ class CustomerController extends Controller
         $password = $request->input('password');
         $remember = $request->boolean('remember');
 
-        // Check if login is phone number and if it belongs to a vendor or reseller
-        $isVendorPhone = false;
-        $isResellerPhone = false;
-        $vendor = null;
-        $resellerUser = null;
+        $adminCredentials = null;
 
         if (preg_match('/^[0-9+]+$/', $login)) {
-            // Check if it's a vendor phone
-            $vendor = \App\Models\Vendor::where('phone', $login)->first();
-            if ($vendor) {
-                $isVendorPhone = true;
-            }
-
-            // Check if it's a reseller phone (via customer record email matching)
-            $customer = Customer::registered()->where('phone', $login)->first();
-            if ($customer && $customer->email) {
-                $resellerUser = \App\Models\User::where('email', $customer->email)
-                    ->where(function($query) {
-                        $query->where('role', 'reseller')
-                              ->orWhereHas('roles', function($q) {
-                                  $q->where('name', 'reseller');
-                              });
-                    })
-                    ->first();
-                if ($resellerUser) {
-                    $isResellerPhone = true;
-                }
-            }
-        }
-
-        // 1) Try customer (phone-based) - only if not a vendor or reseller phone
-        // Also check if customer exists with this phone number
-        if (!$isVendorPhone && !$isResellerPhone && preg_match('/^[0-9+]+$/', $login)) {
+            // 1) Customer by phone
             $customerExists = Customer::registered()->where('phone', $login)->exists();
             if ($customerExists && Auth::guard('customer')->attempt(['phone' => $login, 'password' => $password], $remember)) {
                 Toastr::success('You are login successfully', 'success!');
@@ -162,103 +137,40 @@ class CustomerController extends Controller
                 }
                 return redirect()->intended('customer/account');
             }
-        }
-
-        // If reseller phone, use admin guard with reseller email
-        if ($isResellerPhone && $resellerUser) {
-            $adminCredentials = ['email' => $resellerUser->email, 'password' => $password];
-        }
-
-        // 2) Try vendor/admin/reseller via admin guard (email mapped from vendor/reseller phone or direct email)
-        if (!isset($adminCredentials)) {
-            $adminCredentials = null;
-        }
-
-        // If login looks like a phone number, map to vendor email (if not already set for reseller)
-        if (!isset($adminCredentials) && preg_match('/^[0-9+]+$/', $login)) {
-            // Re-check vendor if not already checked
-            if (!$vendor) {
-                $vendor = \App\Models\Vendor::where('phone', $login)->first();
-            }
-            if ($vendor) {
-                $adminCredentials = ['email' => $vendor->email, 'password' => $password];
-            }
         } elseif (filter_var($login, FILTER_VALIDATE_EMAIL)) {
-            // Email input - check if it's a reseller email first
-            $resellerUser = \App\Models\User::where('email', $login)
-                ->where(function($query) {
-                    $query->where('role', 'reseller')
-                          ->orWhereHas('roles', function($q) {
-                              $q->where('name', 'reseller');
-                          });
-                })
-                ->first();
-
-            if ($resellerUser) {
-                // It's a reseller email, use admin guard
-                $adminCredentials = ['email' => $login, 'password' => $password];
-            } else {
-                // Check if it's a vendor email
-                $vendor = \App\Models\Vendor::where('email', $login)->first();
-                if ($vendor) {
-                    // It's a vendor email, use admin guard
-                    $adminCredentials = ['email' => $login, 'password' => $password];
-                } else {
-                    // Check if it's a customer email (but not a reseller)
-                    $customerExists = Customer::registered()->where('email', $login)->exists();
-                    // Also check if this customer email is not linked to a reseller
-                    $isResellerCustomer = \App\Models\User::where('email', $login)
-                        ->where(function($query) {
-                            $query->where('role', 'reseller')
-                                  ->orWhereHas('roles', function($q) {
-                                      $q->where('name', 'reseller');
-                                  });
-                        })
-                        ->exists();
-
-                    if ($customerExists && !$isResellerCustomer && Auth::guard('customer')->attempt(['email' => $login, 'password' => $password], $remember)) {
-                        Toastr::success('You are login successfully', 'success!');
-                        if (Cart::instance('shopping')->count() > 0) {
-                            return redirect()->route('customer.checkout');
-                        }
-                        return redirect()->intended('customer/account');
-                    }
-                    // Try admin/user email
-                    $adminCredentials = ['email' => $login, 'password' => $password];
+            // 2) Customer by email
+            $customerExists = Customer::registered()->where('email', $login)->exists();
+            if ($customerExists && Auth::guard('customer')->attempt(['email' => $login, 'password' => $password], $remember)) {
+                Toastr::success('You are login successfully', 'success!');
+                if (Cart::instance('shopping')->count() > 0) {
+                    return redirect()->route('customer.checkout');
                 }
+                return redirect()->intended('customer/account');
             }
+            // 3) Admin by email
+            $adminCredentials = ['email' => $login, 'password' => $password];
         }
 
         if ($adminCredentials && Auth::guard('admin')->attempt($adminCredentials)) {
             $user = Auth::guard('admin')->user();
 
-            // Check if user has reseller role, redirect to reseller dashboard
-            // Check both Spatie role and direct role column
-            $isReseller = $user->hasRole('reseller') ||
-                          (isset($user->role) && strtolower($user->role) === 'reseller') ||
-                          $user->getRoleNames()->contains('reseller');
-
-            if ($isReseller) {
-                Toastr::success('You are login successfully', 'success!');
-                return redirect()->route('reseller.dashboard');
-            }
-
-            if ($user->hasRole('vendor')) {
-                Toastr::success('You are login successfully', 'success!');
-                return redirect()->route('vendor.dashboard');
-            }
             if ($user->hasRole('admin')) {
+                app(Activity::class)->inStore('staff.login', $user->email);
                 Toastr::success('You are login successfully', 'success!');
                 return redirect()->route('admin.dashboard');
             }
 
-            // Unknown role -> logout and show error
+            // Any other role (old vendor/reseller accounts included) -> logout and show error
             Auth::guard('admin')->logout();
+            app(Activity::class)->inStore('staff.login_failed', $user->email);
             Toastr::error('Role not allowed for this login path', 'Error');
             return redirect()->back();
         }
 
-        // Failed
+        // Failed. A customer's own mistake is not for the staff log.
+        if ($adminCredentials && User::where('email', $login)->exists()) {
+            app(Activity::class)->inStore('staff.login_failed', $login);
+        }
         Toastr::error('Opps! your credentials are wrong', 'Error');
         return redirect()->back()->withInput($request->only('login'));
     }
@@ -270,224 +182,35 @@ class CustomerController extends Controller
 
     public function store(Request $request)
     {
-        $isReseller = $request->has('is_reseller') && $request->is_reseller == '1';
-        $isSeller = $request->has('is_seller') && $request->is_seller == '1';
+        // Customer registration
+        $this->validate($request, [
+            'name'     => 'required',
+            'phone'    => 'required|unique:customers,phone,NULL,id,source,registered',
+            'password' => 'required|min:6'
+        ]);
 
-        if ($isReseller) {
-            // Reseller registration — ডকিমেন্ট ড্যাশবোর্ডের ভেরিফিকেশন পেজে (Reseller\\VerificationController)
-            $request->validate([
-                'name'               => 'required|string|max:255',
-                'phone'              => 'required|string|max:55|unique:customers,phone,NULL,id,source,registered',
-                'email'              => 'required|email|unique:users,email|unique:customers,email,NULL,id,source,registered',
-                'reseller_shop_name' => 'required|string|max:255',
-                'password'           => 'required|confirmed|min:6',
-                'voter_id_front'     => 'nullable|image|mimes:jpeg,jpg,png,webp|max:102400',
-                'voter_id_back'      => 'nullable|image|mimes:jpeg,jpg,png,webp|max:102400',
-                'self_image'         => 'nullable|image|mimes:jpeg,jpg,png,webp|max:102400',
-            ]);
+        $last_id = Customer::orderBy('id', 'desc')->first();
+        $last_id = $last_id?$last_id->id+1:1;
 
-            // Upload verification documents
-            $voterFrontPath = null;
-            $voterBackPath = null;
-            $selfImagePath = null;
+        $store = new Customer();
+        $store->name = $request->name;
+        $store->slug = strtolower(Str::slug($request->name.'-'.$last_id));
+        $store->phone = $request->phone;
+        $store->email = $request->email ?? null;
+        $store->password = bcrypt($request->password);
+        $store->verify = 1;
+        $store->status = 'active';
+        $store->save();
 
-            if ($request->hasFile('voter_id_front')) {
-                $frontImage = $request->file('voter_id_front');
-                $frontName = time() . '-voter-front-' . uniqid() . '.webp';
-                $frontPath = 'public/uploads/reseller/verification/';
+        // Assign customer role
+        $customerRole = \Spatie\Permission\Models\Role::firstOrCreate(
+            ['name' => 'customer', 'guard_name' => 'customer'],
+            ['name' => 'customer', 'guard_name' => 'customer']
+        );
+        $store->assignRole($customerRole);
 
-                if (!File::exists($frontPath)) {
-                    File::makeDirectory($frontPath, 0755, true);
-                }
-
-                $img = Image::make($frontImage->getRealPath());
-                $img->encode('webp', 90);
-                $img->resize(800, 800, function ($constraint) {
-                    $constraint->aspectRatio();
-                    $constraint->upsize();
-                });
-                $img->save($frontPath . $frontName);
-                $voterFrontPath = $frontPath . $frontName;
-            }
-
-            if ($request->hasFile('voter_id_back')) {
-                $backImage = $request->file('voter_id_back');
-                $backName = time() . '-voter-back-' . uniqid() . '.webp';
-                $backPath = 'public/uploads/reseller/verification/';
-
-                if (!File::exists($backPath)) {
-                    File::makeDirectory($backPath, 0755, true);
-                }
-
-                $img = Image::make($backImage->getRealPath());
-                $img->encode('webp', 90);
-                $img->resize(800, 800, function ($constraint) {
-                    $constraint->aspectRatio();
-                    $constraint->upsize();
-                });
-                $img->save($backPath . $backName);
-                $voterBackPath = $backPath . $backName;
-            }
-
-            if ($request->hasFile('self_image')) {
-                $selfImage = $request->file('self_image');
-                $selfName = time() . '-self-' . uniqid() . '.webp';
-                $selfPath = 'public/uploads/reseller/verification/';
-
-                if (!File::exists($selfPath)) {
-                    File::makeDirectory($selfPath, 0755, true);
-                }
-
-                $img = Image::make($selfImage->getRealPath());
-                $img->encode('webp', 90);
-                $img->resize(600, 600, function ($constraint) {
-                    $constraint->aspectRatio();
-                    $constraint->upsize();
-                });
-                $img->save($selfPath . $selfName);
-                $selfImagePath = $selfPath . $selfName;
-            }
-
-            // Create user account with reseller role
-            $user = \App\Models\User::create([
-                'name'                  => $request->name,
-                'email'                 => $request->email,
-                'password'              => HashFacade::make($request->password),
-                'status'                => 1,
-                'role'                  => 'reseller',
-                'shop_name'             => $request->reseller_shop_name,
-                'verification_status'   => 'pending',
-                'voter_id_front'        => $voterFrontPath,
-                'voter_id_back'         => $voterBackPath,
-                'self_image'            => $selfImagePath,
-            ]);
-
-            // Ensure reseller role exists and assign (using admin guard like vendors)
-            $role = \Spatie\Permission\Models\Role::firstOrCreate(
-                ['name' => 'reseller', 'guard_name' => 'admin'],
-                ['name' => 'reseller', 'guard_name' => 'admin']
-            );
-            $user->assignRole($role);
-
-            // Clear role cache to ensure role is immediately available
-            app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-
-            // Also create customer record for phone-based login
-            $last_id = Customer::orderBy('id', 'desc')->first();
-            $last_id = $last_id?$last_id->id+1:1;
-
-            $customer = new Customer();
-            $customer->name = $request->name;
-            $customer->slug = strtolower(Str::slug($request->name.'-'.$last_id));
-            $customer->phone = $request->phone;
-            $customer->email = $request->email;
-            $customer->password = bcrypt($request->password);
-            $customer->verify = 1;
-            $customer->status = 'active';
-            $customer->save();
-
-            // Assign customer role to customer record
-            $customerRole = \Spatie\Permission\Models\Role::firstOrCreate(
-                ['name' => 'customer', 'guard_name' => 'customer'],
-                ['name' => 'customer', 'guard_name' => 'customer']
-            );
-            $customer->assignRole($customerRole);
-
-            // Auto login reseller after registration
-            Auth::guard('admin')->login($user);
-
-            Toastr::success('রিসেলার একাউন্ট তৈরি হয়েছে। ড্যাশবোর্ডের ভেরিফিকেশন পেজ থেকে এনআইডি ও ছবি আপলোড করে সম্পন্ন করুন।', 'Success');
-            return redirect()->route('reseller.dashboard');
-        } elseif ($isSeller) {
-            // Vendor registration
-            $request->validate([
-                'name'                  => 'required|string|max:255',
-                'phone'                 => 'required|string|max:55|unique:vendors,phone|unique:customers,phone',
-                'email'                 => 'required|email|unique:users,email|unique:vendors,email|unique:customers,email',
-                'shop_name'             => 'required|string|max:255',
-                'slug'                  => 'required|string|max:255|unique:vendors,slug',
-                'password'              => 'required|confirmed|min:6',
-                'address'               => 'nullable|string',
-                'logo'                  => 'nullable|image|max:2048',
-                'banner'                => 'nullable|image|max:3072',
-            ]);
-
-            // Upload files if provided
-            $logoPath = null;
-            if ($request->hasFile('logo')) {
-                $logoPath = $request->file('logo')->store('uploads/vendor/logo', 'public');
-            }
-
-            $bannerPath = null;
-            if ($request->hasFile('banner')) {
-                $bannerPath = $request->file('banner')->store('uploads/vendor/banner', 'public');
-            }
-
-            // Create vendor record first
-            $vendor = \App\Models\Vendor::create([
-                'shop_name'  => $request->shop_name,
-                'slug'       => $request->slug,
-                'owner_name' => $request->name,
-                'email'      => $request->email,
-                'phone'      => $request->phone,
-                'address'    => $request->address ?? null,
-                'logo'       => $logoPath,
-                'banner'     => $bannerPath,
-                'status'     => 1,
-            ]);
-
-            // Create user account with vendor_id
-            $user = \App\Models\User::create([
-                'name'      => $request->name,
-                'email'     => $request->email,
-                'password'  => HashFacade::make($request->password),
-                'status'    => 1,
-                'vendor_id' => $vendor->id,
-            ]);
-
-            // Ensure vendor role exists and assign
-            $role = \Spatie\Permission\Models\Role::firstOrCreate(
-                ['name' => 'vendor', 'guard_name' => 'admin'],
-                ['name' => 'vendor', 'guard_name' => 'admin']
-            );
-            $user->assignRole($role);
-
-            // Auto login vendor after registration
-            Auth::guard('admin')->login($user);
-
-            Toastr::success('ভেন্ডর একাউন্ট তৈরি হয়েছে। ড্যাশবোর্ডের ভেরিফিকেশন অংশ থেকে এনআইডি ও ছবি আপলোড করে ভেরিফিকেশন সম্পূর্ণ করুন।', 'Success');
-            return redirect()->route('vendor.dashboard');
-        } else {
-            // Customer registration
-            $this->validate($request, [
-                'name'     => 'required',
-                'phone'    => 'required|unique:customers,phone,NULL,id,source,registered',
-                'password' => 'required|min:6'
-            ]);
-
-            $last_id = Customer::orderBy('id', 'desc')->first();
-            $last_id = $last_id?$last_id->id+1:1;
-
-            $store = new Customer();
-            $store->name = $request->name;
-            $store->slug = strtolower(Str::slug($request->name.'-'.$last_id));
-            $store->phone = $request->phone;
-            $store->email = $request->email ?? null;
-            $store->password = bcrypt($request->password);
-            $store->verify = 1;
-            $store->status = 'active';
-            $store->save();
-
-            // Assign customer role
-            $customerRole = \Spatie\Permission\Models\Role::firstOrCreate(
-                ['name' => 'customer', 'guard_name' => 'customer'],
-                ['name' => 'customer', 'guard_name' => 'customer']
-            );
-            $store->assignRole($customerRole);
-
-            Toastr::success('Success','Account Create Successfully');
-            return redirect()->route('customer.login');
-        }
+        Toastr::success('Success','Account Create Successfully');
+        return redirect()->route('customer.login');
     }
 
     public function verify()
@@ -598,17 +321,6 @@ class CustomerController extends Controller
         }
 
         $hasDigital = \App\Http\Controllers\Frontend\ShoppingController::hasDigitalProductInCart();
-
-        if (Auth::guard('admin')->check()) {
-            $resellerUser = Auth::guard('admin')->user();
-            $isReseller = $resellerUser->hasRole('reseller') ||
-                          (isset($resellerUser->role) && strtolower($resellerUser->role) === 'reseller') ||
-                          $resellerUser->getRoleNames()->contains('reseller');
-
-            if ($isReseller && Cart::instance('shopping')->count() > 0) {
-                return redirect()->route('reseller.checkout');
-            }
-        }
 
         \App\Http\Controllers\Frontend\ShoppingController::refreshCartWholesalePrices();
 
@@ -912,7 +624,7 @@ public function order_save(Request $request)
         // BD Courier — ফোন অনুযায়ী সফলতার হার অর্ডার লিস্টে দেখাতে (চেকআউট রেসপন্স ব্লক না করে রিকোয়েস্ট শেষ হওয়ার পর রান)
         // A number checked in the last few hours (Manual Fraud Check / order list) reuses that answer: no new search.
         $fraudSyncPhone = FraudPhone::normalize($shipping->phone ?? '');
-        if ($fraudSyncPhone !== null && config('services.bdcourier.api_key')) {
+        if ($fraudSyncPhone !== null && \App\Services\BdCourierService::resolveApiKey()) {
             dispatch(static function () use ($fraudSyncPhone): void {
                 FraudCheckLookup::bdCourier($fraudSyncPhone, false, null);
             })->afterResponse();
@@ -993,7 +705,7 @@ public function order_save(Request $request)
                 $adminEmail = $contact->email ?? null;
             }
             if (empty($adminEmail)) {
-                $adminEmail = env('MAIL_FROM_ADDRESS');
+                $adminEmail = config('mail.from.address');
             }
 
             if ($adminEmail) {
@@ -1542,14 +1254,7 @@ public function order_save(Request $request)
         $image = $request->file('image');
         if($image){
             try {
-                // Delete old image if exists. Stored paths are web paths ("public/uploads/...")
-                // while public_path() already points at the public/ directory — strip the prefix.
-                if ($update_data->image) {
-                    $oldImagePath = public_path(preg_replace('#^public/#', '', $update_data->image));
-                    if (file_exists($oldImagePath)) {
-                        @unlink($oldImagePath);
-                    }
-                }
+                StoreFiles::delete($update_data->image);
 
                 // Slug the base name only: Str::slug() strips the dot, so slugging the whole
                 // filename produced extension-less files ("photojpg") that browsers won't render.
@@ -1558,8 +1263,8 @@ public function order_save(Request $request)
 
                 // Web path stored in DB; asset() prefixes the app URL. On disk it lives under
                 // public/, so public_path() must NOT repeat the "public/" segment.
-                $uploadpath = 'public/uploads/customer/';
-                $uploadFullPath = public_path('uploads/customer/');
+                $uploadpath = StoreFiles::folder('public/uploads/customer') . '/';
+                $uploadFullPath = base_path($uploadpath);
 
                 // Create directory if not exists
                 if (!file_exists($uploadFullPath)) {

@@ -326,7 +326,7 @@
     @endisset
 
     {{-- Settings --}}
-    @can('fraud-setting-edit')
+    @can('settings.fraud_api')
         <details class="fc-card fc-settings" @if($errors->any()) open @endif>
             <summary class="fc-card-body">⚙ হিসাবের সেটিংস</summary>
             <div class="fc-card-body pt-0">

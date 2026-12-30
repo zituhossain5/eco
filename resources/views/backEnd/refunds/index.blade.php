@@ -105,7 +105,7 @@
                             </td>
                             <td>
                                 <span class="rf-customer-name">{{ $refund->customer->name ?? 'অতিথি' }}</span><br>
-                                <span class="rf-meta-sub">{{ $refund->customer->phone ?? '—' }}</span>
+                                <span class="rf-meta-sub">{{ \App\Access\CustomerPhone::show($refund->customer->phone ?? '—') }}</span>
                             </td>
                             <td>
                                 <span class="rf-amount">৳{{ number_format($refund->amount + $refund->shipping_charge, 0) }}</span>

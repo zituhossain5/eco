@@ -78,6 +78,7 @@
             </li>
             @endif
 
+            @can('orders.view')
             <li class="dropdown notification-list topbar-dropdown">
               <a class="nav-link dropdown-toggle waves-effect waves-light" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
                 <i class="fe-bell noti-icon"></i>
@@ -120,6 +121,7 @@
                 </a>
               </div>
             </li>
+            @endcan
 
             <li class="dropdown notification-list topbar-dropdown">
               <a class="nav-link dropdown-toggle nav-user me-0 waves-effect waves-light" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="false" aria-expanded="false">
@@ -271,6 +273,8 @@
 
       <div class="content-page">
         <div class="content">
+          @include('backEnd.layouts.partials.support-banner')
+          @include('backEnd.layouts.partials.subscription-banner')
           @yield('content')
         </div>
         <!-- content -->
@@ -471,6 +475,18 @@
       })();
     </script>
     <script src="{{asset('public/backEnd/')}}/assets/js/admin-sidebar.js"></script>
+    {{-- Hides buttons and links this person cannot use. The server refuses them anyway. --}}
+    @php
+        $accessUser = auth('admin')->user();
+        $accessControl = app(\App\Access\AccessControl::class);
+    @endphp
+    @if($accessUser && (! $accessControl->isOwner($accessUser) || app(\App\Subscriptions\CurrentStore::class)->isLocked() || app(\App\Platform\SupportSession::class)->current()))
+    @php
+        $accessData = ['base' => rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/'), 'list' => $accessControl->routeList($accessUser)];
+    @endphp
+    <script type="application/json" id="admin-access">@json($accessData)</script>
+    <script src="{{ asset_v('public/backEnd/assets/js/admin-access.js') }}"></script>
+    @endif
     <script src="{{asset('public/backEnd/')}}/assets/libs/flatpickr/flatpickr.min.js"></script>
     <script src="{{asset('public/backEnd/')}}/assets/js/admin-date-format.js"></script>
     
@@ -743,7 +759,9 @@
         })();
     </script>
     @auth('admin')
+        @can('orders.view')
         @include('backEnd.layouts.partials.admin_order_live_notify')
+        @endcan
     @endauth
     <script src="{{ asset_v('public/backEnd/assets/js/admin-order-inline-status.js') }}"></script>
     @yield('script')

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\CustomerPhone;
 use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -24,6 +25,7 @@ use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -77,6 +79,12 @@ class ManualOrderController extends Controller
 
     public function store(Request $request)
     {
+        // Picking a customer fills the form with their number; staff who may not see it send the stars back.
+        $customerPhone = Customer::whereKey((int) $request->input('customer_id'))->first()?->contactPhone();
+        if ($customerPhone !== null && $request->input('customer_phone') === CustomerPhone::mask($customerPhone)) {
+            CustomerPhone::keepSaved($request, 'customer_phone', $customerPhone);
+        }
+
         $validated = $request->validate([
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
             'customer_name' => ['required', 'string', 'max:155'],
@@ -230,6 +238,8 @@ class ManualOrderController extends Controller
     public function update(Request $request, Order $order)
     {
         $this->ensureManual($order);
+        CustomerPhone::keepSaved($request, 'customer_phone', $order->manual_customer_phone);
+        $this->keepWhatNeedsAnotherPermission($request, $order);
         $validated = $this->validateOrder($request, true);
         $this->validateThana($validated);
 
@@ -464,6 +474,29 @@ class ManualOrderController extends Controller
     }
 
     /** ['parcel_weight_kg' => …] once the column exists; an empty field clears the weight. */
+    /**
+     * Status, payment and delivery area have their own permissions, as on website orders.
+     * Without one the saved value stays; the form shows those fields locked.
+     */
+    private function keepWhatNeedsAnotherPermission(Request $request, Order $order): void
+    {
+        if (! Gate::allows('orders.change_status')) {
+            $request->merge(['order_status' => $order->order_status]);
+        }
+        if (! Gate::allows('orders.edit_payment')) {
+            $payment = OrderPaymentService::state($order);
+            $request->merge([
+                'paid_amount' => $payment['paid'],
+                'payment_method' => $payment['method'] ?? $order->payment_method,
+                'transaction_id' => $payment['transaction_id'] ?? $order->transaction_id,
+            ]);
+        }
+        // An old order without an area still needs one before it can be saved.
+        if (! Gate::allows('orders.edit_delivery') && ($saved = $order->shipping) && $saved->district_id && $saved->thana_id) {
+            $request->merge($saved->only(['district_id', 'thana_id', 'post_code']));
+        }
+    }
+
     private function weightColumn(array $validated): array
     {
         if (!CourierDispatchService::hasWeightColumn()) {

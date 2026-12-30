@@ -24,6 +24,11 @@ abstract class TestCase extends BaseTestCase
             throw new \RuntimeException("Tests must run on a *_testing database, not \"{$database}\". Check DB_DATABASE in phpunit.xml.");
         }
 
+        $platformDatabase = (string) $app['config']->get('database.connections.platform.database');
+        if (!str_ends_with($platformDatabase, '_testing')) {
+            throw new \RuntimeException("Tests must use a *_testing platform database, not \"{$platformDatabase}\". Check PLATFORM_DB_DATABASE in phpunit.xml.");
+        }
+
         return $app;
     }
 }

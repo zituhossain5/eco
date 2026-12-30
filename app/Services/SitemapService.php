@@ -46,7 +46,9 @@ class SitemapService
      */
     public function generate(?string $path = null): array
     {
-        $path ??= base_path('sitemap.xml');
+        // One file per store, outside the web root (App\Platform\MerchantContext::sitemapPath).
+        $path ??= app(\App\Platform\MerchantContext::class)->sitemapPath();
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($path));
         $sitemap = Sitemap::create();
         $seen = [];
 

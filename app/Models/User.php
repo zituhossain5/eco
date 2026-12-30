@@ -6,12 +6,11 @@ use App\Notifications\ResetPasswordNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles;
+    use HasFactory, Notifiable, HasRoles;
 
     // ✅ এটা যোগ করো
     protected $guard_name = 'admin';  // 👈 গুরুত্বপূর্ণ লাইন
@@ -35,14 +34,6 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the vendor that owns the user.
-     */
-    public function vendor()
-    {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
-    }
-
-    /**
      * Get the employee record for this user.
      */
     public function employee()
@@ -55,9 +46,12 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    /** The database fills in uploads/default/user.png, which is not part of the code and is often missing. */
     public function profileImageUrl(): string
     {
-        return asset($this->image ?: 'public/backEnd/assets/images/users/user-1.jpg');
+        $own = $this->image && $this->image !== 'public/uploads/default/user.png';
+
+        return asset($own ? $this->image : 'public/backEnd/assets/images/default-user.svg');
     }
 
     // Laravel 12: Use casts() method instead of $casts property

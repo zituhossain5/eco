@@ -39,12 +39,6 @@ final class OrderPurpose
 
     public static function canClassify(?User $user): bool
     {
-        if (!$user) {
-            return false;
-        }
-
-        $roles = $user->getRoleNames()->map(fn ($role) => strtolower($role));
-
-        return $user->id == 1 || $roles->contains('admin') || $roles->contains('accountant') || $user->can('fund-list');
+        return (bool) $user?->can('orders.edit_purpose');
     }
 }
